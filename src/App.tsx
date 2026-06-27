@@ -6,6 +6,7 @@ import { NewGameScreen } from './ui/screens/new-game-screen'
 import { WorldScreen } from './ui/screens/world-screen'
 import { BattleScreen } from './ui/battle/battle-screen'
 import { BattleIntroDialog } from './ui/battle/battle-intro-dialog'
+import { shouldGateBattle } from './app-routing'
 
 /**
  * 组合根（`21-main-flow-ui`）：按 store 状态派生当前屏——无 game→开局向导、activeBattle→战斗屏、
@@ -30,8 +31,8 @@ export function App() {
       : null
   const feedbackPending = feedback.length > 0
   const needIntro = battle !== null && enteredSig !== battleSig
-  // 闸门期：战斗已排队，但非战斗 toast 未排空 / 入场提示未确认——仍停留在大地图背景。
-  const inBattleGate = battle !== null && (feedbackPending || needIntro)
+  // 闸门期只覆盖首次入场；已进入战斗后的反馈不得卸载战斗屏。
+  const inBattleGate = shouldGateBattle(battle !== null, needIntro)
 
   const dismissHead = () => {
     const head = feedback[0]
@@ -73,7 +74,7 @@ export function App() {
         <div key={key} className="animate-screen h-full w-full">
           {node}
         </div>
-        {/* 闸门排空期：透明遮罩暂停大地图交互，点击任意处推进（消费）下一条 toast。 */}
+        {/* 反馈排空期：透明遮罩暂停当前屏交互，点击任意处消费下一条 toast。 */}
         {battle && feedbackPending && (
           <div
             className="fixed inset-0 z-40"

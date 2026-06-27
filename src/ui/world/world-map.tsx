@@ -15,15 +15,18 @@ export function WorldMap({
   game,
   selectedCityId,
   highlightCityIds,
+  selectableCityIds,
   onSelectCity,
 }: {
   readonly game: GameState
   readonly selectedCityId: CityId | null
   readonly highlightCityIds?: readonly CityId[]
+  readonly selectableCityIds?: readonly CityId[]
   readonly onSelectCity: (id: CityId) => void
 }) {
   const cities = Object.values(game.cities)
   const highlight = new Set(highlightCityIds ?? [])
+  const selectable = selectableCityIds ? new Set(selectableCityIds) : null
   const selectedNeighbors = new Set(
     selectedCityId !== null ? (game.adjacency[selectedCityId] ?? []) : []
   )
@@ -73,16 +76,19 @@ export function WorldMap({
           const selected = c.id === selectedCityId
           const mine = isPlayerFaction(c.lordId, game.playerLordId)
           const pulse = highlight.has(c.id)
+          const disabled = selectable !== null && !selectable.has(c.id)
           return (
             <button
               key={c.id}
               onClick={() => onSelectCity(c.id)}
               aria-label={c.name}
+              disabled={disabled}
               className={cn(
                 'absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-md border bg-card/95 px-1.5 py-0.5 text-[11px] font-medium leading-none shadow-[var(--shadow-card)] transition-transform active:scale-95',
                 selected && 'z-20 ring-2 ring-vermilion',
                 mine && !selected && 'border-gold',
-                pulse && 'z-20 animate-pulse ring-2 ring-gold'
+                pulse && 'z-20 animate-pulse ring-2 ring-gold',
+                disabled && 'cursor-not-allowed opacity-40 active:scale-100'
               )}
               style={{ left: left(c.x), top: top(c.y) }}
             >

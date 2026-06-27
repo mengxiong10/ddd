@@ -9,7 +9,11 @@
 - **四段流程由 store 状态派生、不引入 UI 路由/全局状态机**。顶层 `App` 决策树：无 `game` → 选剧本/选君主向导；`game.activeBattle` → 战斗屏；否则 → 大地图屏。暂停态（`pendingSuccession`/`pendingDefense`）作为大地图屏之上的对话框，战果作为战斗屏之上的对话框。唯一的本地 UI 状态是「开局两步向导走到第几步」「当前选中的城/单位」「正在组合的命令/行动草稿」。
 - **命令优先交互（PRD 故事 3）= 一个本地纯状态机 `CommandDraft`**，不做元数据驱动的通用向导引擎（YAGNI）。选中我方城 → 指令面板点一条命令 → 草稿按该命令**缺什么补什么**（执行人/目标城/目标将/道具/俘虏/数量/出征名单+粮草）逐步收集。把命令按「输入签名」归类（见下），草稿用判别式联合显式列举每类的待收集态，地图点击在「待选目标城」态下回填目标。
 - **「选完即执行 + 命令粘住复用」**：当**最后一个待收集槽是离散选择**（选人/选物品/选俘虏/选目标将/选目标城）时，**点选即派发**、无独立确认步；派发成功后草稿**回到同一命令的选人步**（`onDraft(startCommand(command))`），可继续给下一个武将下同一条命令、连续批量执行（列表已自动剔除刚占用者）。**仅需输数字的终结槽**（征兵量/分配量/输送量/随军粮草/交易量）才显式「执行」按钮。「取消/返回」回到指令面板。
-- **战斗交互 = 同构的本地纯状态机 `ActDraft`，地图为主、操作菜单浮动**：选我方单位 → 显示 `reachableTiles` → 点落点（或原地）后**浮动动作菜单锚定单位旁** → 选攻击/施法/休息 → 攻击点 `attackableTiles` 内敌格、施法选 `availableSkills` 再点 `skillTargetTiles` 内目标 → 组装 `{type:'battle',action:{type:'act',...}}` 派发。**无常驻侧栏**：属性收进顶栏〔选中〕可点弹出的详情 dialog（单位全属性 / 所点地形效果），最大化地图空间；地图**可拖动平移 + 缩放**。「结束当日」`endDay`、「撤退」`retreat` 置顶栏角落。顶栏另有「概览」入口 → 战况概览 dialog（双方全员列表 + 兵力 + 简化相对位置图；**敌方粮草恒显 `???`**，谍报揭示留后续 core 切片）。
+- **我方城操作面板单页化**：移除城务/指令 Tab。城切换器下先放城务卡，默认折叠且折叠态仍显示金/粮/后备兵；展开后补农业/商业/民忠/防灾/人口/太守，展开状态由 `CityPanel` 本地持有、切城保持。其下四组指令按「内政→军备→人事→外交」全部展开，不给指令组再加折叠；每条使用现有 Lucide 的 Icon+文字上下布局，四列、按钮高度 56px。参数收集仍走既有非模态右抽屉，派发后仍粘住同一命令。
+- **经营数值输入统一步进**：征兵/分配、交易、出征粮草、输送粮/金/兵统一使用受控 `NumberStepper`。保留手动输入；输入框右侧纵向上/下按钮按当前值 `+100/-100` 并钳制到原有 `min/max`，输入框旁的「最大」按钮直接填入动态 `max`（不要求为 100 的倍数）。隐藏浏览器原生数字箭头，避免重复控件；数值规则仍由 core 校验，组件只处理 UI 输入边界。
+- **敌/空城详情由侦察成功瞬态揭示**：直接选中敌城或空城时右栏只保留城名、归属徽标与未侦察提示，不渲染 `CityStats`。`WorldScreen` 在目标城槽组成 `scout` action 后读取 `dispatch(action).ok`；仅成功时设置本地 `scoutedCityId` 并弹 `ScoutedCityDialog`，复用展开态 `CityStats` 展示目标城当前属性。关闭即清空本地 id，不新增 `GameState`/store 情报字段、不永久解锁，也不在失败时展示。
+- **侦察目标候选走真实校验**：侦察的目标城槽是 action 终结槽，`validCompletedTargetCityIds` 为每座城组装完整 action 并调用 `canDispatch`，所得候选直接驱动地图高亮与 `selectableCityIds`。因此敌城/空城可选、己方城可见但 disabled，且自然沿用 core 的任意距离规则；点击非候选不派发、不产生失败 toast。其它目标城命令暂沿用各自既有交互。
+- **战斗交互 = 同构的本地纯状态机 `ActDraft`，地图为主、操作菜单浮动**：选我方单位 → 显示 `reachableTiles` → 点落点（或原地）后**浮动动作菜单锚定单位旁** → 选攻击/施法/休息 → 攻击点 `attackableTiles` 内敌格、施法选 `availableSkills` 再点 `skillTargetTiles` 内目标 → 组装 `{type:'battle',action:{type:'act',...}}` 派发。**无常驻侧栏**：属性收进顶栏〔选中〕可点弹出的详情 dialog（单位全属性 / 所点地形效果），最大化地图空间；地图**可拖动平移 + 缩放**，四边夹紧避免地图出屏，人员行动反馈期间保持战斗屏挂载以保留视口；移动格叠加四向十字箭头，攻击/技能目标格叠加叉号。「结束当日」`endDay`、「撤退」`retreat` 置顶栏角落。顶栏另有「概览」入口 → 战况概览 dialog（双方全员列表 + 兵力 + 简化相对位置图；**敌方粮草恒显 `???`**，谍报揭示留后续 core 切片）。
 - **战斗分胜负回写仍走既有 action**：UI 不算任何战斗规则，只在 `activeBattle.outcome` 非空时弹战果 dialog，点击或超时 `dispatch({type:'resumeMonth'})` 让 core 收尾并续跑月末（可能再次进入战斗/选君，屏幕自动重新派生）。
 - **预览地图与经营大地图是两个独立组件、不共用**（关注点完全不同）：
   - **选君主预览 `ScenarioPreviewMap`**：极简只读 SVG，城池=正方形 `<rect>`、邻接=`<line>`，唯一目的=看清势力范围；由 `scenarioPreview(scenarioId)` 喂数据（不构造 `GameState`），选中君主辖城脉冲高亮；无点城事件、无操作。刻意简单、基本不会再改。
@@ -65,13 +69,13 @@
 │ 公元194年3月·君主:刘备  [结束策略(月末)] [新游戏]       │ 选中城面板    │ 顶栏
 ├───────────────────────────────────────────────────────┤(右侧固定列)   │
 │        经营大地图 WorldMap（势力色·邻接线·后期美化）     │〔小沛〕我方   │
-│                                                        │ 状态/农商/金粮│
-│      [▣]──[▣]    [★选中]                               │ 民忠/防灾/兵  │
+│                                                        │ 城务⌄ 金/粮/兵│
+│      [▣]──[▣]    [★选中]                               │ (展开补详细值)│
 │        │    ╲    ╱                                     │──────────────│
 │      [▣]   [☆敌]──[灰空]                               │ 指令面板      │
-│                                                        │内政|人事|军事|外交│
-│   （目标城收集态：可选城脉冲高亮）                       │ 开垦 招商 出巡│
-│                                                        │ 治理 搜寻 …   │
+│                                                        │ 内政·军备      │
+│   （目标城收集态：可选城脉冲高亮）                       │ 人事·外交      │
+│                                                        │ 四列 Icon+文字 │
 │                                                        │ (点一条进收集) │
 ├────────────────────────────────────────────────────────┴─────────────┤
 │   toast 串行单条从顶部居中浮现（月末多条逐条出现）                       │
@@ -326,11 +330,12 @@ export function WorldMap(props: {
   readonly game: GameState // 城池/归属/邻接来源（live 局面）
   readonly selectedCityId: CityId | null
   readonly highlightCityIds?: readonly CityId[] // 脉冲：目标城收集态下的可选城
+  readonly selectableCityIds?: readonly CityId[] // 提供时，其余城可见但 disabled
   readonly onSelectCity: (id: CityId) => void
 }): JSX.Element
 
 // src/ui/world/city-panel.tsx —— 横屏右侧固定列。我方城：信息 + 指令面板 + CommandDraft 分步收集；
-// 敌/空城：只读可见信息，仅在某 target-city 草稿进行中时作为目标候选（统一命令优先、不另开「先选敌城」入口）。
+// 敌/空城：仅城名/归属/未侦察提示；成功 scout 后由 ScoutedCityDialog 瞬态展示详情。
 export function CityPanel(props: {
   readonly cityId: CityId
   readonly draft: CommandDraft
@@ -454,10 +459,15 @@ UI 不强制测试（总纲）。仅对两个纯草稿状态机做轻量单测�
 - [x] `new-game-screen`：①剧本卡片页 →②选君主页（左列表 + 右 `ScenarioPreviewMap`）→ `newGame(request)` 开始。
 - [x] 经营 `world-map`：从 `game` 渲染 `adjacency` 连线 + 城池节点（势力色、我方高亮、空城灰、选中描边、`highlightCityIds` 脉冲）+ 选城事件；占位渲染、接口按完整地图设计。
 - [x] `command-draft` 状态机（+ 单测）+ `city-panel`：我方城命令优先收集（执行人/数量/道具/俘虏/目标将/交易/输送三数）；按钮置灰走 `canDispatch`；离散终结选完即派发 + 命令粘住复用。
+- [x] 经营右栏单页化：移除城务/指令 Tab；城务卡默认折叠并保留金/粮/后备兵摘要，展开态切城保持；指令拆成内政→军备→人事→外交四组，全部展开为四列 Lucide Icon+文字按钮；参数抽屉及连续执行行为不变。
+- [x] 经营数值输入：新增统一 `NumberStepper`，全部 7 处输入支持手动填写、右侧 `+100/-100` 上下按钮与并列「最大」按钮；纯数值变化函数覆盖步进、边界及非整百最大值测试。
+- [x] 敌/空城情报可见性：默认移除城务卡；侦察 action 仅在 `dispatch` 成功后弹目标城详情 dialog，失败不弹、关闭不持久化。
+- [x] 侦察目标筛选：用完整 action 的 `canDispatch` 结果生成全地图非己方候选；地图只高亮/允许候选，己方城 disabled 且点击不派发；纯 helper 单测锁定筛选委派。
 - [x] 目标城类（`scout`/`move`/`transport`/`campaign`）：草稿进入「待选目标城」→ 地图高亮邻接可选城 → 回填 → 名单/粮草 → 派发；敌/空城只读面板。
 - [x] 月末按钮 `endMonth` + 多条结算事件逐条 toast。
 - [x] `pause-dialogs`：选新君（`successionCandidates` → `chooseSuccessor`）+ 选守军（`defendingOfficers` 候选，**默认勾选推荐守军**=`governorOf` 领衔 + 兵力降序 ≤10、可增删；出战 `chooseDefenders(ids)` / 弃守 `chooseDefenders([])`）。
 - [x] `act-draft`（+ 单测）+ `battle-screen`/`battle-map`（可拖动/缩放、最大化）+ `unit-action-menu`（浮动）+ `detail-dialog`（顶栏点击）+ `battle-overview-dialog`（双方全员/兵力/位置图、敌粮 `???`）：选将→移动→浮动菜单选攻击/施法/休息→结束当日逐日推进；高亮分层（可达/可击/技能范围）+ 可用技能子菜单。
+  - [x] 战斗地图视口维护：平移/缩放四边夹紧；已入场战斗不因行动反馈卸载，保留拖动位置；移动格显示四向十字箭头，攻击/技能目标格显示叉号。
 - [x] `battle-result-dialog`：`activeBattle.outcome` 非空弹战果，点击或超时 `dispatch(resumeMonth)`。
 - [x] 收尾：删除被替换的旧文件（`app-shell`/`new-game`/`feedback/toast`/`styles.css`）；`typecheck`/`lint`（仅 shadcn fast-refresh warning）/`build` 全绿、既有测试不回归（601 passed）。
   - **偏差**：`src/vite-env.d.ts` **保留不删**——它经 `vite/client` 提供 `*.css` 环境模块声明，删后 `import './index.css'`（`noUncheckedSideEffectImports`）会 `TS2882` 失败。dev.md 原「删除文件」一项就此修正。
@@ -471,7 +481,7 @@ UI 不强制测试（总纲）。仅对两个纯草稿状态机做轻量单测�
 - **命令优先 vs 既有规则的边界**：草稿只收集形态，所有「能不能下」一律走 `canDispatch(action)` 置灰/提示，**严禁**在 `command-draft`/UI 里复刻 core 规则（红线）。campaign 的「相邻敌/空城」高亮可读 `game.adjacency` + `city.lordId` 做**展示性**筛选，真正合法性仍由 `canCampaign`/`canDispatch` 决定。
 - **32×32 在小横屏偏小**：暂定「缩放铺满屏高 + 可平移」（PRD 待定项）；开发期按真机决定是否加缩放/小地图，属纯 UI 调参、不影响接口。
 - **邻接连线密集处拥挤**：暂定全画（PRD 待定项），视效果决定是否仅画选中城的邻接；`WorldMap` 已留 `highlightCityIds`，切换成本低。
-- **敌/空城信息可见性**：core 无城池战争迷雾，本切片敌/空城只读面板展示已知量（名称 + 势力色 + 太守等公开派生），不做迷雾；侦察结果仍以 toast 呈现（沿用既有事件），不另建侦察详情态。
+- **敌/空城信息可见性**：默认只展示名称与归属，不展示城务属性。侦察成功依据 `dispatch` 返回值立即弹出目标城当前详情；该揭示只活在 `WorldScreen.scoutedCityId` 本地 UI 状态，关闭即清除，不进入 core/store，也不形成持续战争迷雾系统。
 - **Sonner 与 store 队列衔接（串行单条）**：`Toaster` 把 `store.feedback` 当**严格队列**，一次只 `toast()` 队首一条——队首 `feedbackText` 为 null（非玩家相关事件）即时 `store.dismiss(id)` 跳过；否则带默认时长 `TTL`（常量，约 3.5s）显示，`onClick`/`onAutoClose`/`onDismiss` 均回调 `store.dismiss(id)`，队首移除后 effect 自动推下一条。如此月末多条事件**逐条出现**、点击可立即跳下一条；`newGame` 的 `clearFeedback` 仍清空队列。`issued` 确认项与 `event`/`failure` 共用同一串行通道。
 - **敌方粮草揭示（谍报）本切片不做**：`core` 战斗 action 不产事件、谍报「仅判成功、不改状态」（13-battle-skills 红线），UI 无从得知是否命中，故敌粮在概览里恒显 `???`。真正的「谍报成功→揭示」需后续给 battle 增一条只读反馈信号（command-feedback 延伸，属 core 改动），单独切片处理，不在本纯 UI 切片内。
 - **强制横屏取代「旋转提示」（覆盖 PRD 验收项）**：PRD 原验收「竖屏显示旋转提示遮罩」改为 `ForceLandscape` 竖屏旋转 90° 强制横屏渲染（用户无需物理旋转）。`screen.orientation.lock()` 在 iOS Safari/普通网页不可用，故走 CSS transform。注意点：旋转坐标系内 `WorldMap`/`BattleMap` 的拖动/缩放手势需用「相对该元素」的指针坐标（transform 已自动换算，无需手动反算），`position:fixed`/`100vh` 在旋转层内按交换后的宽高设值；开发期真机校验触控方向与滚动。`CONTEXT.md` 的术语「旋转提示遮罩」相应失效，落地为强制横屏（纯 UI、不影响 core/store）。

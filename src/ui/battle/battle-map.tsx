@@ -4,6 +4,12 @@ import { GRID_SIZE, terrainAt, aliveUnits } from '../../store/selectors'
 import type { BattleState } from '../../store/selectors'
 import { troopCapacity } from '../../store/selectors'
 import { TERRAIN_FILL, TERRAIN_STROKE, HIGHLIGHT, UNIT_COLOR } from './terrain-color'
+import {
+  clampBattleView,
+  panBattleView,
+  zoomBattleView,
+  type BattleMapView,
+} from './battle-map-view'
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
@@ -40,7 +46,7 @@ export function BattleMap({
   const map = game.battleMaps[battle.mapId]!
   const svgRef = useRef<SVGSVGElement>(null)
   const gRef = useRef<SVGGElement>(null)
-  const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 })
+  const [view, setView] = useState<BattleMapView>({ scale: 1, tx: 0, ty: 0 })
   const [minScale, setMinScale] = useState(1)
   const inited = useRef(false)
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null)
@@ -57,7 +63,7 @@ export function BattleMap({
         inited.current = true
         setView({ scale: ms, tx: (GRID_SIZE * (1 - ms)) / 2, ty: (GRID_SIZE * (1 - ms)) / 2 })
       } else {
-        setView((v) => (v.scale < ms ? { ...v, scale: ms } : v))
+        setView((v) => (v.scale < ms ? zoomBattleView(v, ms) : clampBattleView(v)))
       }
     }
     apply()
@@ -87,11 +93,9 @@ export function BattleMap({
     const dy = e.clientY - d.y
     if (Math.abs(dx) > 4 || Math.abs(dy) > 4) d.moved = true
     const rect = svgRef.current!.getBoundingClientRect()
-    setView((v) => ({
-      ...v,
-      tx: d.tx + (dx * GRID_SIZE) / rect.width,
-      ty: d.ty + (dy * GRID_SIZE) / rect.height,
-    }))
+    setView((v) =>
+      panBattleView({ scale: v.scale, tx: d.tx, ty: d.ty }, dx, dy, rect.width, rect.height)
+    )
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current
@@ -101,15 +105,45 @@ export function BattleMap({
     if (cell) onPickTile(cell, { x: e.clientX, y: e.clientY })
   }
   const onWheel = (e: React.WheelEvent) => {
-    setView((v) => ({
-      ...v,
-      scale: clamp(v.scale * (e.deltaY < 0 ? 1.1 : 0.9), minScale, MAX_SCALE),
-    }))
+    setView((v) =>
+      zoomBattleView(v, clamp(v.scale * (e.deltaY < 0 ? 1.1 : 0.9), minScale, MAX_SCALE))
+    )
   }
 
   const overlay = (cells: readonly Position[], fill: string, key: string) =>
     cells.map((p) => (
       <rect key={`${key}-${p.x}-${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={fill} />
+    ))
+
+  // 指示符最后绘制，确保攻击/技能目标格上的单位不会遮住叉号。
+  const indicators = (cells: readonly Position[], key: string, indicator: 'move' | 'target') =>
+    cells.map((p) => (
+      <g key={`${key}-${p.x}-${p.y}`} className="pointer-events-none" data-indicator={indicator}>
+        {indicator === 'move' ? (
+          <path
+            d={`M ${p.x + 0.5} ${p.y + 0.16} V ${p.y + 0.84}
+                M ${p.x + 0.16} ${p.y + 0.5} H ${p.x + 0.84}
+                M ${p.x + 0.5} ${p.y + 0.16} l -0.1 0.12 m 0.1 -0.12 l 0.1 0.12
+                M ${p.x + 0.5} ${p.y + 0.84} l -0.1 -0.12 m 0.1 0.12 l 0.1 -0.12
+                M ${p.x + 0.16} ${p.y + 0.5} l 0.12 -0.1 m -0.12 0.1 l 0.12 0.1
+                M ${p.x + 0.84} ${p.y + 0.5} l -0.12 -0.1 m 0.12 0.1 l -0.12 0.1`}
+            fill="none"
+            stroke="hsl(205 90% 95%)"
+            strokeWidth={0.07}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path
+            d={`M ${p.x + 0.24} ${p.y + 0.24} L ${p.x + 0.76} ${p.y + 0.76}
+                M ${p.x + 0.76} ${p.y + 0.24} L ${p.x + 0.24} ${p.y + 0.76}`}
+            fill="none"
+            stroke="white"
+            strokeWidth={0.09}
+            strokeLinecap="round"
+          />
+        )}
+      </g>
     ))
 
   return (
@@ -216,6 +250,9 @@ export function BattleMap({
             </g>
           )
         })}
+        {indicators(reach, 'ri', 'move')}
+        {indicators(attack, 'ai', 'target')}
+        {indicators(skill, 'si', 'target')}
       </g>
     </svg>
   )

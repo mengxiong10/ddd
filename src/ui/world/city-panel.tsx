@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import {
+  ArrowLeftRight,
+  Axe,
+  ChevronDown,
   Wheat,
   Store,
   Heart,
@@ -9,8 +12,26 @@ import {
   Swords,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   Crown,
+  Flame,
+  Footprints,
+  Gift,
+  Handshake,
+  LogOut,
+  MessageSquareWarning,
+  PackageMinus,
+  Route,
+  Search,
+  Shuffle,
+  Split,
+  Sprout,
+  Telescope,
+  Truck,
+  UserPlus,
+  UserRoundPlus,
+  UtensilsCrossed,
+  Flag,
+  type LucideIcon,
 } from 'lucide-react'
 import { useCurrentGame, useGameStore } from '../../store/game-store'
 import type { Action, City, CityId, GameState } from '../../store/selectors'
@@ -40,11 +61,17 @@ import { isPlayerFaction } from '../faction-color'
 import { reasonText } from '../feedback/messages'
 import { OfficerTable } from './officer-table'
 import { Button } from '../components/ui/button'
-import { Input } from '../components/ui/input'
+import { NumberStepper } from '../components/ui/number-stepper'
 import { Badge } from '../components/ui/badge'
 import { Panel, StatRow } from '../components/primitives'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog'
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -53,7 +80,7 @@ import {
 } from '../components/ui/dropdown-menu'
 
 /**
- * 选中城操作面板（`21-main-flow-ui`）：我方城=信息 + 命令面板；敌/空城=只读信息。
+ * 选中城操作面板（`21-main-flow-ui`）：我方城=信息 + 命令面板；敌/空城=名称/归属 + 情报提示。
  * 点一条命令即从右侧弹出非模态抽屉逐步收集入参（CollectContent），关闭抽屉=取消命令。
  * 合法性一律走 canDispatch（按钮置灰 + reason 提示）；离散终结选择「选完即派发 + 命令粘住复用」。
  */
@@ -69,6 +96,7 @@ export function CityPanel({
   readonly onSelectCity: (id: CityId) => void
 }) {
   const game = useCurrentGame()
+  const [statsExpanded, setStatsExpanded] = useState(false)
   const city = game.cities[cityId]
   if (!city) return null
   const mine = isPlayerFaction(city.lordId, game.playerLordId)
@@ -80,24 +108,20 @@ export function CityPanel({
       <CitySwitcher game={game} city={city} mine={mine} onSelectCity={onSelectCity} />
 
       {mine ? (
-        <Tabs defaultValue="stats" className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="self-start">
-            <TabsTrigger value="stats">城务</TabsTrigger>
-            <TabsTrigger value="commands">指令</TabsTrigger>
-          </TabsList>
-          <TabsContent value="stats" className="min-h-0 flex-1 overflow-y-auto">
-            <CityStats city={city} governorName={governorName} />
-          </TabsContent>
-          <TabsContent value="commands" className="min-h-0 flex-1 overflow-y-auto">
-            <CommandPalette onPick={(k) => onDraft(startCommand(k))} />
-          </TabsContent>
-        </Tabs>
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+          <CityStats
+            city={city}
+            governorName={governorName}
+            expanded={statsExpanded}
+            onExpandedChange={setStatsExpanded}
+          />
+          <CommandPalette onPick={(k) => onDraft(startCommand(k))} />
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-          <CityStats city={city} governorName={governorName} />
-          <Panel title="敌方 / 空城">
+          <Panel title="城池详情未侦察">
             <p className="text-xs leading-relaxed text-muted-foreground">
-              仅可见信息。发起「侦察 / 移动 / 输送 / 出征」并到选目标城步骤时，此城可作为目标点选。
+              请从我方城派武将执行「侦察」。侦察成功后将立即显示该城详情。
             </p>
           </Panel>
         </div>
@@ -105,6 +129,38 @@ export function CityPanel({
 
       <CommandDrawer cityId={cityId} draft={draft} onDraft={onDraft} />
     </div>
+  )
+}
+
+/** 侦察成功后的瞬态目标城详情；关闭即清除，不形成永久情报状态。 */
+export function ScoutedCityDialog({
+  cityId,
+  onClose,
+}: {
+  readonly cityId: CityId | null
+  readonly onClose: () => void
+}) {
+  const game = useCurrentGame()
+  const city = cityId === null ? null : game.cities[cityId]
+  const governor = city ? governorOf(game, city.id) : null
+
+  return (
+    <Dialog
+      open={city !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      {city && (
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>侦察报告 · {city.name}</DialogTitle>
+            <DialogDescription>目标城当前情报；关闭后返回经营地图。</DialogDescription>
+          </DialogHeader>
+          <CityStats city={city} governorName={governor?.name ?? '无'} title="城池详情" />
+        </DialogContent>
+      )}
+    </Dialog>
   )
 }
 
@@ -177,68 +233,134 @@ function CitySwitcher({
 }
 
 /** 城务单卡：顶部金/粮/兵大字强调 + 下方农/商/民忠/防灾/人口紧凑区。 */
-function CityStats({ city, governorName }: { readonly city: City; readonly governorName: string }) {
+function CityStats({
+  city,
+  governorName,
+  title = '城务',
+  expanded = true,
+  onExpandedChange,
+}: {
+  readonly city: City
+  readonly governorName: string
+  readonly title?: string
+  readonly expanded?: boolean
+  readonly onExpandedChange?: (expanded: boolean) => void
+}) {
   const ratio = (n: number, d: number) => (d > 0 ? n / d : 0)
   return (
-    <Panel
-      title="城务"
-      trailing={
-        <Badge variant={city.status === 'normal' ? 'secondary' : 'destructive'}>
-          {STATUS_LABEL[city.status]}
-        </Badge>
-      }
-    >
-      <div className="flex flex-col gap-2">
+    <section className="rounded-md border bg-card shadow-[var(--shadow-card)]">
+      {onExpandedChange ? (
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-2 border-b px-2.5 py-1.5 text-left"
+          aria-expanded={expanded}
+          onClick={() => onExpandedChange(!expanded)}
+        >
+          <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-soft">
+            <span className="h-3 w-1 rounded-full bg-vermilion" aria-hidden />
+            {title}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Badge variant={city.status === 'normal' ? 'secondary' : 'destructive'}>
+              {STATUS_LABEL[city.status]}
+            </Badge>
+            <ChevronDown
+              className={`size-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </button>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b px-2.5 py-1.5">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-soft">
+            <span className="h-3 w-1 rounded-full bg-vermilion" aria-hidden />
+            {title}
+          </h3>
+          <Badge variant={city.status === 'normal' ? 'secondary' : 'destructive'}>
+            {STATUS_LABEL[city.status]}
+          </Badge>
+        </div>
+      )}
+      <div className="flex flex-col gap-2 p-2.5">
         <div className="grid grid-cols-3 gap-1.5">
           <BigStat icon={<Coins />} label="金钱" value={city.gold} />
           <BigStat icon={<Wheat />} label="粮食" value={city.food} />
           <BigStat icon={<Swords />} label="后备兵" value={city.reserveTroops} />
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-2">
-          <StatRow
-            icon={<Wheat />}
-            label="农业"
-            value={`${city.agriculture}/${city.agricultureCap}`}
-            ratio={ratio(city.agriculture, city.agricultureCap)}
-          />
-          <StatRow
-            icon={<Store />}
-            label="商业"
-            value={`${city.commerce}/${city.commerceCap}`}
-            ratio={ratio(city.commerce, city.commerceCap)}
-            barClassName="bg-gold"
-          />
-          <StatRow
-            icon={<Heart />}
-            label="民忠"
-            value={city.loyalty}
-            ratio={ratio(city.loyalty, 100)}
-            barClassName="bg-vermilion"
-          />
-          <StatRow
-            icon={<ShieldCheck />}
-            label="防灾"
-            value={city.disasterPrevention}
-            ratio={ratio(city.disasterPrevention, 100)}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4 border-t pt-2 text-xs">
-          <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
-            <Crown />
-            太守
-            <span className="font-medium text-foreground">{governorName}</span>
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
-            <UserRound />
-            人口
-            <span className="font-medium tabular-nums text-foreground">
-              {city.population.toLocaleString()}
-            </span>
-          </span>
-        </div>
+        {expanded && (
+          <>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-2">
+              <StatRow
+                icon={<Wheat />}
+                label="农业"
+                value={`${city.agriculture}/${city.agricultureCap}`}
+                ratio={ratio(city.agriculture, city.agricultureCap)}
+              />
+              <StatRow
+                icon={<Store />}
+                label="商业"
+                value={`${city.commerce}/${city.commerceCap}`}
+                ratio={ratio(city.commerce, city.commerceCap)}
+                barClassName="bg-gold"
+              />
+              <StatRow
+                icon={<Heart />}
+                label="民忠"
+                value={city.loyalty}
+                ratio={ratio(city.loyalty, 100)}
+                barClassName="bg-vermilion"
+              />
+              <StatRow
+                icon={<ShieldCheck />}
+                label="防灾"
+                value={city.disasterPrevention}
+                ratio={ratio(city.disasterPrevention, 100)}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t pt-2 text-xs">
+              <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
+                <Crown />
+                太守
+                <span className="font-medium text-foreground">{governorName}</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
+                <UserRound />
+                人口
+                <span className="font-medium tabular-nums text-foreground">
+                  {city.population.toLocaleString()}
+                </span>
+              </span>
+            </div>
+          </>
+        )}
       </div>
-    </Panel>
+    </section>
   )
+}
+
+const COMMAND_ICON: Record<CommandKind, LucideIcon> = {
+  reclaim: Sprout,
+  commerce: Store,
+  patrol: Footprints,
+  govern: ShieldCheck,
+  trade: ArrowLeftRight,
+  search: Search,
+  banquet: UtensilsCrossed,
+  scout: Telescope,
+  recruit: UserRoundPlus,
+  allocate: Split,
+  plunder: Flame,
+  move: Route,
+  transport: Truck,
+  campaign: Swords,
+  reward: Gift,
+  confiscate: PackageMinus,
+  suborn: Handshake,
+  behead: Axe,
+  banish: LogOut,
+  entice: UserPlus,
+  alienate: MessageSquareWarning,
+  instigate: Shuffle,
+  induce: Flag,
 }
 
 /** 重点指标大字块（金/粮/兵）。 */
@@ -264,7 +386,7 @@ function BigStat({
   )
 }
 
-/** 命令面板（指令 tab）：每类一区——组名 + 该类全部命令平铺成整齐网格，点一条即收集入参。 */
+/** 命令面板：内政→军备→人事→外交全部展开，四列图标+文字按钮，点一条即收集入参。 */
 function CommandPalette({ onPick }: { readonly onPick: (k: CommandKind) => void }) {
   return (
     <div className="flex flex-col gap-3">
@@ -275,20 +397,32 @@ function CommandPalette({ onPick }: { readonly onPick: (k: CommandKind) => void 
           </span>
           <div className="grid grid-cols-4 gap-1">
             {COMMAND_GROUPS[group].map((k) => (
-              <Button
-                key={k}
-                size="sm"
-                variant="outline"
-                className="px-1"
-                onClick={() => onPick(k)}
-              >
-                {COMMAND_LABEL[k]}
-              </Button>
+              <CommandButton key={k} command={k} onClick={() => onPick(k)} />
             ))}
           </div>
         </div>
       ))}
     </div>
+  )
+}
+
+function CommandButton({
+  command,
+  onClick,
+}: {
+  readonly command: CommandKind
+  readonly onClick: () => void
+}) {
+  const Icon = COMMAND_ICON[command]
+  return (
+    <Button
+      variant="outline"
+      className="h-14 flex-col gap-0.5 px-1 py-1.5 text-xs"
+      onClick={onClick}
+    >
+      <Icon className="size-5" aria-hidden />
+      <span>{COMMAND_LABEL[command]}</span>
+    </Button>
   )
 }
 
@@ -653,14 +787,7 @@ function AmountInput({
         可用上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
       <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          min={min}
-          max={max}
-          value={n}
-          onChange={(e) => setN(e.target.value)}
-          className="w-32"
-        />
+        <NumberStepper aria-label="数量" min={min} max={max} value={n} onValueChange={setN} />
         <Button size="sm" disabled={max < min} onClick={submit}>
           执行（{clamped}）
         </Button>
@@ -713,13 +840,13 @@ function TradeInputs({
         <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
       <div className="flex items-center gap-2">
-        <Input
-          type="number"
+        <NumberStepper
+          aria-label="交易数量"
           min={0}
           max={max}
           value={n}
-          onChange={(e) => setN(e.target.value)}
-          className="w-28"
+          onValueChange={setN}
+          inputClassName="w-28"
         />
         <Button size="sm" onClick={submit}>
           执行（{clamped}）
@@ -751,14 +878,7 @@ function ProvisionsInput({
         随军粮草上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
       <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          min={1}
-          max={max}
-          value={n}
-          onChange={(e) => setN(e.target.value)}
-          className="w-32"
-        />
+        <NumberStepper aria-label="随军粮草" min={1} max={max} value={n} onValueChange={setN} />
         <Button size="sm" disabled={max < 1} onClick={submit}>
           出征（{clamped}）
         </Button>
@@ -820,17 +940,17 @@ function NumberRow({
   readonly onChange: (v: string) => void
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="w-4">{label}</span>
-      <Input
-        type="number"
+      <NumberStepper
+        aria-label={`${label}输送数量`}
         min={0}
         max={max}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-28"
+        onValueChange={onChange}
+        inputClassName="w-28"
       />
       <span className="text-xs text-muted-foreground">/ {max}</span>
-    </label>
+    </div>
   )
 }

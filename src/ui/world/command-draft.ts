@@ -1,4 +1,11 @@
-import type { Action, OfficerId, CityId, ItemId, TradeMode } from '../../store/selectors'
+import type {
+  Action,
+  CommandCheck,
+  OfficerId,
+  CityId,
+  ItemId,
+  TradeMode,
+} from '../../store/selectors'
 
 /**
  * 命令优先草稿（本地纯状态机，零规则，`21-main-flow-ui`）：选中我方城 → 点一条命令 →
@@ -31,28 +38,14 @@ export type CommandKind =
   | 'transport' // 执行人 + 目标城
   | 'campaign' // 名单 + 目标城 + 粮草
 
-/** 命令分组（仅 UI 面板归类展示）：内政 / 外交 / 军备 三类。 */
-export type CommandGroup = 'develop' | 'diplomacy' | 'military'
+/** 命令分组（仅 UI 面板归类展示）：按操作语义拆成内政 / 军备 / 人事 / 外交四类。 */
+export type CommandGroup = 'develop' | 'military' | 'personnel' | 'diplomacy'
 
 export const COMMAND_GROUPS: Record<CommandGroup, readonly CommandKind[]> = {
-  develop: [
-    'reclaim',
-    'commerce',
-    'patrol',
-    'govern',
-    'trade',
-    'search',
-    'banquet',
-    'reward',
-    'confiscate',
-    'suborn',
-    'behead',
-    'banish',
-    'move',
-    'transport',
-  ],
-  diplomacy: ['alienate', 'entice', 'instigate', 'induce'],
-  military: ['scout', 'recruit', 'allocate', 'plunder', 'campaign'],
+  develop: ['reclaim', 'commerce', 'patrol', 'govern', 'trade', 'search', 'banquet'],
+  military: ['scout', 'recruit', 'allocate', 'plunder', 'move', 'transport', 'campaign'],
+  personnel: ['reward', 'confiscate', 'suborn', 'behead', 'banish'],
+  diplomacy: ['entice', 'alienate', 'instigate', 'induce'],
 }
 
 /** 待收集的下一个参数槽。 */
@@ -218,6 +211,19 @@ export function draftToAction(draft: CommandDraft): Action | null {
     case 'transport':
       return null // 三数（粮/金/兵）由面板直接组装派发。
   }
+}
+
+/** 目标城是终结槽时，用真实 canDispatch 筛出合法候选；不在 UI 复制命令规则。 */
+export function validCompletedTargetCityIds(
+  draft: CommandDraft,
+  cityIds: readonly CityId[],
+  canDispatch: (action: Action) => CommandCheck
+): CityId[] {
+  if (draft.kind !== 'collect' || draft.awaiting !== 'target-city') return []
+  return cityIds.filter((targetCityId) => {
+    const action = draftToAction(advanceDraft(draft, { slot: 'target-city', targetCityId }))
+    return action !== null && canDispatch(action).ok
+  })
 }
 
 /** 可被「上一步」清空的草稿数据字段（不含 kind/command/awaiting）。 */

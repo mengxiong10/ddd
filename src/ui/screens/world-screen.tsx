@@ -4,12 +4,13 @@ import { useCurrentGame, useGameStore } from '../../store/game-store'
 import { playerCities, playerOfficers, type CityId } from '../../store/selectors'
 import { isPlayerFaction } from '../faction-color'
 import { WorldMap } from '../world/world-map'
-import { CityPanel } from '../world/city-panel'
+import { CityPanel, ScoutedCityDialog } from '../world/city-panel'
 import {
   advanceDraft,
   draftToAction,
   isAwaitingTargetCity,
   startCommand,
+  validCompletedTargetCityIds,
   type CommandDraft,
 } from '../world/command-draft'
 import { PauseDialogs } from '../pause-dialogs'
@@ -34,7 +35,16 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
   const cities = playerCities(game)
 
   const [selectedCityId, setSelectedCityId] = useState<CityId | null>(() => cities[0]?.id ?? null)
+  const [scoutedCityId, setScoutedCityId] = useState<CityId | null>(null)
   const [draft, setDraft] = useState<CommandDraft>({ kind: 'pick-command' })
+  const scoutTargetCityIds =
+    draft.kind === 'collect' && draft.command === 'scout' && isAwaitingTargetCity(draft)
+      ? validCompletedTargetCityIds(
+          draft,
+          Object.values(game.cities).map((city) => city.id),
+          canDispatch
+        )
+      : undefined
 
   const selectCityForView = (id: CityId) => {
     setSelectedCityId(id)
@@ -44,10 +54,12 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
 
   const onSelectCity = (id: CityId) => {
     if (draft.kind === 'collect' && isAwaitingTargetCity(draft)) {
+      if (draft.command === 'scout' && !scoutTargetCityIds?.includes(id)) return
       const d = advanceDraft(draft, { slot: 'target-city', targetCityId: id })
       const action = draftToAction(d)
       if (action) {
-        dispatch(action)
+        const result = dispatch(action)
+        if (result.ok && action.type === 'scout') setScoutedCityId(action.targetCityId)
         setDraft(startCommand(draft.command)) // 粘住复用（scout/move）
       } else {
         setDraft(d) // transport/campaign：继续收集
@@ -62,7 +74,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
   const endMonthCheck = canDispatch({ type: 'endMonth' })
   const highlight =
     draft.kind === 'collect' && isAwaitingTargetCity(draft) && selectedCityId !== null
-      ? (game.adjacency[selectedCityId] ?? [])
+      ? (scoutTargetCityIds ?? game.adjacency[selectedCityId] ?? [])
       : undefined
 
   return (
@@ -124,6 +136,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
             game={game}
             selectedCityId={selectedCityId}
             {...(highlight ? { highlightCityIds: highlight } : {})}
+            {...(scoutTargetCityIds ? { selectableCityIds: scoutTargetCityIds } : {})}
             onSelectCity={onSelectCity}
           />
         </div>
@@ -143,6 +156,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
       </div>
 
       <PauseDialogs />
+      <ScoutedCityDialog cityId={scoutedCityId} onClose={() => setScoutedCityId(null)} />
     </Screen>
   )
 }
