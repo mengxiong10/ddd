@@ -6,7 +6,6 @@ import {
   lordsForScenario,
   scenarioPreview,
   type ScenarioId,
-  type ScenarioPreview,
   type OfficerId,
 } from '../../store/selectors'
 import { Button } from '../components/ui/button'
@@ -18,31 +17,30 @@ import { ScenarioPreviewMap } from './scenario-preview-map'
 
 type Step = 'cover' | 'scenario' | 'lord'
 
-/** 开局向导共用底图：极淡水墨远山（public/bg.webp），fixed 铺满、置于内容之下、不拦截点击。 */
-function FlowBackground() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center"
-      style={{ backgroundImage: "url('/bg.webp')" }}
-    />
-  )
+const SCENARIO_IMAGE: Record<ScenarioId, string> = {
+  'period-1': '/1.webp',
+  'period-2': '/2.webp',
+  'period-3': '/3.webp',
+  'period-4': '/4.webp',
 }
 
-/** 剧本卡片缩略地图：仅势力色点（无连线/无城名），快速看清割据格局。 */
-function MiniMap({ preview }: { readonly preview: ScenarioPreview }) {
+const pageTitleLine =
+  'after:mt-2 after:block after:h-px after:w-28 after:bg-gradient-to-r after:from-gold/70 after:via-gold/30 after:to-transparent'
+
+/** 开局向导共用底图：使用正式水墨底图（public/bg.webp），附暖色罩层保证文字可读。 */
+function FlowBackground() {
   return (
-    <svg viewBox="0 0 12 9" preserveAspectRatio="xMidYMid meet" className="h-full w-full">
-      {preview.cities.map((c) => (
-        <circle
-          key={c.id}
-          cx={c.x + 0.5}
-          cy={c.y + 0.5}
-          r={0.32}
-          fill={factionColor(c.lordId, -1)}
-        />
-      ))}
-    </svg>
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center"
+        style={{ backgroundImage: "url('/bg.webp')" }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_50%_42%,hsl(40_52%_94%/0.5),hsl(39_44%_87%/0.82)_76%)]"
+      />
+    </>
   )
 }
 
@@ -50,10 +48,10 @@ function MiniMap({ preview }: { readonly preview: ScenarioPreview }) {
 function LordAvatar({ id, name }: { readonly id: OfficerId; readonly name: string }) {
   const portrait = officerPortrait(id)
   if (portrait)
-    return <img src={portrait} alt={name} className="size-9 shrink-0 rounded-md object-cover" />
+    return <img src={portrait} alt={name} className="size-10 shrink-0 rounded-md object-cover" />
   return (
     <span
-      className="flex size-9 shrink-0 items-center justify-center rounded-md font-display text-base font-bold text-primary-foreground"
+      className="flex size-10 shrink-0 items-center justify-center rounded-md border border-white/25 font-display text-lg font-bold text-primary-foreground shadow-[inset_0_1px_0_hsl(40_40%_100%/0.18)]"
       style={{ backgroundColor: factionColor(id, id) }}
     >
       {name[0]}
@@ -94,21 +92,31 @@ export function NewGameScreen({
 
   if (step === 'cover') {
     return (
-      <Screen className="items-center justify-center p-6 text-center">
+      <Screen className="items-center justify-center px-6 py-5 text-center">
         <FlowBackground />
-        <div className="flex flex-col items-center gap-5">
-          <div className="flex size-24 items-center justify-center rounded-2xl bg-vermilion text-primary-foreground shadow-[var(--shadow-float)]">
-            <span className="font-display text-3xl font-bold leading-tight">
+        <div className="flex max-w-[34rem] flex-col items-center gap-5">
+          <div className="flex size-24 items-center justify-center rounded-2xl border border-vermilion-border bg-vermilion text-primary-foreground shadow-[var(--shadow-seal)]">
+            <span className="font-display text-3xl font-bold leading-tight drop-shadow-sm">
               三<br />国
             </span>
           </div>
           <div>
-            <h1 className="font-display text-4xl font-bold tracking-wide">经营统一</h1>
-            <p className="mt-2 text-sm text-muted-foreground">运筹城务 · 招贤纳士 · 逐鹿中原</p>
+            <h1 className="font-display text-5xl font-bold text-ink drop-shadow-sm max-[720px]:text-4xl">
+              经营统一
+            </h1>
+            <div className="mt-3 flex items-center justify-center gap-3 text-base text-ink-soft max-[720px]:text-sm">
+              <span className="h-px w-14 bg-gradient-to-l from-gold/60 to-transparent" />
+              <p>运筹帷幄 · 招贤纳士 · 逐鹿中原</p>
+              <span className="h-px w-14 bg-gradient-to-r from-gold/60 to-transparent" />
+            </div>
           </div>
-          <Button size="lg" className="mt-2 gap-1.5" onClick={() => setStep('scenario')}>
+          <Button
+            size="lg"
+            className="mt-5 h-14 min-w-56 gap-2 rounded-lg border border-vermilion-border bg-vermilion px-9 font-display text-xl shadow-[var(--shadow-vermilion-button)] hover:bg-vermilion/90"
+            onClick={() => setStep('scenario')}
+          >
             开始新游戏
-            <ChevronRight className="size-4" />
+            <ChevronRight className="size-5" />
           </Button>
         </div>
       </Screen>
@@ -116,14 +124,31 @@ export function NewGameScreen({
   }
 
   return (
-    <Screen className="gap-3 p-4">
+    <Screen className="gap-3 px-6 py-5 max-[760px]:px-4 max-[760px]:py-3">
       <FlowBackground />
-      <header className="flex items-center justify-between">
-        <h1 className="font-display text-xl font-bold">
-          {step === 'scenario' ? '择一乱世' : '择一明主'}
-        </h1>
+      <header className="flex shrink-0 items-start justify-between">
+        <div>
+          <h1
+            className={cn(
+              'font-display text-3xl font-bold text-ink max-[760px]:text-2xl',
+              pageTitleLine
+            )}
+          >
+            {step === 'scenario' ? '择一乱世' : '择一明主'}
+          </h1>
+          {step === 'lord' && (
+            <p className="mt-3 text-sm text-ink-soft">
+              {scenario?.name} · {scenario?.startYear} 年
+            </p>
+          )}
+        </div>
         {canCancel && (
-          <Button variant="ghost" size="sm" onClick={onCancel}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="rounded-md text-ink-soft hover:bg-paper-surface-strong"
+            onClick={onCancel}
+          >
             取消
           </Button>
         )}
@@ -131,7 +156,7 @@ export function NewGameScreen({
 
       {step === 'scenario' && (
         <>
-          <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto p-0.5 sm:grid-cols-4">
+          <div className="grid min-h-0 flex-1 grid-cols-4 content-center gap-5 overflow-y-auto py-3 max-[920px]:gap-3 max-[700px]:grid-cols-2 max-[700px]:content-start">
             {SCENARIOS.map((s) => {
               const active = s.id === scenarioId
               const factions = lordsForScenario(s.id).length
@@ -143,18 +168,29 @@ export function NewGameScreen({
                     setLordId(lordsForScenario(s.id)[0]?.id ?? null)
                   }}
                   className={cn(
-                    'flex flex-col gap-2 rounded-lg border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-all',
-                    active ? 'ring-2 ring-vermilion' : 'hover:-translate-y-0.5'
+                    'group flex min-h-0 flex-col overflow-hidden rounded-lg border bg-paper-surface p-2.5 text-left shadow-[var(--shadow-paper-card)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-paper-surface-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    active
+                      ? 'border-vermilion shadow-[var(--shadow-paper-selected)]'
+                      : 'border-paper-border'
                   )}
+                  aria-pressed={active}
                 >
-                  <div className="aspect-[12/9] overflow-hidden rounded-md bg-secondary/50">
-                    <MiniMap preview={scenarioPreview(s.id)} />
+                  <div className="aspect-square overflow-hidden rounded-md bg-secondary/50">
+                    <img
+                      src={SCENARIO_IMAGE[s.id]}
+                      alt=""
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="eager"
+                    />
                   </div>
-                  <div>
-                    <div className="font-display text-base font-semibold">{s.name}</div>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="px-1 pb-1 pt-3">
+                    <div className="font-display text-xl font-semibold text-ink max-[820px]:text-lg">
+                      {s.name}
+                    </div>
+                    <div className="mt-1 flex items-center gap-3 text-sm text-ink-soft max-[820px]:text-xs">
                       <span>{s.startYear} 年</span>
-                      <span className="flex items-center gap-0.5">
+                      <span aria-hidden>·</span>
+                      <span className="flex items-center gap-1">
                         <Crown className="size-3" />
                         {factions} 家割据
                       </span>
@@ -164,9 +200,13 @@ export function NewGameScreen({
               )
             })}
           </div>
-          <footer className="flex justify-end">
-            <Button disabled={!scenarioId} className="gap-1.5" onClick={() => setStep('lord')}>
-              选君主
+          <footer className="flex shrink-0 justify-end">
+            <Button
+              disabled={!scenarioId}
+              className="h-12 min-w-40 gap-2 rounded-lg border border-vermilion-border bg-vermilion font-display text-lg shadow-[var(--shadow-vermilion-button)] hover:bg-vermilion/90"
+              onClick={() => setStep('lord')}
+            >
+              选择主公
               <ChevronRight className="size-4" />
             </Button>
           </footer>
@@ -175,11 +215,8 @@ export function NewGameScreen({
 
       {step === 'lord' && preview && (
         <>
-          <div className="text-xs text-muted-foreground">
-            {scenario?.name} · {scenario?.startYear} 年
-          </div>
-          <div className="grid min-h-0 flex-1 grid-cols-[15rem_1fr] grid-rows-1 gap-4 overflow-hidden">
-            <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto p-0.5 pr-1">
+          <div className="grid min-h-0 flex-1 grid-cols-[15rem_1fr] grid-rows-1 gap-7 overflow-hidden pt-1 max-[820px]:grid-cols-[13rem_1fr] max-[820px]:gap-4">
+            <div className="flex min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto p-1 pr-2">
               {lords.map((l) => {
                 const active = l.id === lordId
                 return (
@@ -187,23 +224,28 @@ export function NewGameScreen({
                     key={l.id}
                     onClick={() => setLordId(l.id)}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-md border bg-card px-2.5 py-2 text-left shadow-[var(--shadow-card)] transition-all',
-                      active ? 'ring-2 ring-vermilion' : 'hover:-translate-y-0.5'
+                      'relative flex min-h-16 items-center gap-3 rounded-lg border bg-paper-surface px-3 py-2 text-left shadow-[var(--shadow-paper-card)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-paper-surface-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'border-vermilion bg-paper-surface-strong shadow-[var(--shadow-lord-selected)]'
+                        : 'border-paper-border'
                     )}
+                    aria-pressed={active}
                   >
                     <LordAvatar id={l.id} name={l.name} />
                     <div className="min-w-0 flex-1">
-                      <div className="font-display text-sm font-semibold">{l.name}</div>
-                      <div className="mt-0.5 flex items-center gap-2.5 text-[11px] text-muted-foreground tabular-nums">
-                        <span className="flex items-center gap-0.5">
+                      <div className="truncate font-display text-lg font-semibold text-ink max-[820px]:text-base">
+                        {l.name}
+                      </div>
+                      <div className="mt-1 flex items-center gap-3 text-xs text-ink-soft tabular-nums max-[820px]:gap-2">
+                        <span className="flex items-center gap-1">
                           <Swords className="size-3" />
                           {l.force}
                         </span>
-                        <span className="flex items-center gap-0.5">
+                        <span className="flex items-center gap-1">
                           <Sparkles className="size-3" />
                           {l.intelligence}
                         </span>
-                        <span className="flex items-center gap-0.5">
+                        <span className="flex items-center gap-1">
                           <Building2 className="size-3" />
                           {l.cityCount}
                         </span>
@@ -213,17 +255,26 @@ export function NewGameScreen({
                 )
               })}
             </div>
-            <div className="min-h-0 overflow-hidden rounded-lg border bg-card p-2 shadow-[var(--shadow-card)]">
+            <div className="min-h-0 overflow-hidden rounded-lg border border-paper-border bg-paper-surface p-3 shadow-[var(--shadow-paper-panel)]">
               <ScenarioPreviewMap preview={preview} selectedLordId={lordId} />
             </div>
           </div>
-          <footer className="flex justify-between">
-            <Button variant="outline" className="gap-1.5" onClick={() => setStep('scenario')}>
+          <footer className="flex shrink-0 justify-between">
+            <Button
+              variant="outline"
+              className="h-12 gap-2 rounded-lg border-paper-border bg-paper-surface px-6 text-ink-soft hover:bg-paper-surface-strong"
+              onClick={() => setStep('scenario')}
+            >
               <ArrowLeft className="size-4" />
               返回选剧本
             </Button>
-            <Button disabled={lordId === null} onClick={start}>
+            <Button
+              disabled={lordId === null}
+              className="h-12 min-w-40 gap-2 rounded-lg border border-vermilion-border bg-vermilion font-display text-lg shadow-[var(--shadow-vermilion-button)] hover:bg-vermilion/90"
+              onClick={start}
+            >
               开始游戏
+              <ChevronRight className="size-4" />
             </Button>
           </footer>
         </>

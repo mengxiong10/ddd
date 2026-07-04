@@ -35,6 +35,12 @@
   --color-bamboo: hsl(140 24% 36%);
   --color-parchment: hsl(40 30% 93%);
   --color-parchment-dark: hsl(36 24% 84%);
+  --color-paper-surface: hsl(40 42% 91%);
+  --color-paper-surface-strong: hsl(40 46% 94%);
+  --color-paper-border: hsl(34 30% 75%);
+  --color-vermilion-border: hsl(8 58% 70%);
+  --color-map-line: hsl(34 18% 45%);
+  --color-map-label: hsl(28 28% 16%);
 
   /* 圆角 */
   --radius-lg: 0.625rem;
@@ -44,6 +50,12 @@
   /* 题材阴影（柔和、暖调，避免冷灰投影破坏宣纸感） */
   --shadow-card: 0 1px 2px hsl(28 28% 16% / 0.06), 0 2px 8px hsl(28 28% 16% / 0.05);
   --shadow-float: 0 6px 24px hsl(28 28% 16% / 0.16);
+  --shadow-paper-card: 0 6px 18px hsl(28 24% 22% / 0.08);
+  --shadow-paper-panel: 0 8px 28px hsl(28 24% 22% / 0.08);
+  --shadow-paper-selected: 0 10px 22px hsl(8 54% 36% / 0.2), 0 0 0 1px hsl(8 62% 48%);
+  --shadow-lord-selected: 0 8px 18px hsl(8 54% 36% / 0.16);
+  --shadow-vermilion-button: 0 8px 18px hsl(8 62% 30% / 0.22);
+  --shadow-seal: 0 12px 26px hsl(8 62% 28% / 0.25), inset 0 1px 0 hsl(40 50% 100% / 0.28);
 
   /* 字体：标题用衬线（书法/宋体气质），正文用系统无衬线；不加载外部字体、纯系统回退。 */
   --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', 'Source Han Serif SC', serif;
