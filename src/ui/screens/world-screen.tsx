@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Crown, CalendarDays, Castle, Users, ChevronDown } from 'lucide-react'
+import { useState, type ReactElement, type ReactNode } from 'react'
+import { CalendarDays, Castle, Crown, Users } from 'lucide-react'
 import { useCurrentGame, useGameStore } from '../../store/game-store'
 import { playerCities, playerOfficers, type CityId } from '../../store/selectors'
 import { isPlayerFaction } from '../faction-color'
@@ -15,20 +15,15 @@ import {
 } from '../world/command-draft'
 import { PauseDialogs } from '../pause-dialogs'
 import { Button } from '../components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu'
-import { Screen, TopBar } from '../components/primitives'
+import { Screen } from '../components/primitives'
 import { reasonText } from '../feedback/messages'
+import { cn } from '@/lib/utils'
 
 /**
- * 经营大地图屏（`21-main-flow-ui`）：顶栏（纪年/君主/城池数/武将数 + 结束策略含结束游戏下拉）+ 大地图 + 右侧选中城面板 +
- * 暂停态对话框。本地状态仅「选中城」「命令草稿」；命令优先收集，目标城由地图点选回填。
+ * 经营大地图屏（`21-main-flow-ui`）：全屏地图 + 最小悬浮状态条 + 右侧悬浮选中城面板。
+ * 本地状态仅「选中城」「命令草稿」；命令优先收集，目标城由地图点选回填。
  */
-export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
+export function WorldScreen({ onNewGame: _onNewGame }: { readonly onNewGame: () => void }) {
   const game = useCurrentGame()
   const dispatch = useGameStore((s) => s.dispatch)
   const canDispatch = useGameStore((s) => s.canDispatch)
@@ -78,70 +73,44 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
       : undefined
 
   return (
-    <Screen>
-      <TopBar
-        actions={
-          <div className="flex items-center">
-            <Button
-              size="sm"
-              className="rounded-r-none"
-              disabled={!endMonthCheck.ok}
-              title={
-                !endMonthCheck.ok && endMonthCheck.reason ? reasonText(endMonthCheck.reason) : ''
-              }
-              onClick={() => dispatch({ type: 'endMonth' })}
-            >
-              结束策略
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="sm"
-                  className="rounded-l-none border-l border-primary-foreground/20 px-1.5"
-                  title="更多"
-                >
-                  <ChevronDown className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={onNewGame}>结束游戏</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
-      >
-        <span className="flex items-center gap-1.5 text-sm font-semibold">
-          <CalendarDays className="size-4 text-muted-foreground" />
-          <span className="font-display">
-            {game.year} 年 {game.month} 月
-          </span>
-        </span>
-        <span className="flex items-center gap-1.5 text-sm">
-          <Crown className="size-4 text-gold" />
-          {lord?.name}
-        </span>
-        <span className="flex items-center gap-1 text-sm tabular-nums" title="城池数">
-          <Castle className="size-4 text-muted-foreground" />
-          {cities.length}
-        </span>
-        <span className="flex items-center gap-1 text-sm tabular-nums" title="武将数">
-          <Users className="size-4 text-muted-foreground" />
-          {officerCount}
-        </span>
-      </TopBar>
+    <Screen className="bg-ink">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <WorldMap
+          game={game}
+          selectedCityId={selectedCityId}
+          {...(highlight ? { highlightCityIds: highlight } : {})}
+          {...(scoutTargetCityIds ? { selectableCityIds: scoutTargetCityIds } : {})}
+          onSelectCity={onSelectCity}
+        />
 
-      <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1 p-2">
-          <WorldMap
-            game={game}
-            selectedCityId={selectedCityId}
-            {...(highlight ? { highlightCityIds: highlight } : {})}
-            {...(scoutTargetCityIds ? { selectableCityIds: scoutTargetCityIds } : {})}
-            onSelectCity={onSelectCity}
-          />
+        <FloatingHud className="left-1/2 top-2 -translate-x-1/2">
+          <HudItem icon={<CalendarDays />} value={`${game.year} 年 ${game.month} 月`} />
+          <HudItem icon={<Castle />} value={cities.length.toString()} title="城池" />
+          <HudItem icon={<Users />} value={officerCount.toString()} title="武将" />
+          <HudItem icon={<Crown />} value={lord?.name ?? '无君主'} title="君主" />
+        </FloatingHud>
+
+        <div
+          className="absolute right-3 top-2 z-40"
+          style={{ paddingRight: 'env(safe-area-inset-right)' }}
+        >
+          <Button
+            size="sm"
+            className="bg-vermilion shadow-[var(--shadow-vermilion-button)]"
+            disabled={!endMonthCheck.ok}
+            title={
+              !endMonthCheck.ok && endMonthCheck.reason ? reasonText(endMonthCheck.reason) : ''
+            }
+            onClick={() => dispatch({ type: 'endMonth' })}
+          >
+            结束策略
+          </Button>
         </div>
 
-        <aside className="w-72 shrink-0 overflow-y-auto border-l bg-secondary/30 p-2.5">
+        <aside
+          className="absolute bottom-3 right-3 top-14 z-30 w-[min(22rem,34vw)] min-w-72 overflow-y-auto rounded-md border border-paper-border/80 bg-paper-surface-strong/86 p-2.5 shadow-[var(--shadow-float)] backdrop-blur-md"
+          style={{ marginRight: 'env(safe-area-inset-right)' }}
+        >
           {selectedCityId !== null ? (
             <CityPanel
               cityId={selectedCityId}
@@ -153,10 +122,57 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
             <p className="text-sm text-muted-foreground">点选一座城查看详情。</p>
           )}
         </aside>
+
+        <div
+          className="absolute bottom-3 left-3 z-20 rounded-md border border-paper-border/70 bg-paper-surface-strong/75 px-3 py-2 text-xs text-ink shadow-[var(--shadow-card)] backdrop-blur"
+          style={{ marginLeft: 'env(safe-area-inset-left)' }}
+        >
+          <span className="font-display font-bold">{lord?.name ?? '无君主'}</span>
+          <span className="mx-2 text-muted-foreground">|</span>
+          <span>我方城池</span>
+          <span className="ml-2 inline-block size-2 rounded-full bg-vermilion align-middle" />
+        </div>
       </div>
 
       <PauseDialogs />
       <ScoutedCityDialog cityId={scoutedCityId} onClose={() => setScoutedCityId(null)} />
     </Screen>
+  )
+}
+
+function FloatingHud({
+  children,
+  className,
+}: {
+  readonly children: ReactNode
+  readonly className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        'absolute z-30 flex max-w-[28rem] items-center gap-3 rounded-md border border-paper-border/70 bg-paper-surface-strong/82 px-3 py-1.5 text-ink shadow-[var(--shadow-float)] backdrop-blur-md',
+        className
+      )}
+      style={{ paddingTop: 'max(0.375rem, env(safe-area-inset-top))' }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function HudItem({
+  icon,
+  value,
+  title,
+}: {
+  readonly icon: ReactElement
+  readonly value: string
+  readonly title?: string
+}) {
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap text-xs tabular-nums" title={title}>
+      <span className="text-ink-soft [&_svg]:size-4">{icon}</span>
+      <span className="font-display font-semibold">{value}</span>
+    </span>
   )
 }
