@@ -20,5 +20,38 @@
       "prompt": "Precise recolor edit of supplied transparent castle sprite. Preserve EXACT silhouette, architecture, proportions, wall stone colors, pixel outlines, canvas size, framing, alpha transparency. Recolor ONLY the orange-brown tiled upper and lower keep roofs to neutral weathered gray, preserving all tile shading and texture. Wooden beams and gray perimeter walls unchanged. No flag or flagpole. No other changes. Transparent background.",
       "output": "public/art/shanhe/city-castle-empty.png"
     }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-07",
+      "tool": "built-in imagegen",
+      "purpose": "Material-specific PNG recolor; replace runtime tint; opaque buildings on transparent backgrounds",
+      "records": [
+        {
+          "variant": "player",
+          "source": "/home/mengxiong/.codex/generated_images/01a2507a-2e5b-7653-b5a1-1a93487c2df0/exec-a82bac1c-0098-4249-9974-cba922eeb9b7.png",
+          "prompt": "Use case: precise-object-edit. Asset type: transparent PNG isometric city game sprite, shown at 80x60 world pixels on an ochre parchment Chinese strategy map.\nInput image 1 is the EDIT TARGET, an existing castle sprite. This is a precise material-color edit, NOT a redesign.\nPLAYER CITY: recolor ONLY both tiers of roof tiles to deep muted blue-green slate / qingdai (roughly #355c60 midtone, gray-blue highlights). Keep the perimeter walls neutral warm gray stone (#999082 highlights), not green or blue. Timber is quiet dark brown.\nLOCK INVARIANTS: keep the EXACT original square stone-walled castle silhouette, two tier hipped-roof keep, gate position, all masonry, roof-tile pattern, architectural geometry, isometric perspective, orientation, framing, dimensions and placement. Keep neutral stone and timber materials separate from roof color. Top-left daylight and cast shading stay the same. Match the classic detailed pixel-like strategy sprite rendering. Change ONLY roof paint/tile palette and specified stone palette, never overall whole-image tint.\nThe background must be genuinely alpha transparent, no opaque black or white canvas. Building surfaces themselves are fully opaque, including the empty city. Keep existing transparent exterior. Remove any stray mark at the far canvas edge. No pedestal, terrain, trees, extra shadow outside castle, flag, flagpole, labels, text, white outline, halos, badges or new decoration. Entire building fully in frame, same size and margins as target.",
+          "output": "public/art/shanhe/city-castle-player.png",
+          "replacesSha256": "a29b15f2114e0710587a2781146dead9b1e39bc90eea0d23af3811bff06a1f2d",
+          "sha256": "4f7f96af543b7af95a92ab245914a8bc19fea0e728c218429201fa45d6c94eeb"
+        },
+        {
+          "variant": "enemy",
+          "source": "/home/mengxiong/.codex/generated_images/01a2507a-2e5b-7653-b5a1-1a93487c2df0/exec-feff3c47-9e1f-4810-a372-f3a9028ecc98.png",
+          "prompt": "Use case: precise-object-edit. Asset type: transparent PNG isometric city game sprite, shown at 80x60 world pixels on an ochre parchment Chinese strategy map.\nInput image 1 is the EDIT TARGET, an existing castle sprite. This is a precise material-color edit, NOT a redesign.\nENEMY CITY: recolor ONLY both tiers of roof tiles to muted cinnabar / burnt terracotta red (#97513b midtone, dusty red-orange highlights), distinctly REDDER and less orange/yellow than the input. Keep perimeter walls neutral warm gray stone (#999082 highlights), exactly natural stone not red. Timber is quiet dark brown.\nLOCK INVARIANTS: keep the EXACT original square stone-walled castle silhouette, two tier hipped-roof keep, gate position, all masonry, roof-tile pattern, architectural geometry, isometric perspective, orientation, framing, dimensions and placement. Keep neutral stone and timber materials separate from roof color. Top-left daylight and cast shading stay the same. Match the classic detailed pixel-like strategy sprite rendering. Change ONLY roof paint/tile palette and specified stone palette, never overall whole-image tint.\nThe background must be genuinely alpha transparent, no opaque black or white canvas. Building surfaces themselves are fully opaque, including the empty city. Keep existing transparent exterior. Remove any stray mark at the far canvas edge. No pedestal, terrain, trees, extra shadow outside castle, flag, flagpole, labels, text, white outline, halos, badges or new decoration. Entire building fully in frame, same size and margins as target.",
+          "output": "public/art/shanhe/city-castle-enemy.png",
+          "replacesSha256": "9ae55c5056e533617f1c319e52eb2c1971d6d6bf36631430f3da670c8e3b98c4",
+          "sha256": "3d317ff9721a589cea5238525a1f502962ccb54f6317dcc08f6ce89da8e08ccc"
+        },
+        {
+          "variant": "empty",
+          "source": "/home/mengxiong/.codex/generated_images/01a2507a-2e5b-7653-b5a1-1a93487c2df0/exec-215d55b1-f446-4a2b-aa60-0ec6ab96b971.png",
+          "prompt": "Use case: precise-object-edit. Asset type: transparent PNG isometric city game sprite, shown at 80x60 world pixels on an ochre parchment Chinese strategy map.\nInput image 1 is the EDIT TARGET, an existing castle sprite. This is a precise material-color edit, NOT a redesign.\nUNOWNED EMPTY CITY: roof tiles LOW SATURATION light weathered stone gray (#96978b midtone), and perimeter walls LIGHT warm gray / limestone (#c4bba7 highlights). Reduce color contrast through LIGHTER OPAQUE PAINT, not transparency. Preserve readable masonry, crisp tiles and strong but softer warm gray contours. No blue/green/red faction hue.\nLOCK INVARIANTS: keep the EXACT original square stone-walled castle silhouette, two tier hipped-roof keep, gate position, all masonry, roof-tile pattern, architectural geometry, isometric perspective, orientation, framing, dimensions and placement. Keep neutral stone and timber materials separate from roof color. Top-left daylight and cast shading stay the same. Match the classic detailed pixel-like strategy sprite rendering. Change ONLY roof paint/tile palette and specified stone palette, never overall whole-image tint.\nThe background must be genuinely alpha transparent, no opaque black or white canvas. Building surfaces themselves are fully opaque, including the empty city. Keep existing transparent exterior. Remove any stray mark at the far canvas edge. No pedestal, terrain, trees, extra shadow outside castle, flag, flagpole, labels, text, white outline, halos, badges or new decoration. Entire building fully in frame, same size and margins as target.",
+          "output": "public/art/shanhe/city-castle-empty.png",
+          "replacesSha256": "124ee757fceed175c541dc04762052dac5afdc2bfcfaf4ef1e683ea9ec12f2b2",
+          "sha256": "7fa58255c085d080ec8ec274c1c735e0c2b8bf67b778fbe411e3c72c32464583"
+        }
+      ]
+    }
   ]
 }

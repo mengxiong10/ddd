@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="72" viewBox="0 0 240 72" fill="none">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="72" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8d894"/><stop offset=".25" stop-color="#bd8b43"/>
+      <stop offset=".52" stop-color="#e6bf72"/><stop offset=".8" stop-color="#8d602f"/><stop offset="1" stop-color="#d6b16c"/>
+    </linearGradient>
+    <path id="rim" d="M17 3H223L229 9H235V21L238 25V47L235 51V63H229L223 69H17L11 63H5V51L2 47V25L5 21V9H11Z"/>
+    <g id="corner" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M7 23V12H14L19 7H24M11 22V16H17V11H23" stroke="#3d2b1b" stroke-width="3"/>
+      <path d="M7 23V12H14L19 7H24M11 22V16H17V11H23" stroke="#e7c181" stroke-width="1.2"/>
+      <path d="M7 27L11 31L7 35L3 31Z" fill="#a7773c" stroke="#f1cd88" stroke-width=".8"/>
+    </g>
+  </defs>
+  <use href="#rim" stroke="#32271d" stroke-width="5"/>
+  <use href="#rim" stroke="url(#metal)" stroke-width="3"/>
+  <path d="M23 8H217L224 15H230V57H224L217 64H23L16 57H10V15H16Z" stroke="#523720" stroke-width="3"/>
+  <path d="M23 8H217L224 15H230V57H224L217 64H23L16 57H10V15H16Z" stroke="#e0b46b" stroke-width="1"/>
+  <path d="M26 12H214M26 60H214" stroke="#f6dda4" stroke-opacity=".45"/>
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(240 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 72) scale(1 -1)"/>
+  <use href="#corner" transform="translate(240 72) scale(-1 -1)"/>
+</svg>

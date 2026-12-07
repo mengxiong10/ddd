@@ -1,17 +1,118 @@
+import cityCatalog from '../../data/scenarios/generated/cities.json'
+import edges from '../../data/scenarios/generated/adjacency.json'
 import { describe, it, expect } from 'vitest'
-import { roadsForMap, worldCityPosition, WORLD_WIDTH, WORLD_HEIGHT } from './shanhe-map-view'
+import { roadsForMap, worldCityPosition, lordSurname, CITY_SCALE } from './shanhe-map-view'
 
 describe('地图常驻道路', () => {
   const cities = { 1: { x: 1, y: 0 }, 2: { x: 3, y: 2 }, 3: { x: 5, y: 4 } }
 
-  it('北平至北海的视觉路线绕渤海西岸，不穿过海湾', () => {
+  it('北海恢复南移位置，北平至北海仍只在两城附近连接', () => {
+    const beihai = worldCityPosition(10, 1)
+    expect(beihai.y).toBeGreaterThan(worldCityPosition(8, 1).y)
+    expect(Math.abs(beihai.y - worldCityPosition(9, 2).y)).toBeLessThan(20)
     const road = roadsForMap({ 2: { x: 9, y: 0 }, 8: { x: 10, y: 1 } }, { 2: [8], 8: [2] })[0]!
-    const midpoint = {
-      x: road.start.x / 8 + (road.control1.x * 3) / 8 + (road.control2.x * 3) / 8 + road.end.x / 8,
-      y: road.start.y / 8 + (road.control1.y * 3) / 8 + (road.control2.y * 3) / 8 + road.end.y / 8,
+    for (const point of [road.control1, road.control2]) {
+      expect(point.x).toBeGreaterThanOrEqual(road.start.x)
+      expect(point.x).toBeLessThanOrEqual(road.end.x)
+      expect(point.y).toBeGreaterThanOrEqual(road.start.y)
+      expect(point.y).toBeLessThanOrEqual(road.end.y)
     }
-    expect(midpoint.x).toBeLessThan(WORLD_WIDTH * 0.7)
-    expect(midpoint.y).toBeGreaterThan(WORLD_HEIGHT * 0.28)
+  })
+
+  it('缩小后的城池之间保留空隙，布局不碰地图边缘', () => {
+    for (const [i, city] of cityCatalog.entries()) {
+      const point = worldCityPosition(city.x, city.y)
+      expect(point.x).toBeGreaterThan(80)
+      expect(point.x).toBeLessThan(2320)
+      for (const other of cityCatalog.slice(i + 1)) {
+        const target = worldCityPosition(other.x, other.y)
+        const dx = Math.abs(point.x - target.x)
+        const dy = Math.abs(point.y - target.y)
+        // 含旗帜和名牌的包围盒之间仍留白，避免相邻节点挤在一起。
+        expect(
+          dx > 80 * CITY_SCALE + 24 || dy > 110 * CITY_SCALE + 18,
+          `${city.name} 与 ${other.name} 太近`
+        ).toBe(true)
+      }
+    }
+  })
+
+  it('旗字使用君主姓氏，复姓保留完整', () => {
+    expect(lordSurname('曹操')).toBe('曹')
+    expect(lordSurname('刘备')).toBe('刘')
+    expect(lordSurname('公孙瓒')).toBe('公孙')
+    expect(lordSurname('司马懿')).toBe('司马')
+    expect(lordSurname('夏侯惇')).toBe('夏侯')
+    expect(lordSurname('')).toBe('')
+  })
+
+  it('正式地图全部邻接曲线互不交叉，也不穿过无关城池', () => {
+    const cities = Object.fromEntries(cityCatalog.map((city) => [city.id, city]))
+    const adjacency: Record<number, number[]> = {}
+    for (const [from, to] of edges as [number, number][]) {
+      adjacency[from] ??= []
+      adjacency[to] ??= []
+      adjacency[from].push(to)
+      adjacency[to].push(from)
+    }
+    const roads = roadsForMap(cities, adjacency)
+    expect(roads).toHaveLength(edges.length)
+    const sampled = roads.map((road) =>
+      Array.from({ length: 101 }, (_, i) => {
+        const t = i / 100
+        const u = 1 - t
+        return {
+          x:
+            u ** 3 * road.start.x +
+            3 * u ** 2 * t * road.control1.x +
+            3 * u * t ** 2 * road.control2.x +
+            t ** 3 * road.end.x,
+          y:
+            u ** 3 * road.start.y +
+            3 * u ** 2 * t * road.control1.y +
+            3 * u * t ** 2 * road.control2.y +
+            t ** 3 * road.end.y,
+        }
+      })
+    )
+    type Point = { x: number; y: number }
+    const cross = (a: Point, b: Point, c: Point) =>
+      (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+    for (const [i, road] of roads.entries()) {
+      // 图标/名牌范围外再留少量余量；共享端点的道路允许在本城汇合。
+      for (const city of cityCatalog) {
+        if (city.id === road.from || city.id === road.to) continue
+        const center = worldCityPosition(city.x, city.y)
+        for (const point of sampled[i]!) {
+          const inside =
+            Math.abs(point.x - center.x) < 50 && point.y > center.y - 75 && point.y < center.y + 65
+          expect(inside, `${road.from}–${road.to} 穿过 ${city.name}`).toBe(false)
+        }
+      }
+      for (let j = i + 1; j < roads.length; j++) {
+        for (let a = 0; a < 100; a++) {
+          const p = sampled[i]![a]!,
+            q = sampled[i]![a + 1]!
+          for (let b = 0; b < 100; b++) {
+            const r = sampled[j]![b]!,
+              s = sampled[j]![b + 1]!
+            if (
+              Math.max(p.x, q.x) < Math.min(r.x, s.x) ||
+              Math.max(r.x, s.x) < Math.min(p.x, q.x) ||
+              Math.max(p.y, q.y) < Math.min(r.y, s.y) ||
+              Math.max(r.y, s.y) < Math.min(p.y, q.y)
+            )
+              continue
+            const intersects =
+              cross(p, q, r) * cross(p, q, s) < 0 && cross(r, s, p) * cross(r, s, q) < 0
+            expect(
+              intersects,
+              `${road.from}–${road.to} 与 ${roads[j]!.from}–${roads[j]!.to} 交叉`
+            ).toBe(false)
+          }
+        }
+      }
+    }
   })
 
   it('所有有效邻接都显示，双向/重复只画一次，无关城或选中状态不参与道路生成', () => {

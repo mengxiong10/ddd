@@ -4,15 +4,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Coins,
-  Map,
   Flag,
   Handshake,
-  RotateCcw,
   Sprout,
   Swords,
   Users,
   Wheat,
-  X,
 } from 'lucide-react'
 import { useCurrentGame, useGameStore } from '../../store/game-store'
 import { playerCities, type Action, type CityId } from '../../store/selectors'
@@ -44,7 +41,7 @@ import './shanhe-world.css'
 
 const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
 /** 正式经营页：唯一游戏状态来自 store，地图只负责表现。 */
-export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
+export function WorldScreen() {
   const game = useCurrentGame()
   const dispatch = useGameStore((state) => state.dispatch)
   const canDispatch = useGameStore((state) => state.canDispatch)
@@ -66,7 +63,6 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
   const [details, setDetails] = useState(false)
   const [draft, setDraft] = useState<CommandDraft>({ kind: 'idle' })
   const [scoutedCityId, setScoutedCityId] = useState<CityId | null>(null)
-  const [notice, setNotice] = useState('点选城池，即可就近下令')
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const city = selectedCityId === null ? null : (game.cities[selectedCityId] ?? null)
@@ -97,19 +93,22 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
   function cancel() {
     closeOverlays()
     setDraft({ kind: 'idle' })
+    setScoutedCityId(null)
+  }
+  function dismissMap() {
+    if (awaitingTarget) closeOverlays()
+    else cancel()
   }
   function fire(action: Action) {
     const result = dispatch(action)
     if (result.ok) {
-      setNotice(
-        `${city?.name ?? ''} · ${COMMAND_LABEL[action.type as CommandKind] ?? '指令'}已下达`
-      )
       if (action.type === 'scout') setScoutedCityId(action.targetCityId)
       setDraft(startCommand(action.type as CommandKind))
       setMenuOpen(false)
-    } else setNotice(reasonText(result.reason!))
+    }
   }
   function select(id: CityId, point: MenuPoint) {
+    setScoutedCityId(null)
     if (awaitingTarget) {
       if (!targets?.includes(id)) return
       const next = advanceDraft(draft, { slot: 'target-city', targetCityId: id })
@@ -126,9 +125,9 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
     setMenuOpen(true)
   }
   // Phaser 只持稳定回调；每次 React 提交后更新当前 model/handlers，避免重建场景。
-  const latest = useRef({ model, select, dismiss: closeOverlays })
+  const latest = useRef({ model, select, dismiss: dismissMap, dismissAll: cancel })
   useEffect(() => {
-    latest.current = { model, select, dismiss: closeOverlays }
+    latest.current = { model, select, dismiss: dismissMap, dismissAll: cancel }
     map.current?.update(model)
   })
   useEffect(() => {
@@ -153,10 +152,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
-      setMenuOpen(false)
-      setGroup(null)
-      setDetails(false)
-      setDraft({ kind: 'idle' })
+      latest.current.dismissAll()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
@@ -190,13 +186,12 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
           <strong>山河</strong>
           <small>运筹帷幄 · 逐鹿天下</small>
         </div>
-        <div className="shanhe-date">
+        <time
+          className="shanhe-date"
+          dateTime={`${String(game.year).padStart(4, '0')}-${String(game.month).padStart(2, '0')}`}
+        >
           {game.year} 年 <b>{game.month} 月</b>
-          <span>
-            {game.officers[game.playerLordId]?.name ?? '势力已灭亡'} · {playerCities(game).length}{' '}
-            城
-          </span>
-        </div>
+        </time>
         <button
           className="shanhe-month"
           aria-label="结束本月"
@@ -205,7 +200,6 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
           onClick={() => {
             cancel()
             dispatch({ type: 'endMonth' })
-            setNotice('月度结算 · 山河流转')
           }}
         >
           月末 <ChevronRight size={16} />
@@ -218,17 +212,6 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
             {loadFailed ? '地图素材加载失败，请刷新重试。' : '正在展开山河画卷…'}
           </div>
         )}
-        <div className="shanhe-map-tools">
-          <button aria-label="复位地图" title="复位地图" onClick={() => map.current?.resetView()}>
-            <RotateCcw size={17} />
-          </button>
-          <button aria-label="查看全图" title="查看全图" onClick={() => map.current?.overview()}>
-            <Map size={17} />
-          </button>
-          <span>
-            <i /> 己方 <i /> 他方 <i /> 空城
-          </span>
-        </div>
         {menuOpen && city && (
           <>
             <section
@@ -247,9 +230,6 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
                   <Castle size={17} />
                   {city.name}
                 </strong>
-                <button aria-label="关闭菜单" onClick={cancel}>
-                  <X size={16} />
-                </button>
               </div>
               {mine ? (
                 <>
@@ -337,7 +317,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
           </>
         )}
         {details && city && mine && (
-          <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle} onClose={cancel}>
+          <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
             <CityDetails cityId={city.id} />
           </FloatingPaper>
         )}
@@ -345,7 +325,6 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
           <FloatingPaper
             title={`${city.name} · ${COMMAND_LABEL[draft.command]}`}
             style={formStyle}
-            onClose={cancel}
             onBack={back}
           >
             <CommandForm
@@ -373,7 +352,7 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
             <button onClick={cancel}>取消</button>
           </div>
         )}
-        <div className="shanhe-lord-card">
+        <div className="shanhe-lord-card" aria-label="君主信息">
           {game.officers[game.playerLordId]?.name === '曹操' ? (
             <img src={SHANHE_ART.caoCaoPortrait} alt="曹操" />
           ) : (
@@ -389,18 +368,11 @@ export function WorldScreen({ onNewGame }: { readonly onNewGame: () => void }) {
           <strong>天下舆图</strong>
           <span>山河入卷 · 志在天下</span>
         </div>
-        <div className="shanhe-notice" role="status">
-          {notice}
-        </div>
       </section>
-      <button className="shanhe-new-game" onClick={onNewGame} disabled={!endCheck.ok}>
-        新游戏
-      </button>
       {scoutedCityId !== null && (
         <FloatingPaper
           title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
           style={formStyle}
-          onClose={() => setScoutedCityId(null)}
         >
           <CityDetails cityId={scoutedCityId} />
         </FloatingPaper>
@@ -414,13 +386,11 @@ function FloatingPaper({
   title,
   style,
   children,
-  onClose,
   onBack,
 }: {
   readonly title: string
   readonly style: CSSProperties
   readonly children: ReactNode
-  readonly onClose: () => void
   readonly onBack?: () => void
 }) {
   return (
@@ -432,9 +402,6 @@ function FloatingPaper({
           </button>
         )}
         <h2>{title}</h2>
-        <button aria-label="取消指令或关闭详情" onClick={onClose}>
-          <X size={18} />
-        </button>
       </header>
       <div className="shanhe-form-body">{children}</div>
     </section>

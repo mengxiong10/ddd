@@ -23,7 +23,6 @@ export function App() {
   const game = useGameStore((s) => s.game)
   const feedback = useGameStore((s) => s.feedback)
   const dismiss = useGameStore((s) => s.dismiss)
-  const [choosingNew, setChoosingNew] = useState(false)
   const [enteredSig, setEnteredSig] = useState<string | null>(null)
 
   const battle = game?.activeBattle ?? null
@@ -47,22 +46,7 @@ export function App() {
       return {
         key: 'new-game',
         node: (
-          <NewGameScreen
-            onStarted={() => setChoosingNew(false)}
-            canCancel={false}
-            onCancel={() => undefined}
-          />
-        ),
-      }
-    if (choosingNew && !battle)
-      return {
-        key: 'new-game',
-        node: (
-          <NewGameScreen
-            onStarted={() => setChoosingNew(false)}
-            canCancel
-            onCancel={() => setChoosingNew(false)}
-          />
+          <NewGameScreen onStarted={() => undefined} canCancel={false} onCancel={() => undefined} />
         ),
       }
     if (battle && !inBattleGate) return { key: 'battle', node: <BattleScreen /> }
@@ -70,7 +54,7 @@ export function App() {
       key: 'world',
       node: (
         <Suspense fallback={<p>正在展开山河画卷…</p>}>
-          <WorldScreen onNewGame={() => setChoosingNew(true)} />
+          <WorldScreen />
         </Suspense>
       ),
     }
