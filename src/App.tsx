@@ -1,12 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useGameStore } from './store/game-store'
 import { ForceLandscape } from './ui/layout/force-landscape'
 import { Toaster } from './ui/feedback/toaster'
 import { NewGameScreen } from './ui/screens/new-game-screen'
-import { WorldScreen } from './ui/screens/world-screen'
 import { BattleScreen } from './ui/battle/battle-screen'
 import { BattleIntroDialog } from './ui/battle/battle-intro-dialog'
 import { shouldGateBattle } from './app-routing'
+
+const WorldScreen = lazy(() =>
+  import('./ui/world/shanhe-world').then((module) => ({ default: module.WorldScreen }))
+)
 
 /**
  * 组合根（`21-main-flow-ui`）：按 store 状态派生当前屏——无 game→开局向导、activeBattle→战斗屏、
@@ -63,7 +66,14 @@ export function App() {
         ),
       }
     if (battle && !inBattleGate) return { key: 'battle', node: <BattleScreen /> }
-    return { key: 'world', node: <WorldScreen onNewGame={() => setChoosingNew(true)} /> }
+    return {
+      key: 'world',
+      node: (
+        <Suspense fallback={<p>正在展开山河画卷…</p>}>
+          <WorldScreen onNewGame={() => setChoosingNew(true)} />
+        </Suspense>
+      ),
+    }
   }
 
   const { key, node } = screen()

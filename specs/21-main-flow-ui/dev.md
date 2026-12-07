@@ -1,5 +1,7 @@
 # main-flow-ui 开发文档
 
+> 经营页的当前布局与入口由 [23 水墨正式迁移](../23-shanhe-world-migration/dev.md) 替代；本规格的开局、战斗和暂停流程继续有效。
+
 ## 方案概述
 
 纯 UI 切片：**不动 core/store/feedback 规则**，只重建 `src/ui/`，并在 `src/store/selectors.ts` **新增只读再导出**（战斗查询/类型），把 UI 对 core 的依赖继续收在 `ui → store → core` 两段内。技术栈落到总纲约定的 **Tailwind v4 + shadcn/ui**（替换 `19` 的手写 `styles.css`），toast 迁到 **Sonner**（保留 `messages.ts` 的文案/可见性映射逻辑，只换渲染壳）。

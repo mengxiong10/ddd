@@ -1,0 +1,24 @@
+{
+  "tool": "built-in imagegen",
+  "reference": "User latest standalone isometric castle attachment, 2026-12-06",
+  "records": [
+    {
+      "variant": "enemy",
+      "source": "/home/mengxiong/.codex/generated_images/01a24ad2-2936-7ff3-bc56-71840f5d5b20/exec-747e0660-3a7e-4e08-8ff0-2400fe9d0712.png",
+      "prompt": "Create one transparent game sprite closely matching the attached castle reference. Reference is the exact desired architectural shape and retro isometric strategy game style: compact square gray stone castle perimeter in diamond/isometric view, thick crenellated walls, visible masonry, dark small gate on front left wall; central low two-tier brown timber keep with overhanging pitched hipped tiled roofs, simple blocky dark ink outlines, muted earthy brown tiles. Faithful proportions and silhouette to reference, not a tall palace, not a stack of flat cubes, no ornate pagoda. Isolated building only. IMPORTANT remove all flag and pole from this sprite entirely; a separate runtime flag will be placed on roof center. Keep the center roof clearly defined. No ground, no trees, no labels, no shadow outside building, no white background. Real transparent alpha background, small clear margins, entire building visible. Render pixel-art-like detailed classic 1990s Chinese strategy game sprite readable at 80px wide. Upper roofs warm brown terracotta, walls neutral gray.",
+      "output": "public/art/shanhe/city-castle-enemy.png"
+    },
+    {
+      "variant": "player",
+      "source": "/home/mengxiong/.codex/generated_images/01a24ad2-2936-7ff3-bc56-71840f5d5b20/exec-8247de68-1919-4153-8874-a40749d504ee.png",
+      "prompt": "Precise recolor edit of supplied transparent castle sprite. Preserve EXACT silhouette, architecture, proportions, wall stone colors, pixel outlines, canvas size, framing, alpha transparency. Recolor ONLY the orange-brown tiled upper and lower keep roofs to muted slate blue / ink blue, preserving all tile shading and texture. Wooden beams and gray perimeter walls unchanged. No flag or flagpole. No other changes. Transparent background.",
+      "output": "public/art/shanhe/city-castle-player.png"
+    },
+    {
+      "variant": "empty",
+      "source": "/home/mengxiong/.codex/generated_images/01a24ad2-2936-7ff3-bc56-71840f5d5b20/exec-017ef85f-1f15-4293-b4c0-7c48942c4ba2.png",
+      "prompt": "Precise recolor edit of supplied transparent castle sprite. Preserve EXACT silhouette, architecture, proportions, wall stone colors, pixel outlines, canvas size, framing, alpha transparency. Recolor ONLY the orange-brown tiled upper and lower keep roofs to neutral weathered gray, preserving all tile shading and texture. Wooden beams and gray perimeter walls unchanged. No flag or flagpole. No other changes. Transparent background.",
+      "output": "public/art/shanhe/city-castle-empty.png"
+    }
+  ]
+}

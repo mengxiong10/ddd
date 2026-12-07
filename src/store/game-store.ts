@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { useStore } from 'zustand'
+import { createContext, createElement, useContext, type ReactNode } from 'react'
 import type { GameState } from '../core/game-state'
 import type { GameConfig } from '../core/shared/config'
 import { DEFAULT_CONFIG } from '../core/shared/config'
@@ -109,9 +110,22 @@ export function createGameStore(options: CreateGameStoreOptions = {}): StoreApi<
 /** 默认单例（app 用）：首次启动无对局，必须先走剧本选择。 */
 export const gameStore = createGameStore()
 
+const GameStoreContext = createContext<StoreApi<GameStore>>(gameStore)
+
+/** 局部对局作用域；测试与嵌入界面可显式注入 store，正式应用使用默认单例。 */
+export function GameStoreProvider({
+  store,
+  children,
+}: {
+  readonly store: StoreApi<GameStore>
+  readonly children: ReactNode
+}) {
+  return createElement(GameStoreContext.Provider, { value: store }, children)
+}
+
 /** React 绑定钩子：useGameStore(s => s.game) 订阅。 */
 export function useGameStore<T>(selector: (s: GameStore) => T): T {
-  return useStore(gameStore, selector)
+  return useStore(useContext(GameStoreContext), selector)
 }
 
 /** 仅供已确认存在对局的 UI 子树使用；误用即抛程序错误，不传播 nullable。 */

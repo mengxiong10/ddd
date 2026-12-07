@@ -11,15 +11,15 @@
 ## 技术栈
 
 - 语言：TypeScript（严格模式）
-- 框架/构建：React + Vite
+- 框架/构建：React + Vite；地图与场景表现采用 Phaser 4
 - 样式/组件：Tailwind CSS + shadcn/ui
 - 状态管理：Zustand
 - 持久化：localStorage（本地存档）
 - 测试：Vitest（核心逻辑单测）
 
-## 架构原则（"引擎"即分层，而非游戏引擎）
+## 架构原则
 
-明确不使用 Phaser / PixiJS 等游戏引擎。回合制 UI/面板/地图驱动的特性下，分层架构更易维护、可测：
+React 负责文字、菜单、名册、输入框与弹层；Phaser 4 负责地图、城池、镜头与场景动效。引擎仅属于渲染层，不承载规则或第二份游戏状态。此决定替代原先禁止游戏引擎的约定（见 `22-shanhe-ui-prototype`）；经营页经 `23-shanhe-world-migration` 正式接入，开局与战斗视觉后续逐页迁移：
 
 - **游戏核心 `src/core/`**：纯 TypeScript，**禁止 import React / Zustand / 任何 UI**。
   - core 只推进已初始化的 `GameState`；不持有、枚举或加载具体剧本数据。
@@ -27,7 +27,7 @@
   - 所有规则归此层：经营产出、兵力增长、战斗结算、AI 决策、胜负判定。
   - 随机性通过可注入的 seed/RNG，保证可复现、可测。
 - **状态层 `src/store/`**：Zustand store 持有 core 状态、派发 action、对接 localStorage 存档。**不写游戏规则**。Zustand store 即"应用服务层"，不再额外引入应用层。
-- **渲染层 `src/ui/`**：React + shadcn/ui，只读状态、画界面、发 action。**不写游戏规则**。
+- **渲染层 `src/ui/`**：React + shadcn/ui 控件、Phaser 场景；仅经 store 读状态与派发 action。**不写游戏规则**。
 
 依赖方向严格单向：对局推进为 `ui → store → core`；开局数据为 `store → data/scenarios → core`。core 不反向依赖任何上层或具体剧本。
 

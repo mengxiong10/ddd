@@ -14,6 +14,16 @@ const OFFICER_PORTRAITS: Partial<Record<OfficerId, string>> = {}
 const CITY_ICONS: Partial<Record<CityId, string>> = {}
 const TERRAIN_TILES: Partial<Record<Terrain, string>> = {}
 
+/** 正式水墨经营页的分层素材。 */
+export const SHANHE_ART = {
+  landscape: '/art/shanhe/china-map-detailed.png',
+  caoCaoPortrait: '/art/shanhe/cao-cao.png',
+  scroll: '/art/shanhe/scroll.png',
+  cityPlayer: '/art/shanhe/city-castle-player.png',
+  cityEnemy: '/art/shanhe/city-castle-enemy.png',
+  cityEmpty: '/art/shanhe/city-castle-empty.png',
+} as const
+
 /** 武将立绘/头像；缺图返回 null（调用方回退首字头像）。 */
 export function officerPortrait(id: OfficerId): string | null {
   return OFFICER_PORTRAITS[id] ?? null

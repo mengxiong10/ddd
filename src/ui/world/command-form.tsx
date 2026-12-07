@@ -1,40 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import {
-  ArrowLeftRight,
-  Axe,
   ChevronDown,
+  Coins,
   Wheat,
+  Swords,
   Store,
   Heart,
   ShieldCheck,
-  Coins,
-  UserRound,
-  Swords,
-  ChevronLeft,
-  ChevronRight,
   Crown,
-  Flame,
-  Footprints,
-  Gift,
-  Handshake,
-  LogOut,
-  MessageSquareWarning,
-  PackageMinus,
-  Route,
-  Search,
-  Shuffle,
-  Split,
-  Sprout,
-  Telescope,
-  Truck,
-  UserPlus,
-  UserRoundPlus,
-  UtensilsCrossed,
-  Flag,
-  type LucideIcon,
+  UserRound,
 } from 'lucide-react'
 import { useCurrentGame, useGameStore } from '../../store/game-store'
-import type { Action, City, CityId, GameState } from '../../store/selectors'
 import {
   officersInCity,
   captivesInCity,
@@ -42,196 +18,22 @@ import {
   itemsOfOfficer,
   effectiveOfficer,
   governorOf,
-  playerCities,
   recruitMaxTroops,
   allocateMaxTroops,
   buyMaxFood,
+  type Action,
+  type City,
+  type CityId,
+  type GameState,
 } from '../../store/selectors'
-import {
-  startCommand,
-  advanceDraft,
-  draftToAction,
-  stepBack,
-  COMMAND_GROUPS,
-  type CommandDraft,
-  type CommandKind,
-} from './command-draft'
-import { COMMAND_LABEL, COMMAND_GROUP_LABEL, STATUS_LABEL } from '../labels'
-import { isPlayerFaction } from '../faction-color'
+import { advanceDraft, draftToAction, type CommandDraft } from './command-draft'
+import { STATUS_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { OfficerTable } from './officer-table'
 import { Button } from '../components/ui/button'
 import { NumberStepper } from '../components/ui/number-stepper'
 import { Badge } from '../components/ui/badge'
-import { Panel, StatRow } from '../components/primitives'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog'
-import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '../components/ui/dropdown-menu'
-
-/**
- * 选中城操作面板（`21-main-flow-ui`）：我方城=信息 + 命令面板；敌/空城=名称/归属 + 情报提示。
- * 点一条命令即从右侧弹出非模态抽屉逐步收集入参（CollectContent），关闭抽屉=取消命令。
- * 合法性一律走 canDispatch（按钮置灰 + reason 提示）；离散终结选择「选完即派发 + 命令粘住复用」。
- */
-export function CityPanel({
-  cityId,
-  draft,
-  onDraft,
-  onSelectCity,
-}: {
-  readonly cityId: CityId
-  readonly draft: CommandDraft
-  readonly onDraft: (d: CommandDraft) => void
-  readonly onSelectCity: (id: CityId) => void
-}) {
-  const game = useCurrentGame()
-  const [statsExpanded, setStatsExpanded] = useState(false)
-  const city = game.cities[cityId]
-  if (!city) return null
-  const mine = isPlayerFaction(city.lordId, game.playerLordId)
-  const gov = governorOf(game, cityId)
-  const governorName = gov ? gov.name : '无'
-
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5">
-      <CitySwitcher game={game} city={city} mine={mine} onSelectCity={onSelectCity} />
-
-      {mine ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-          <CityStats
-            city={city}
-            governorName={governorName}
-            expanded={statsExpanded}
-            onExpandedChange={setStatsExpanded}
-          />
-          <CommandPalette onPick={(k) => onDraft(startCommand(k))} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-          <Panel title="城池详情未侦察">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              请从我方城派武将执行「侦察」。侦察成功后将立即显示该城详情。
-            </p>
-          </Panel>
-        </div>
-      )}
-
-      <CommandDrawer cityId={cityId} draft={draft} onDraft={onDraft} />
-    </div>
-  )
-}
-
-/** 侦察成功后的瞬态目标城详情；关闭即清除，不形成永久情报状态。 */
-export function ScoutedCityDialog({
-  cityId,
-  onClose,
-}: {
-  readonly cityId: CityId | null
-  readonly onClose: () => void
-}) {
-  const game = useCurrentGame()
-  const city = cityId === null ? null : game.cities[cityId]
-  const governor = city ? governorOf(game, city.id) : null
-
-  return (
-    <Dialog
-      open={city !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      {city && (
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>侦察报告 · {city.name}</DialogTitle>
-            <DialogDescription>目标城当前情报；关闭后返回经营地图。</DialogDescription>
-          </DialogHeader>
-          <CityStats city={city} governorName={governor?.name ?? '无'} title="城池详情" />
-        </DialogContent>
-      )}
-    </Dialog>
-  )
-}
-
-/** 顶部己方城切换器：prev/next 翻 + 下拉跳转（按 id 升序）；可从地图点中的敌/空城切回己方城。 */
-function CitySwitcher({
-  game,
-  city,
-  mine,
-  onSelectCity,
-}: {
-  readonly game: GameState
-  readonly city: City
-  readonly mine: boolean
-  readonly onSelectCity: (id: CityId) => void
-}) {
-  const owned = [...playerCities(game)].sort((a, b) => a.id - b.id)
-  const badge = (
-    <Badge variant={mine ? 'default' : city.lordId === null ? 'secondary' : 'destructive'}>
-      {mine ? '我方' : city.lordId === null ? '空城' : '敌方'}
-    </Badge>
-  )
-
-  // 无己方城：退化为纯城名。
-  if (owned.length === 0) {
-    return (
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-xl font-bold leading-none">{city.name}</h2>
-        {badge}
-      </div>
-    )
-  }
-
-  const idx = owned.findIndex((c) => c.id === city.id)
-  const step = (delta: number) => {
-    // 当前不在己方列表（敌/空城）时，prev/next 落到第一座己方城。
-    const base = idx < 0 ? 0 : (idx + delta + owned.length) % owned.length
-    onSelectCity(owned[base]!.id)
-  }
-
-  return (
-    <div className="flex items-center gap-1">
-      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => step(-1)}>
-        <ChevronLeft className="size-4" />
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-secondary">
-            <span className="font-display text-xl font-bold leading-none">{city.name}</span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" className="min-w-[7rem]">
-          {owned.map((c) => (
-            <DropdownMenuItem
-              key={c.id}
-              onSelect={() => onSelectCity(c.id)}
-              className={c.id === city.id ? 'font-semibold text-vermilion' : ''}
-            >
-              {c.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => step(1)}>
-        <ChevronRight className="size-4" />
-      </Button>
-      <span className="ml-auto">{badge}</span>
-    </div>
-  )
-}
-
+import { StatRow } from '../components/primitives'
 /** 城务单卡：顶部金/粮/兵大字强调 + 下方农/商/民忠/防灾/人口紧凑区。 */
 function CityStats({
   city,
@@ -337,32 +139,6 @@ function CityStats({
   )
 }
 
-const COMMAND_ICON: Record<CommandKind, LucideIcon> = {
-  reclaim: Sprout,
-  commerce: Store,
-  patrol: Footprints,
-  govern: ShieldCheck,
-  trade: ArrowLeftRight,
-  search: Search,
-  banquet: UtensilsCrossed,
-  scout: Telescope,
-  recruit: UserRoundPlus,
-  allocate: Split,
-  plunder: Flame,
-  move: Route,
-  transport: Truck,
-  campaign: Swords,
-  reward: Gift,
-  confiscate: PackageMinus,
-  suborn: Handshake,
-  behead: Axe,
-  banish: LogOut,
-  entice: UserPlus,
-  alienate: MessageSquareWarning,
-  instigate: Shuffle,
-  induce: Flag,
-}
-
 /** 重点指标大字块（金/粮/兵）。 */
 function BigStat({
   icon,
@@ -386,129 +162,22 @@ function BigStat({
   )
 }
 
-/** 命令面板：内政→军备→人事→外交全部展开，四列图标+文字按钮，点一条即收集入参。 */
-function CommandPalette({ onPick }: { readonly onPick: (k: CommandKind) => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {(Object.keys(COMMAND_GROUPS) as (keyof typeof COMMAND_GROUPS)[]).map((group) => (
-        <div key={group} className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium tracking-wide text-muted-foreground">
-            {COMMAND_GROUP_LABEL[group]}
-          </span>
-          <div className="grid grid-cols-4 gap-1">
-            {COMMAND_GROUPS[group].map((k) => (
-              <CommandButton key={k} command={k} onClick={() => onPick(k)} />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function CommandButton({
-  command,
-  onClick,
-}: {
-  readonly command: CommandKind
-  readonly onClick: () => void
-}) {
-  const Icon = COMMAND_ICON[command]
-  return (
-    <Button
-      variant="outline"
-      className="h-14 flex-col gap-0.5 px-1 py-1.5 text-xs"
-      onClick={onClick}
-    >
-      <Icon className="size-5" aria-hidden />
-      <span>{COMMAND_LABEL[command]}</span>
-    </Button>
-  )
-}
-
-/** 收集态步骤指示：命令名 + 已收集/待收集进度点。 */
-function StepIndicator({ done, current }: { readonly done: number; readonly current: string }) {
-  return (
-    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-      {Array.from({ length: done }).map((_, i) => (
-        <span key={i} className="size-1.5 rounded-full bg-bamboo" aria-hidden />
-      ))}
-      <span className="size-1.5 animate-pulse rounded-full bg-vermilion" aria-hidden />
-      <span className="ml-0.5">{current}</span>
-    </div>
-  )
-}
-
-/** 当前收集槽的中文步骤名（驱动步骤指示）。 */
-const SLOT_HINT: Record<string, string> = {
-  executor: '选执行武将',
-  amount: '填数量',
-  'trade-args': '选买卖与数量',
-  item: '选道具',
-  captive: '选俘虏',
-  'target-officer': '选目标武将',
-  'target-city': '选目标城',
-  'campaign-members': '选出征名单',
-  provisions: '填随军粮草',
-}
-
-/** 命令收集抽屉：仅收集态弹出（非模态、不遮地图）；关闭即取消命令。 */
-function CommandDrawer({
+/** 卷宗内的参数收集正文：按 awaiting 渲染对应选择/输入；终结离散选择即派发 + 命令粘住复用。 */
+export function CommandForm({
   cityId,
   draft,
   onDraft,
-}: {
-  readonly cityId: CityId
-  readonly draft: CommandDraft
-  readonly onDraft: (d: CommandDraft) => void
-}) {
-  return (
-    <Sheet
-      open={draft.kind === 'collect'}
-      onOpenChange={(o) => {
-        if (!o) onDraft({ kind: 'pick-command' })
-      }}
-    >
-      {draft.kind === 'collect' && (
-        <SheetContent>
-          <CollectContent cityId={cityId} draft={draft} onDraft={onDraft} />
-        </SheetContent>
-      )}
-    </Sheet>
-  )
-}
-
-/** 收集态正文（抽屉内）：按 awaiting 渲染对应选择/输入；终结离散选择即派发 + 命令粘住复用。 */
-function CollectContent({
-  cityId,
-  draft,
-  onDraft,
+  onFire,
 }: {
   readonly cityId: CityId
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly onDraft: (d: CommandDraft) => void
+  readonly onFire: (action: Action) => void
 }) {
   const game = useCurrentGame()
-  const dispatch = useGameStore((s) => s.dispatch)
   const city = game.cities[cityId]!
 
-  /** 派发 + 粘住复用同一命令。 */
-  const fire = (action: Action) => {
-    dispatch(action)
-    onDraft(startCommand(draft.command))
-  }
-
-  const done = [
-    draft.officerId,
-    draft.targetCityId,
-    draft.officerIds,
-    draft.itemId,
-    draft.captiveId,
-    draft.targetOfficerId,
-    draft.amount,
-    draft.tradeMode,
-    draft.provisions,
-  ].filter((v) => v !== undefined).length
+  const fire = onFire
 
   const amountMax =
     draft.command === 'recruit'
@@ -520,22 +189,6 @@ function CollectContent({
 
   return (
     <>
-      <div className="flex items-center gap-2 pr-6">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 gap-0.5 px-1.5"
-          onClick={() => onDraft(stepBack(draft))}
-        >
-          <ChevronLeft className="size-4" />
-          上一步
-        </Button>
-        <SheetTitle className="font-display text-base font-semibold">
-          {COMMAND_LABEL[draft.command]}
-        </SheetTitle>
-        <StepIndicator done={done} current={SLOT_HINT[draft.awaiting] ?? '补全参数'} />
-      </div>
-
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         {draft.awaiting === 'executor' && (
           <ExecutorList game={game} cityId={cityId} draft={draft} onDraft={onDraft} fire={fire} />
@@ -598,7 +251,9 @@ function ExecutorList({
   readonly fire: (a: Action) => void
 }) {
   const canDispatch = useGameStore((s) => s.canDispatch)
-  const officers = officersInCity(game, cityId, { onlyAvailable: true })
+  const officers = officersInCity(game, cityId).filter(
+    (officer) => officer.lordId === game.playerLordId
+  )
   return (
     <OfficerTable
       mode="single"
@@ -631,12 +286,17 @@ function CaptiveList({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
+  const canDispatch = useGameStore((s) => s.canDispatch)
   const captives = captivesInCity(game, cityId)
   return (
     <OfficerTable
       mode="single"
       game={game}
       officers={captives}
+      checkFor={(id) => {
+        const action = draftToAction(advanceDraft(draft, { slot: 'captive', captiveId: id }))
+        return action ? canDispatch(action) : { ok: false }
+      }}
       emptyText="城中无俘虏。"
       onSelect={(id) => {
         const action = draftToAction(advanceDraft(draft, { slot: 'captive', captiveId: id }))
@@ -777,10 +437,7 @@ function AmountInput({
 }) {
   const [n, setN] = useState(String(max))
   const clamped = Math.max(min, Math.min(max, Math.floor(Number(n) || 0)))
-  const submit = () => {
-    const action = draftToAction(advanceDraft(draft, { slot: 'amount', amount: clamped }))
-    if (action) fire(action)
-  }
+  const action = draftToAction(advanceDraft(draft, { slot: 'amount', amount: clamped }))
   return (
     <div className="flex flex-col gap-2">
       <div className="text-xs text-muted-foreground">
@@ -788,9 +445,9 @@ function AmountInput({
       </div>
       <div className="flex items-center gap-2">
         <NumberStepper aria-label="数量" min={min} max={max} value={n} onValueChange={setN} />
-        <Button size="sm" disabled={max < min} onClick={submit}>
+        <SubmitAction action={action} fire={fire}>
           执行（{clamped}）
-        </Button>
+        </SubmitAction>
       </div>
     </div>
   )
@@ -813,10 +470,7 @@ function TradeInputs({
   const max = mode === 'buy' ? buyMax : sellMax
   const clamped = Math.max(0, Math.min(max, Math.floor(Number(n) || 0)))
   const pick = (m: 'buy' | 'sell') => setMode(m)
-  const submit = () => {
-    const action = draftToAction(advanceDraft(draft, { slot: 'trade-args', mode, amount: clamped }))
-    if (action) fire(action)
-  }
+  const action = draftToAction(advanceDraft(draft, { slot: 'trade-args', mode, amount: clamped }))
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-1">
@@ -848,9 +502,9 @@ function TradeInputs({
           onValueChange={setN}
           inputClassName="w-28"
         />
-        <Button size="sm" onClick={submit}>
+        <SubmitAction action={action} fire={fire}>
           执行（{clamped}）
-        </Button>
+        </SubmitAction>
       </div>
     </div>
   )
@@ -868,10 +522,7 @@ function ProvisionsInput({
 }) {
   const [n, setN] = useState(String(max))
   const clamped = Math.max(1, Math.min(max, Math.floor(Number(n) || 0)))
-  const submit = () => {
-    const action = draftToAction(advanceDraft(draft, { slot: 'provisions', provisions: clamped }))
-    if (action) fire(action)
-  }
+  const action = draftToAction(advanceDraft(draft, { slot: 'provisions', provisions: clamped }))
   return (
     <div className="flex flex-col gap-2">
       <div className="text-xs text-muted-foreground">
@@ -879,9 +530,9 @@ function ProvisionsInput({
       </div>
       <div className="flex items-center gap-2">
         <NumberStepper aria-label="随军粮草" min={1} max={max} value={n} onValueChange={setN} />
-        <Button size="sm" disabled={max < 1} onClick={submit}>
+        <SubmitAction action={action} fire={fire}>
           出征（{clamped}）
-        </Button>
+        </SubmitAction>
       </div>
     </div>
   )
@@ -905,25 +556,25 @@ function TransportInputs({
   const [gold, setGold] = useState('0')
   const [troops, setTroops] = useState('0')
   const clamp = (v: string, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)))
-  const submit = () => {
-    if (draft.officerId === undefined || draft.targetCityId === undefined) return
-    fire({
-      type: 'transport',
-      officerId: draft.officerId,
-      targetCityId: draft.targetCityId,
-      food: clamp(food, foodMax),
-      gold: clamp(gold, goldMax),
-      troops: clamp(troops, troopsMax),
-    })
-  }
+  const action: Action | null =
+    draft.officerId === undefined || draft.targetCityId === undefined
+      ? null
+      : {
+          type: 'transport',
+          officerId: draft.officerId,
+          targetCityId: draft.targetCityId,
+          food: clamp(food, foodMax),
+          gold: clamp(gold, goldMax),
+          troops: clamp(troops, troopsMax),
+        }
   return (
     <div className="flex flex-col gap-2">
       <NumberRow label="粮" value={food} max={foodMax} onChange={setFood} />
       <NumberRow label="金" value={gold} max={goldMax} onChange={setGold} />
       <NumberRow label="兵" value={troops} max={troopsMax} onChange={setTroops} />
-      <Button size="sm" onClick={submit}>
+      <SubmitAction action={action} fire={fire}>
         输送
-      </Button>
+      </SubmitAction>
     </div>
   )
 }
@@ -951,6 +602,61 @@ function NumberRow({
         inputClassName="w-28"
       />
       <span className="text-xs text-muted-foreground">/ {max}</span>
+    </div>
+  )
+}
+
+export function CityDetails({ cityId }: { readonly cityId: CityId }) {
+  const game = useCurrentGame()
+  const city = game.cities[cityId]
+  if (!city) return null
+  const officers = officersInCity(game, cityId).sort((a, b) => a.id - b.id)
+  const captives = captivesInCity(game, cityId).sort((a, b) => a.id - b.id)
+  const items = itemsInCity(game, cityId).filter((item) => item.discovered)
+  return (
+    <>
+      <CityStats city={city} governorName={governorOf(game, cityId)?.name ?? '无'} />
+      <h3>驻城武将</h3>
+      <OfficerTable mode="single" game={game} officers={officers} onSelect={() => undefined} />
+      <h3>俘虏</h3>
+      <OfficerTable mode="single" game={game} officers={captives} onSelect={() => undefined} />
+      <h3>城中道具</h3>
+      {items.length ? (
+        items.map((item) => (
+          <p key={item.id}>
+            {item.name} · 武力 +{item.forceBonus} · 智力 +{item.intelBonus}
+          </p>
+        ))
+      ) : (
+        <p>无已发现道具。</p>
+      )}
+    </>
+  )
+}
+
+/** 数值终结槽统一读取真实命令校验，失败提示与派发使用同一来源。 */
+function SubmitAction({
+  action,
+  fire,
+  children,
+}: {
+  readonly action: Action | null
+  readonly fire: (action: Action) => void
+  readonly children: ReactNode
+}) {
+  const canDispatch = useGameStore((s) => s.canDispatch)
+  const check = action ? canDispatch(action) : { ok: false }
+  return (
+    <div>
+      <Button
+        size="sm"
+        disabled={!check.ok}
+        title={check.reason ? reasonText(check.reason) : undefined}
+        onClick={() => action && fire(action)}
+      >
+        {children}
+      </Button>
+      {check.reason && <p className="shanhe-error">{reasonText(check.reason)}</p>}
     </div>
   )
 }

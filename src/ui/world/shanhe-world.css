@@ -1,0 +1,629 @@
+/* A「水墨山河」：场景铺满画面，木轴宣纸与墨青令牌均为游戏内控件。 */
+.shanhe-world-screen {
+  --shanhe-cream: #f3e5bf;
+  --shanhe-gold: #b8a06b;
+  --shanhe-jade: #354f43;
+  --shanhe-ink: #342c20;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  color: var(--shanhe-ink);
+  background: #455b42;
+  font-family: var(--font-display);
+}
+.shanhe-world-screen button,
+.shanhe-world-screen select,
+.shanhe-world-screen a {
+  touch-action: manipulation;
+}
+.shanhe-world-screen button {
+  cursor: pointer;
+}
+.shanhe-world-screen button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+.shanhe-world-screen button:focus-visible,
+.shanhe-world-screen select:focus-visible,
+.shanhe-world-screen a:focus-visible {
+  outline: 2px solid #f3ce72;
+  outline-offset: -3px;
+}
+.shanhe-header {
+  position: absolute;
+  top: max(26px, env(safe-area-inset-top));
+  left: max(32px, env(safe-area-inset-left));
+  right: max(32px, env(safe-area-inset-right));
+  height: 64px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+.shanhe-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #3c3c2b;
+  filter: drop-shadow(0 1px 1px #f6e7bf);
+}
+.shanhe-title strong {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  line-height: 1;
+}
+.shanhe-title small {
+  position: absolute;
+  top: 66px;
+  left: 44px;
+  letter-spacing: 0.18em;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.shanhe-seal {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 45px;
+  padding: 2px 6px;
+  border: 3px double #ebd4a3;
+  background: #963f30;
+  color: #f6e6bb;
+  font-size: 14px;
+  line-height: 1.1;
+  writing-mode: vertical-rl;
+  box-shadow: 0 1px 8px #23332766;
+  transform: rotate(-5deg);
+}
+.shanhe-date {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  min-width: 204px;
+  padding: 12px 26px;
+  color: #f5dfac;
+  background: linear-gradient(110deg, #3a3c2e, #55543b, #353c2c);
+  border: 3px double #c8ae6e;
+  box-shadow:
+    0 3px 10px #142d2877,
+    inset 0 0 0 2px #262d20;
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px #252a20;
+}
+.shanhe-date span {
+  display: none;
+}
+.shanhe-month {
+  position: fixed;
+  right: max(34px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 174px;
+  min-height: 66px;
+  padding: 12px 22px;
+  pointer-events: auto;
+  color: #ffefc6;
+  background: linear-gradient(120deg, #6d332b, #a24a36 48%, #78382e);
+  border: 4px double #dab878;
+  outline: 2px solid #493f2b;
+  box-shadow:
+    inset 0 0 0 3px #4c332888,
+    0 5px 18px #1a2d2077;
+  font-size: 23px;
+  letter-spacing: 0.12em;
+  clip-path: polygon(
+    8px 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0 calc(100% - 8px),
+    0 8px
+  );
+}
+.shanhe-month:hover {
+  filter: brightness(1.12);
+}
+.shanhe-world {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.shanhe-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.shanhe-canvas canvas {
+  display: block;
+}
+.shanhe-world::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 9px solid transparent;
+  border-image: var(--shanhe-scroll) 110 90 110 90 stretch;
+  box-shadow: inset 0 0 40px #16372e55;
+  z-index: 3;
+}
+.shanhe-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #ded6b6;
+  font-size: 20px;
+  z-index: 6;
+}
+.shanhe-map-tools {
+  position: absolute;
+  top: 126px;
+  left: max(33px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  z-index: 2;
+}
+.shanhe-map-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #f7e5b9;
+  background: linear-gradient(130deg, #4e6752, #293e33);
+  border: 3px double #bca671;
+  box-shadow: 0 3px 8px #243b2d55;
+}
+.shanhe-map-tools button:hover {
+  filter: brightness(1.15);
+}
+.shanhe-map-tools span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #4e4b37;
+  font-size: 10px;
+  text-shadow: 0 1px 2px #f3e3b8;
+}
+.shanhe-map-tools i {
+  width: 6px;
+  height: 9px;
+  background: #344f68;
+  border: 1px solid #e3d49c;
+}
+.shanhe-map-tools i:nth-of-type(2) {
+  background: #9f4335;
+}
+.shanhe-map-tools i:nth-of-type(3) {
+  background: #797461;
+}
+.shanhe-paper {
+  position: absolute;
+  z-index: 6;
+  border: solid transparent;
+  border-width: 20px 12px;
+  border-image: var(--shanhe-scroll) 110 90 110 90 fill stretch;
+  filter: drop-shadow(0 8px 10px #1f352b77);
+  color: var(--shanhe-ink);
+}
+.shanhe-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+  animation: shanhe-unfold 0.16s ease-out;
+}
+.shanhe-menu-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 5px;
+}
+.shanhe-menu-heading strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 21px;
+  font-weight: 700;
+}
+.shanhe-menu-heading button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.shanhe-resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  padding: 3px 5px 10px;
+  margin-bottom: 5px;
+  border-bottom: 3px double #b9a06a88;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: #695332;
+}
+.shanhe-resources span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.shanhe-menu-items {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+.shanhe-menu-items button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid #b8a06b;
+  box-shadow: inset 0 0 0 2px #c9b98e55;
+  background: #f8ecc633;
+  font-size: 16px;
+}
+.shanhe-menu-items button span {
+  flex: 1;
+}
+.shanhe-menu-items button small {
+  font-size: 10px;
+  font-family: var(--font-sans);
+}
+.shanhe-menu:not(#shanhe-submenu) .shanhe-menu-items button {
+  color: #f1e0b7;
+  background: linear-gradient(130deg, #496555, #30483c);
+  border-color: #a58e5a;
+  box-shadow: inset 0 0 0 2px #223b2f99;
+}
+.shanhe-menu-items button:not(:disabled):hover,
+.shanhe-menu:not(#shanhe-submenu) .shanhe-menu-items button.is-active {
+  background: linear-gradient(120deg, #73392c, #a14c35);
+  color: #fff0c2;
+}
+.shanhe-subheading {
+  display: flex;
+  flex-shrink: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px 8px;
+  margin-bottom: 5px;
+  border-bottom: 3px double #b9a06a88;
+  font-size: 19px;
+}
+.shanhe-subheading small {
+  color: #8b7350;
+  font-size: 10px;
+}
+.shanhe-unknown {
+  padding: 8px 5px 10px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.shanhe-unknown p {
+  margin-top: 8px;
+  color: #806c49;
+}
+.shanhe-form {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px;
+}
+.shanhe-form > header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-bottom: 3px double #b9a06a88;
+}
+.shanhe-form > header h2 {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 21px;
+  font-weight: 700;
+}
+.shanhe-form > header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.shanhe-form-body {
+  padding: 12px 4px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+/* 步进控件沿用共用行为，水墨卷宗中将上下按钮并排为 44px 触控目标。 */
+.shanhe-form-body .relative {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.shanhe-form-body .relative > input {
+  width: 100px;
+  padding-right: 8px;
+}
+.shanhe-form-body .relative > div {
+  position: static;
+  flex-direction: row;
+  width: auto;
+  border: 0;
+}
+.shanhe-form-body .relative > div button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid #ac9561;
+}
+.shanhe-error {
+  color: #9a3b2b;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.shanhe-target {
+  left: 50%;
+  top: 92px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  max-width: calc(100% - 24px);
+}
+.shanhe-target span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.shanhe-target strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 17px;
+}
+.shanhe-target button {
+  min-width: 56px;
+  min-height: 44px;
+  border-left: 1px solid #b8a06b;
+  font-size: 12px;
+}
+.shanhe-lord-card {
+  position: absolute;
+  z-index: 2;
+  bottom: 27px;
+  left: max(34px, env(safe-area-inset-left));
+  width: 248px;
+  height: 94px;
+  border: 4px double #bea46c;
+  background: linear-gradient(105deg, #3a4f3ed9, #263d31f5);
+  box-shadow:
+    inset 0 0 0 2px #172c24,
+    0 5px 16px #17392b66;
+  color: #f9e8bc;
+  pointer-events: none;
+}
+.shanhe-lord-card img {
+  position: absolute;
+  bottom: 0;
+  left: -18px;
+  width: 143px;
+  height: 147px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(2px 0 3px #122c2499);
+}
+.shanhe-lord-card > div {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 8px 130px;
+}
+.shanhe-lord-card small {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: #d6bd83;
+}
+.shanhe-lord-card strong {
+  font-size: 25px;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+}
+.shanhe-lord-card div > span {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+}
+.shanhe-lord-initial {
+  position: absolute;
+  left: 30px;
+  top: 10px;
+  font-size: 44px;
+}
+.shanhe-map-caption {
+  pointer-events: none;
+  position: absolute;
+  right: 36px;
+  bottom: 124px;
+  display: flex;
+  gap: 6px;
+  writing-mode: vertical-rl;
+  color: #f1deb4;
+  text-shadow: 1px 1px 3px #183c2a;
+}
+.shanhe-map-caption strong {
+  font-size: 24px;
+  letter-spacing: 0.25em;
+}
+.shanhe-map-caption span {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+.shanhe-notice {
+  position: absolute;
+  z-index: 2;
+  bottom: 153px;
+  left: 36px;
+  padding: 5px 9px;
+  color: #f8e7bc;
+  background: #254335bb;
+  border-left: 2px solid #c0aa72;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  pointer-events: none;
+  max-width: 60%;
+}
+@keyframes shanhe-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 950px) {
+  .shanhe-header {
+    top: 18px;
+    left: 22px;
+    right: 22px;
+    height: 48px;
+  }
+  .shanhe-title strong {
+    font-size: 31px;
+  }
+  .shanhe-title small {
+    top: 48px;
+    left: 38px;
+    font-size: 9px;
+  }
+  .shanhe-seal {
+    width: 26px;
+    height: 37px;
+    font-size: 12px;
+  }
+  .shanhe-date {
+    min-width: 160px;
+    padding: 8px 15px;
+    font-size: 16px;
+  }
+  .shanhe-map-tools {
+    left: 23px;
+    top: 92px;
+    flex-direction: row;
+  }
+  .shanhe-map-tools span {
+    display: none;
+  }
+  .shanhe-month {
+    right: 23px;
+    bottom: 20px;
+    min-width: 139px;
+    min-height: 54px;
+    font-size: 18px;
+    padding: 8px 14px;
+  }
+  .shanhe-lord-card {
+    left: 24px;
+    bottom: 20px;
+    width: 196px;
+    height: 73px;
+  }
+  .shanhe-lord-card img {
+    width: 106px;
+    height: 113px;
+    left: -10px;
+  }
+  .shanhe-lord-card > div {
+    padding: 5px 7px 5px 99px;
+  }
+  .shanhe-lord-card strong {
+    font-size: 20px;
+  }
+  .shanhe-lord-card div > span {
+    font-size: 10px;
+  }
+  .shanhe-lord-card small {
+    font-size: 9px;
+  }
+  .shanhe-map-caption {
+    right: 25px;
+    bottom: 95px;
+  }
+  .shanhe-map-caption strong {
+    font-size: 19px;
+  }
+  .shanhe-notice {
+    left: 24px;
+    bottom: 123px;
+    font-size: 10px;
+  }
+  .shanhe-menu-heading strong {
+    font-size: 19px;
+  }
+  .shanhe-form > header h2 {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shanhe-menu {
+    animation: none;
+  }
+}
+
+.shanhe-new-game {
+  position: absolute;
+  z-index: 4;
+  top: 24px;
+  right: 24px;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: #f4e4be;
+  background: #304c3de6;
+  border: 1px solid #b7a475;
+}
+.shanhe-form-body button {
+  min-height: 44px;
+}
+.shanhe-form-body table tbody tr {
+  height: 44px;
+}
+.shanhe-form-body input {
+  min-height: 44px;
+}
+.shanhe-form-body {
+  font-family: var(--font-sans);
+}
+.shanhe-form-body .flex.items-center.gap-2 {
+  flex-wrap: wrap;
+}

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { createGameStore } from './game-store'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { createGameStore, GameStoreProvider, useCurrentGame } from './game-store'
 import type { OutcomeEvent } from '../core/shared/outcome'
 import { createInitialState } from '../core/world/fixture'
 
@@ -17,6 +19,47 @@ function findEvent(
 }
 
 describe('game-store', () => {
+  it('React 控件读取最近的对局 Provider，默认仍使用正常单例', () => {
+    function CurrentLord() {
+      return createElement('span', null, useCurrentGame().playerLordId)
+    }
+    const store = fixtureStore()
+    const nested = createGameStore({ initialGame: { ...createInitialState(2), playerLordId: 2 } })
+    const markup = renderToString(
+      createElement(GameStoreProvider, {
+        store,
+        children: [
+          createElement(CurrentLord, { key: 'outer' }),
+          createElement(GameStoreProvider, {
+            key: 'inner',
+            store: nested,
+            children: createElement(CurrentLord),
+          }),
+        ],
+      })
+    )
+    expect(markup).toBe('<span>1</span><span>2</span>')
+    expect(() => renderToString(createElement(CurrentLord))).toThrow('game has not started')
+  })
+
+  it('两个 store 共享初始快照时，下令与反馈仍相互隔离', () => {
+    const initial = createInitialState(1)
+    const normal = createGameStore({ initialGame: initial })
+    const isolated = createGameStore({ initialGame: initial })
+    let changes = 0
+    const unsubscribe = isolated.subscribe(() => changes++)
+    expect(isolated.getState().dispatch({ type: 'reclaim', officerId: 1 }).ok).toBe(true)
+    unsubscribe()
+    expect(changes).toBe(1)
+    expect(normal.getState().game).toBe(initial)
+    expect(normal.getState().feedback).toEqual([])
+    expect(isolated.getState().game).not.toBe(initial)
+    const snapshot = isolated.getState().game
+    isolated.getState().clearFeedback()
+    expect(changes).toBe(1)
+    expect(isolated.getState().game).toBe(snapshot)
+  })
+
   it('默认无对局且 feedback 为空', () => {
     const store = createGameStore()
     expect(store.getState().game).toBeNull()

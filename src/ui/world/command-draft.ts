@@ -213,15 +213,29 @@ export function draftToAction(draft: CommandDraft): Action | null {
   }
 }
 
-/** 目标城是终结槽时，用真实 canDispatch 筛出合法候选；不在 UI 复制命令规则。 */
-export function validCompletedTargetCityIds(
+/** 用最小合法数量探测目标可用性；仅校验，不提交或写入草稿。 */
+export function validTargetCityIds(
   draft: CommandDraft,
   cityIds: readonly CityId[],
   canDispatch: (action: Action) => CommandCheck
 ): CityId[] {
   if (draft.kind !== 'collect' || draft.awaiting !== 'target-city') return []
   return cityIds.filter((targetCityId) => {
-    const action = draftToAction(advanceDraft(draft, { slot: 'target-city', targetCityId }))
+    let action: Action | null
+    if (draft.command === 'campaign' && draft.officerIds) {
+      action = { type: 'campaign', officerIds: draft.officerIds, targetCityId, provisions: 1 }
+    } else if (draft.command === 'transport' && draft.officerId !== undefined) {
+      action = {
+        type: 'transport',
+        officerId: draft.officerId,
+        targetCityId,
+        food: 0,
+        gold: 0,
+        troops: 0,
+      }
+    } else {
+      action = draftToAction(advanceDraft(draft, { slot: 'target-city', targetCityId }))
+    }
     return action !== null && canDispatch(action).ok
   })
 }

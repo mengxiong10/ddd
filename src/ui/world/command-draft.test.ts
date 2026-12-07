@@ -5,7 +5,7 @@ import {
   advanceDraft,
   draftToAction,
   isAwaitingTargetCity,
-  validCompletedTargetCityIds,
+  validTargetCityIds,
 } from './command-draft'
 
 describe('command-draft', () => {
@@ -36,7 +36,7 @@ describe('command-draft', () => {
   it('完成 action 的目标城按 canDispatch 结果筛选', () => {
     const draft = advanceDraft(startCommand('scout'), { slot: 'executor', officerId: 3 })
     expect(
-      validCompletedTargetCityIds(draft, [1, 2, 3], (action) => ({
+      validTargetCityIds(draft, [1, 2, 3], (action) => ({
         ok: action.type === 'scout' && action.targetCityId === 3,
       }))
     ).toEqual([3])
@@ -65,5 +65,50 @@ describe('command-draft', () => {
       { slot: 'amount', amount: 200 }
     )
     expect(draftToAction(d)).toEqual({ type: 'recruit', officerId: 5, amount: 200 })
+  })
+})
+
+describe('水墨地图多阶段目标选择', () => {
+  it('出征用最小粮草校验目标，选城后仍等待真实粮草且不修改原草稿', () => {
+    const draft = advanceDraft(startCommand('campaign'), {
+      slot: 'campaign-members',
+      officerIds: [1, 2],
+    })
+    const probes: unknown[] = []
+    const targets = validTargetCityIds(draft, [1, 2, 3], (action) => {
+      probes.push(action)
+      return {
+        ok: action.type === 'campaign' && action.targetCityId === 3 && action.provisions === 1,
+      }
+    })
+    expect(targets).toEqual([3])
+    expect(probes).toHaveLength(3)
+    expect(draftToAction(draft)).toBeNull()
+    const next = advanceDraft(draft, { slot: 'target-city', targetCityId: 3 })
+    expect(next.kind === 'collect' && next.awaiting).toBe('provisions')
+    expect(draftToAction(next)).toBeNull()
+    expect(draftToAction(advanceDraft(next, { slot: 'provisions', provisions: 200 }))).toEqual({
+      type: 'campaign',
+      officerIds: [1, 2],
+      targetCityId: 3,
+      provisions: 200,
+    })
+  })
+
+  it('输送用零资源校验目标，选城后继续收集资源', () => {
+    const draft = advanceDraft(startCommand('transport'), { slot: 'executor', officerId: 1 })
+    expect(
+      validTargetCityIds(draft, [1, 2], (action) => ({
+        ok:
+          action.type === 'transport' &&
+          action.targetCityId === 2 &&
+          action.food === 0 &&
+          action.gold === 0 &&
+          action.troops === 0,
+      }))
+    ).toEqual([2])
+    const next = advanceDraft(draft, { slot: 'target-city', targetCityId: 2 })
+    expect(next.kind === 'collect' && next.awaiting).toBe('amount')
+    expect(draftToAction(next)).toBeNull()
   })
 })
