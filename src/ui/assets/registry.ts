@@ -3,14 +3,16 @@ import type { CityId, OfficerId, Terrain } from '../../store/selectors'
 /**
  * 素材注册表（`21-main-flow-ui` 打磨）：UI 取「真实美术」的**唯一入口**，与色块占位解耦。
  *
- * 现状：三张表为空 → 所有 getter 返回 null → 组件一律回退到现有语义色块/首字头像。
+ * 武将立绘按稳定数字 id 登记；缺图返回 null，由调用方使用统一替代形象。
  * 接入美术时：把生成并后处理过的图放进 `public/art/<category>/<id>.webp`，在对应表登记
  *   `[id]: '/art/officers/139.webp'`，组件零改动即自动改用图片。分批补图、平滑过渡、不阻塞。
  *
  * 一致性：所有图片须遵循 `docs/art-bible.md` 的风格前缀与调色板（与 src/index.css 令牌同源）。
  */
 
-const OFFICER_PORTRAITS: Partial<Record<OfficerId, string>> = {}
+const OFFICER_PORTRAITS: Partial<Record<OfficerId, string>> = {
+  2: '/art/shanhe/cao-cao.png',
+}
 const CITY_ICONS: Partial<Record<CityId, string>> = {}
 const TERRAIN_TILES: Partial<Record<Terrain, string>> = {}
 
@@ -22,6 +24,27 @@ export const SHANHE_ART = {
   cityPlayer: '/art/shanhe/city-castle-player.png',
   cityEnemy: '/art/shanhe/city-castle-enemy.png',
   cityEmpty: '/art/shanhe/city-castle-empty.png',
+} as const
+
+/** 开局三页的分层美术；文字、控件和势力归属均由 UI 实时绘制。 */
+export const OPENING_ART = {
+  cover: '/art/opening/cover.webp',
+  background: '/art/opening/selection-background.webp',
+  scroll: '/art/opening/scroll.webp',
+  silhouette: '/art/opening/lord-silhouette.webp',
+  lordMap: '/art/opening/lord-map.webp',
+  periods: {
+    'period-1': '/art/opening/period-1.webp',
+    'period-2': '/art/opening/period-2.webp',
+    'period-3': '/art/opening/period-3.webp',
+    'period-4': '/art/opening/period-4.webp',
+  },
+  territories: {
+    'period-1': '/art/opening/territory-1.webp',
+    'period-2': '/art/opening/territory-2.webp',
+    'period-3': '/art/opening/territory-3.webp',
+    'period-4': '/art/opening/territory-4.webp',
+  },
 } as const
 
 /** 武将立绘/头像；缺图返回 null（调用方回退首字头像）。 */

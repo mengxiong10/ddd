@@ -28,6 +28,8 @@ export interface ScenarioLordSummary {
   readonly id: OfficerId
   readonly name: string
   readonly cityCount: number
+  /** 已登场且归属该势力的武将人数，包含君主本人。 */
+  readonly officerCount: number
   /** 君主静态武力（只读摘要，零规则，选君主卡片展示用）。 */
   readonly force: number
   /** 君主静态智力（只读摘要）。 */
@@ -159,6 +161,9 @@ export function lordsForScenario(scenarioId: ScenarioId): readonly ScenarioLordS
         id,
         name: officer.name,
         cityCount,
+        officerCount: data.officers.filter(
+          (candidate) => candidate.lordId === id && candidate.cityId !== null
+        ).length,
         force: officer.force,
         intelligence: officer.intelligence,
       }

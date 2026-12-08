@@ -19,7 +19,7 @@
 
 ## 架构原则
 
-React 负责文字、菜单、名册、输入框与弹层；Phaser 4 负责地图、城池、镜头与场景动效。引擎仅属于渲染层，不承载规则或第二份游戏状态。此决定替代原先禁止游戏引擎的约定（见 `22-shanhe-ui-prototype`）；经营页经 `23-shanhe-world-migration` 正式接入，开局与战斗视觉后续逐页迁移：
+React 负责文字、菜单、名册、输入框与弹层；Phaser 4 负责地图、城池、镜头与场景动效。引擎仅属于渲染层，不承载规则或第二份游戏状态。此决定替代原先禁止游戏引擎的约定（见 `22-shanhe-ui-prototype`）；经营页经 `23-shanhe-world-migration` 正式接入，开局三页经 `24-shanhe-opening-flow` 迁移，战斗视觉后续迁移。君主页只读预览以 Canvas 在透明绘图上叠加真实城池，时期页采用绘制的势力示意位图：
 
 - **游戏核心 `src/core/`**：纯 TypeScript，**禁止 import React / Zustand / 任何 UI**。
   - core 只推进已初始化的 `GameState`；不持有、枚举或加载具体剧本数据。

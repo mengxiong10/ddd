@@ -82,5 +82,6 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 | 水墨山河经营页原型 shanhe-ui-prototype | specs/22-shanhe-ui-prototype/prd.md | specs/22-shanhe-ui-prototype/dev.md | done |
 
 | 水墨经营页正式迁移 shanhe-world-migration | specs/23-shanhe-world-migration/prd.md | specs/23-shanhe-world-migration/dev.md | done |
+| 水墨开局三页 shanhe-opening-flow | specs/24-shanhe-opening-flow/prd.md | specs/24-shanhe-opening-flow/dev.md | done |
 
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）

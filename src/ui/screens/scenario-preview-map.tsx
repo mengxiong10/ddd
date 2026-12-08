@@ -1,34 +1,16 @@
+import { useEffect, useRef } from 'react'
 import type { OfficerId, ScenarioPreview } from '../../store/selectors'
-import { factionColor } from '../faction-color'
+import { OPENING_ART } from '../assets/registry'
+import { WORLD_WIDTH, WORLD_HEIGHT, worldCityPosition } from '../world/shanhe-map-view'
 
-const X_STEP = 20
-const Y_STEP = 16
-const CITY_SIZE = 5.2
-const LABEL_FONT_SIZE = 3.35
-const LABEL_GAP = 1.2
-const SELECTED_SIZE = 7.2
-
-interface Box {
-  readonly id?: number
-  readonly x1: number
-  readonly y1: number
-  readonly x2: number
-  readonly y2: number
+interface LabelBox {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
 }
 
-function unionBox(boxes: readonly Box[]): Box {
-  return {
-    x1: Math.min(...boxes.map((b) => b.x1)),
-    y1: Math.min(...boxes.map((b) => b.y1)),
-    x2: Math.max(...boxes.map((b) => b.x2)),
-    y2: Math.max(...boxes.map((b) => b.y2)),
-  }
-}
-
-/**
- * 选君主预览地图（`21-main-flow-ui`）：极简只读 SVG——城池 <rect> 正方形 + 邻接 <line>，
- * 唯一目的=看清势力范围。与经营大地图不共用、刻意简单。选中君主辖城脉冲高亮。
- */
+/** 新绘宣纸底图 + 实时城池；颜色只区分所选势力和其它城池。 */
 export function ScenarioPreviewMap({
   preview,
   selectedLordId,
@@ -36,106 +18,143 @@ export function ScenarioPreviewMap({
   readonly preview: ScenarioPreview
   readonly selectedLordId: OfficerId | null
 }) {
-  const minX = Math.min(...preview.cities.map((c) => c.x))
-  const minY = Math.min(...preview.cities.map((c) => c.y))
-  const cx = (x: number) => (x - minX) * X_STEP
-  const cy = (y: number) => (y - minY) * Y_STEP
-  const byId = new Map(preview.cities.map((c) => [c.id, c]))
-  const base = selectedLordId ?? -1
-  const labelY = (y: number) => cy(y) + CITY_SIZE / 2 + LABEL_GAP + LABEL_FONT_SIZE / 2
-  const labelBox = (c: (typeof preview.cities)[number]): Box => {
-    const textWidth = Array.from(c.name).length * LABEL_FONT_SIZE
-    const x = cx(c.x)
-    const y = labelY(c.y)
-    return {
-      x1: x - textWidth / 2,
-      y1: y - LABEL_FONT_SIZE / 2,
-      x2: x + textWidth / 2,
-      y2: y + LABEL_FONT_SIZE / 2,
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const selected = preview.cities.filter(
+    (city) => city.lordId === selectedLordId && selectedLordId !== null
+  )
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    let disposed = false
+    const image = new Image()
+
+    const paint = () => {
+      if (disposed || !canvas.clientWidth || !canvas.clientHeight) return
+      const width = canvas.clientWidth
+      const height = canvas.clientHeight
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      context.clearRect(0, 0, width, height)
+      const scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT)
+      const left = (width - WORLD_WIDTH * scale) / 2
+      const top = (height - WORLD_HEIGHT * scale) / 2
+      if (image.complete && image.naturalWidth) {
+        context.drawImage(image, left, top, WORLD_WIDTH * scale, WORLD_HEIGHT * scale)
+      }
+      const style = getComputedStyle(canvas)
+      const selectedColor = style.getPropertyValue('--opening-selected-city').trim()
+      const otherColor = style.getPropertyValue('--opening-other-city').trim()
+      const labels: LabelBox[] = []
+      const fontSize = width < 600 ? 10 : 12
+      const marker = width < 600 ? 6 : 8
+      context.font = `600 ${fontSize}px ${style.fontFamily}`
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      // 先画灰城，再画所选势力，最后统一画城名。
+      const cities = [...preview.cities].sort(
+        (a, b) =>
+          Number(a.lordId === selectedLordId) - Number(b.lordId === selectedLordId) || a.id - b.id
+      )
+      const nameTags: { name: string; x: number; y: number }[] = []
+      for (const city of cities) {
+        const mine = selectedLordId !== null && city.lordId === selectedLordId
+        const p = worldCityPosition(city.x, city.y)
+        const x = left + p.x * scale
+        const y = top + p.y * scale
+        const size = mine ? marker : marker * 0.72
+        context.save()
+        if (mine) {
+          context.beginPath()
+          context.arc(x, y, size * 1.25, 0, Math.PI * 2)
+          context.fillStyle = '#e4d4a9'
+          context.globalAlpha = 0.7
+          context.fill()
+        }
+        context.globalAlpha = mine ? 1 : 0.8
+        context.fillStyle = mine ? selectedColor : otherColor
+        context.strokeStyle = mine ? '#465c70' : '#817d74'
+        context.lineWidth = 0.8
+        context.beginPath()
+        context.moveTo(x - size / 2, y - size / 2)
+        context.lineTo(x - size / 6, y - size / 2)
+        context.lineTo(x - size / 6, y - size * 0.8)
+        context.lineTo(x + size / 6, y - size * 0.8)
+        context.lineTo(x + size / 6, y - size / 2)
+        context.lineTo(x + size / 2, y - size / 2)
+        context.lineTo(x + size / 2, y + size / 2)
+        context.lineTo(x - size / 2, y + size / 2)
+        context.closePath()
+        context.fill()
+        context.stroke()
+        context.restore()
+        if (mine) nameTags.push({ name: city.name, x, y })
+      }
+      for (const { name, x, y } of nameTags) {
+        const textWidth = context.measureText(name).width + 6
+        const textHeight = fontSize + 4
+        const candidates: LabelBox[] = [
+          { x: x - textWidth / 2, y: y + marker, width: textWidth, height: textHeight },
+          {
+            x: x - textWidth / 2,
+            y: y - marker - textHeight,
+            width: textWidth,
+            height: textHeight,
+          },
+          { x: x + marker, y: y - textHeight / 2, width: textWidth, height: textHeight },
+          {
+            x: x - marker - textWidth,
+            y: y - textHeight / 2,
+            width: textWidth,
+            height: textHeight,
+          },
+        ]
+        const tag =
+          candidates.find(
+            (box) =>
+              box.x >= 0 &&
+              box.y >= 0 &&
+              box.x + box.width <= width &&
+              box.y + box.height <= height &&
+              !labels.some(
+                (other) =>
+                  box.x < other.x + other.width + 2 &&
+                  box.x + box.width + 2 > other.x &&
+                  box.y < other.y + other.height + 2 &&
+                  box.y + box.height + 2 > other.y
+              )
+          ) ?? candidates[0]!
+        labels.push(tag)
+        context.strokeStyle = '#f0e4cb'
+        context.lineWidth = 3
+        context.strokeText(name, tag.x + tag.width / 2, tag.y + tag.height / 2)
+        context.fillStyle = '#3e4b52'
+        context.fillText(name, tag.x + tag.width / 2, tag.y + tag.height / 2)
+      }
     }
-  }
-  const cityRects: Box[] = preview.cities.map((c) => ({
-    id: c.id,
-    x1: cx(c.x) - SELECTED_SIZE / 2,
-    y1: cy(c.y) - SELECTED_SIZE / 2,
-    x2: cx(c.x) + SELECTED_SIZE / 2,
-    y2: cy(c.y) + SELECTED_SIZE / 2,
-  }))
-  const labelRects = preview.cities.map(labelBox)
-  const view = unionBox([...cityRects, ...labelRects])
+    const observer = new ResizeObserver(paint)
+    observer.observe(canvas)
+    image.onload = paint
+    image.onerror = paint
+    image.src = OPENING_ART.lordMap
+    paint()
+    return () => {
+      disposed = true
+      observer.disconnect()
+      image.onload = null
+      image.onerror = null
+    }
+  }, [preview, selectedLordId])
 
   return (
-    <svg
-      viewBox={`${view.x1} ${view.y1} ${view.x2 - view.x1} ${view.y2 - view.y1}`}
-      className="h-full w-full"
+    <canvas
+      ref={canvasRef}
+      className="opening-preview-map"
       role="img"
-      aria-label="势力分布预览"
-    >
-      <g stroke="var(--color-map-line)" strokeOpacity={0.42} strokeWidth={0.42}>
-        {preview.adjacency.map(([a, b]) => {
-          const ca = byId.get(a)
-          const cb = byId.get(b)
-          if (!ca || !cb || a >= b) return null
-          return <line key={`${a}-${b}`} x1={cx(ca.x)} y1={cy(ca.y)} x2={cx(cb.x)} y2={cy(cb.y)} />
-        })}
-      </g>
-      {preview.cities.map((c) => {
-        const selected = c.lordId !== null && c.lordId === selectedLordId
-        const size = CITY_SIZE
-        const x = cx(c.x) - size / 2
-        const y = cy(c.y) - size / 2
-        return (
-          <g key={c.id}>
-            <rect
-              x={x}
-              y={y}
-              width={size}
-              height={size}
-              rx={1.4}
-              fill={factionColor(c.lordId, base)}
-              stroke={selected ? 'var(--color-paper-surface-strong)' : 'var(--color-map-label)'}
-              strokeOpacity={selected ? 1 : 0.32}
-              strokeWidth={selected ? 0.9 : 0.36}
-            />
-            <text
-              x={cx(c.x)}
-              y={labelY(c.y)}
-              fontSize={LABEL_FONT_SIZE}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fill="var(--color-map-label)"
-              fillOpacity={0.82}
-              // stroke="var(--color-paper-surface)"
-              // strokeWidth={1.8}
-              paintOrder="stroke"
-            >
-              {c.name}
-            </text>
-          </g>
-        )
-      })}
-      <g pointerEvents="none">
-        {preview.cities.map((c) => {
-          const selected = c.lordId !== null && c.lordId === selectedLordId
-          if (!selected) return null
-          return (
-            <rect
-              key={c.id}
-              x={cx(c.x) - SELECTED_SIZE / 2}
-              y={cy(c.y) - SELECTED_SIZE / 2}
-              width={SELECTED_SIZE}
-              height={SELECTED_SIZE}
-              rx={1.7}
-              fill="var(--color-vermilion)"
-              fillOpacity={0.08}
-              stroke="var(--color-vermilion)"
-              strokeOpacity={0.78}
-              strokeWidth={0.9}
-              className="animate-pulse"
-            />
-          )
-        })}
-      </g>
-    </svg>
+      aria-label={`所选君主势力分布预览，${selected.length}城：${selected.map((city) => city.name).join('、')}；其余城池为灰色`}
+    />
   )
 }

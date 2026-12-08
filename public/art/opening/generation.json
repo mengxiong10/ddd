@@ -1,0 +1,153 @@
+{
+  "assets": [
+    {
+      "key": "cover",
+      "prompt": "Create a premium Chinese Three Kingdoms strategy GAME BACKGROUND ART asset, landscape 16:9, 1920x1080 composition. Traditional hand-painted Chinese blue-green shan shui on aged ivory xuan paper, detailed ink outlines, muted jade and ochre mountains, atmospheric mist, river meandering through a walled ancient city, tiny boats and bridges, pine boughs frame upper right. A single armored ancient commander seen from behind on a cliff at the far RIGHT, crimson cloak, looking over the realm, small red battle banner. Leftmost 30 percent is pale mist and lightly textured paper, intentionally quiet to overlay a tall vertical calligraphy game title. Bottom right quieter cliff space for a UI button overlay. Strong cinematic panoramic composition, sophisticated historical illustration, rich detail but restrained saturation, warm antique parchment, ink black, mineral green, cinnabar red, muted antique gold. Full bleed illustration ONLY, NO text, NO letters, NO logo, NO UI, NO borders, NO watermark. This is a standalone background asset, not a screenshot or mockup.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-b3876060-69d1-491a-8e79-e91cb3ba9a91.png",
+      "output": "public/art/opening/cover.webp",
+      "size": [1672, 941],
+      "sha256": "1793191b414c17dc04f605341d597a66d0a4951c28de7551ec42dac2475b328a"
+    },
+    {
+      "key": "selection-background",
+      "prompt": "Standalone production art asset for a premium historical Three Kingdoms strategy game. Traditional Chinese ink illustration on antique warm ivory xuan paper, delicate dark ink outlines, mineral jade greens, muted ochre, cinnabar accents, sophisticated fine historical painting. No text, no lettering, no watermark, no UI, no screenshot. Wide landscape 16:9 composition. Quiet parchment center covering 75% of frame for overlaying game controls. Soft pale blue-green mountains and mist along left and right edges only, distant river valley along very bottom, fine pine bough in upper right corner. Subtle natural paper texture, open ivory center, elegant atmospheric margin painting. NO figures, NO panels, NO frames.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-f26deaab-2cff-47d1-a626-878d6e6ce3d6.png",
+      "output": "public/art/opening/selection-background.webp",
+      "size": [1672, 941],
+      "sha256": "d351e21b6f7ec216d1fda4d15c29cd78fecfdd0bb15ca305e0a78abb03cbdf97"
+    },
+    {
+      "key": "period-1",
+      "prompt": "Standalone production art asset for a premium historical Three Kingdoms strategy game. Traditional Chinese ink illustration on antique warm ivory xuan paper, delicate dark ink outlines, mineral jade greens, muted ochre, cinnabar accents, sophisticated fine historical painting. No text, no lettering, no watermark, no UI, no screenshot. Portrait vertical 3:4 illustration for the year 190, Dong Zhuo's tyranny. A powerful older bearded Chinese warlord in black and aged gold armor, heavy fur mantle and ornate general helmet, looking sternly to the right. Luoyang palace roofs and burning city in far background, crimson banners, smoky ochre sky. Bust portrait dominates lower left, detailed face and armor, theatrical historical painting.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-001665b5-0882-44a2-bf30-d8c35aec42fc.png",
+      "output": "public/art/opening/period-1.webp",
+      "size": [1086, 1448],
+      "sha256": "45d7ef5607b26b5feed3920b1334fb62b6593de78e5534ef7b7cbe3830592395"
+    },
+    {
+      "key": "period-2",
+      "prompt": "Standalone production illustration for a premium Three Kingdoms strategy game. Portrait 3:4, traditional Chinese ink and mineral color painting on warm antique xuan paper, restrained jade green, ochre, cinnabar, detailed black ink outlines. Year 198: the rise of Cao Cao. A mature Chinese warlord Cao Cao, black scholar headpiece, long black beard and moustache, dark indigo cloak and bronze scale armor, three-quarter bust facing right, thoughtful determined expression, commanding assembled cavalry and plain battle banners beyond a walled northern Han city. Distant ochre dust, soft pale jade mountain silhouettes. The character dominates foreground, sophisticated heroic historical illustration. NO text, NO letters, NO UI, NO borders, NO watermark.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-68a1becd-5e04-48b3-9713-38c6043ca5b0.png",
+      "output": "public/art/opening/period-2.webp",
+      "size": [1086, 1448],
+      "sha256": "3942ef23e7ecbeabb122fd7a5d23d44a0fd7d68dd9baa93ebb3cfbc7a05f8f1f"
+    },
+    {
+      "key": "period-3",
+      "prompt": "Standalone production art asset for a premium historical Three Kingdoms strategy game. Traditional Chinese ink illustration on antique warm ivory xuan paper, delicate dark ink outlines, mineral jade greens, muted ochre, cinnabar accents, sophisticated fine historical painting. No text, no lettering, no watermark, no UI, no screenshot. Portrait vertical 3:4 illustration for the year 208, Battle of Red Cliffs. A young Chinese commander with red cape and dark bronze armor wearing a tall plumed helmet, profile looking right, behind him many ancient wooden warships ablaze on the Yangtze River at dusk, mountains in pale ink, warm cinnabar fire reflected on blue-green water.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-2c868b8c-e6b2-422d-99f7-2e6a0c709811.png",
+      "output": "public/art/opening/period-3.webp",
+      "size": [1086, 1448],
+      "sha256": "8320d281a1ff9167be42ad2c590caf81fa389cf6f85ac2e31fc25158941b65ab"
+    },
+    {
+      "key": "period-4",
+      "prompt": "Standalone production illustration for a premium Three Kingdoms strategy game. Portrait 3:4, traditional Chinese ink and mineral color painting on warm antique xuan paper, restrained jade green, ochre, cinnabar, detailed black ink outlines. Year 225: the Three Kingdoms stand divided, Wei Shu Wu. Three dignified Han dynasty rulers and strategists shown together in an elegant historical painting: one mature bearded emperor in dark indigo at left foreground, one wise older strategist in pale jade robe with feather fan at right, one younger southern ruler in muted red behind. Beneath and behind them distant mountains, a broad river and three separate fortified cities suggest the three realms. No burning ships. Noble restrained expressions, upper body portraits, coherent unified composition, ample atmospheric ink mist, sophisticated hand-painted historical illustration. NO text, NO lettering, NO UI, NO borders, NO watermark.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-0f13a9f0-096d-4dec-be6e-276f688fe60c.png",
+      "output": "public/art/opening/period-4.webp",
+      "size": [1086, 1448],
+      "sha256": "98beba2672d14ee66f5b0e9074de380fa402f0680734b614f667a89d2b1f3076"
+    },
+    {
+      "key": "scroll",
+      "prompt": "Standalone production art asset for a premium historical Three Kingdoms strategy game. Traditional Chinese ink illustration on antique warm ivory xuan paper, delicate dark ink outlines, mineral jade greens, muted ochre, cinnabar accents, sophisticated fine historical painting. No text, no lettering, no watermark, no UI, no screenshot. A single EMPTY hanging vertical scroll, front view perfectly straight and symmetrical, isolated on transparent background. Width to height ratio about 1:2. Two cylindrical dark reddish wooden rollers with antique gold brass endcaps along TOP and BOTTOM edges. Between rollers, open flat warm ivory parchment with faint fibrous texture, completely blank center. Narrow worn gold-brown edging down both sides. Rollers fully within canvas. No ribbons, no wall, no shadow outside the object, NO painted landscape, NO images, NO characters, NO text. Center flat paper should occupy 88% width and 90% height, suitable for overlaying live text and illustration.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-9f5230b2-ca0b-4a31-9253-962b71761d16.png",
+      "output": "public/art/opening/scroll.webp",
+      "size": [887, 1774],
+      "sha256": "d312dc18f2b3f76ffdd7fd68fc584164abe837af4d5582eea130c06b9aee71d9"
+    },
+    {
+      "key": "lord-silhouette",
+      "prompt": "Standalone production art asset for a premium historical Three Kingdoms strategy game. Traditional Chinese ink illustration on antique warm ivory xuan paper, delicate dark ink outlines, mineral jade greens, muted ochre, cinnabar accents, sophisticated fine historical painting. No text, no lettering, no watermark, no UI, no screenshot. One generic anonymous ancient Han dynasty commander half body silhouette facing slightly right, tall traditional military headpiece, broad layered cloak, forearms resting on a table, head and face intentionally rendered as shadow with NO identifiable facial details. A monochrome dark desaturated ink-green silhouette with subtle ink wash gradients and dry-brush edges, bottom dissolving into wisps of ink. NOT a specific historical person. Isolated on genuinely transparent background, no paper background, no text, no UI. Portrait 3:4 composition.",
+      "method": "built-in imagegen",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-1f9236c9-4f3c-4f69-91e8-5b8d973cf34c.png",
+      "output": "public/art/opening/lord-silhouette.webp",
+      "size": [1086, 1448],
+      "sha256": "1b5365f0810abb723a18a396bf942db81818d90e48f24460c5f598a613aca270"
+    },
+    {
+      "key": "territory-1",
+      "count": 19,
+      "prompt": "Edit the provided geography reference into a standalone painted THREE KINGDOMS FACTION MAP THUMBNAIL for a premium Chinese strategy game. Preserve a recognizable mainland China silhouette and the broad north/south/east/west placement. Completely replace the detailed mountain illustration with the minimalist antique atlas style of a Chinese ink game concept: flat warm ivory xuan paper land, fine irregular brown ink outer coastline, very faint river lines, subtle paper grain. NO mountains, NO relief, NO city icons, NO point markers, NO grid, NO province tessellation, NO text, NO numbers, NO symbols, NO title, NO legend. Transparent background outside the mainland silhouette, no colored ocean, omit islands. The faction areas are irregular outlined watercolor enclaves, NOT circles and NOT dots. IMPORTANT: large unclaimed spaces must stay ivory paper, especially far west, far north, and gaps between controlled enclaves. Never color the entire map. Use only subdued mineral pigments matching an aged concept painting: slate blue gray #8895a3, sage gray #a3a58a, pale ochre #b6a17c, dusty brown #ad8c77, pale gray green #93a198, and similarly muted natural earth tones. Avoid bright pink, vivid purple, saturated green or candy colors. Each listed faction gets exactly ONE visibly bounded patch, with a distinct but muted tint; neighboring factions have fine dark ink boundaries. This is a small readable territory overview, not a precise administrative map. SCENARIO 190: exactly NINETEEN (19) faction patches. Most are SMALL, separated by ivory unclaimed areas, concentrated in central and eastern China. Place one medium dusty brown cluster around Luoyang/Chang'an/Nanyang (Dong Zhuo), a small blue gray central northern patch at Puyang (Cao Cao), a small northern Nanpi patch (Yuan Shao), a small east-central Shouchun patch (Yuan Shu), a small southern Changsha patch (Sun Jian), one medium northwestern Xiliang/Anding/Tianshui patch (Ma Teng). Other THIRTEEN small separate faction patches: Xuzhou/Xiaopei/Xiapi, Beihai, Xuchang, Jinyang, Ye, Henei, far southeastern Jianning, Pingyuan, Xiangyang/Jiangxia, Chengdu, northeastern Beiping, far northeastern Xiangping, Hanzhong. Count all 19 patch outlines carefully. Preserve blank paper over most southern and far western land. Approximately 30% total mainland colored.",
+      "method": "built-in imagegen (referenced map style edit)",
+      "reference": "public/art/shanhe/china-map-detailed.png",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-d7f2b5fb-03ea-457c-8ada-1ea4a25c484b.png",
+      "output": "public/art/opening/territory-1.webp",
+      "size": [1536, 1024],
+      "sha256": "1dc5fa5e28af61e7e10665c1226fdaa4a445524cb69569bdf6bf7ef63199eded"
+    },
+    {
+      "key": "territory-2",
+      "count": 16,
+      "prompt": "Edit the provided geography reference into a standalone painted THREE KINGDOMS FACTION MAP THUMBNAIL for a premium Chinese strategy game. Preserve a recognizable mainland China silhouette and the broad north/south/east/west placement. Completely replace the detailed mountain illustration with the minimalist antique atlas style of a Chinese ink game concept: flat warm ivory xuan paper land, fine irregular brown ink outer coastline, very faint river lines, subtle paper grain. NO mountains, NO relief, NO city icons, NO point markers, NO grid, NO province tessellation, NO text, NO numbers, NO symbols, NO title, NO legend. Transparent background outside the mainland silhouette, no colored ocean, omit islands. The faction areas are irregular outlined watercolor enclaves, NOT circles and NOT dots. IMPORTANT: large unclaimed spaces must stay ivory paper, especially far west, far north, and gaps between controlled enclaves. Never color the entire map. Use only subdued mineral pigments matching an aged concept painting: slate blue gray #8895a3, sage gray #a3a58a, pale ochre #b6a17c, dusty brown #ad8c77, pale gray green #93a198, and similarly muted natural earth tones. Avoid bright pink, vivid purple, saturated green or candy colors. Each listed faction gets exactly ONE visibly bounded patch, with a distinct but muted tint; neighboring factions have fine dark ink boundaries. This is a small readable territory overview, not a precise administrative map. SCENARIO 198: exactly SIXTEEN (16) faction patches. Yuan Shao holds one medium slate-blue northern patch around Beiping/Jinyang/Pingyuan/Nanpi/Ye, Ma Teng one northwestern ochre patch around Xiliang/Anding/Tianshui, Liu Bei one small east-central patch around Xuzhou/Xiaopei/Xiapi, Liu Biao one central-southern patch around Xiangyang/Jiangxia, Sun Ce one small southeastern patch around Jianye/Wu, Liu Zhang one southwestern Sichuan patch around Zitong/Chengdu/Mianzhu/Bajun. Ten other SMALL individual patches at Xuchang, Shouchun, Beihai, southeastern Jianning, far northeastern Xiangping, Hanzhong, Puyang, Henei/Chang'an, Nanyang, Changsha. Count exactly 16 patch outlines, not a province mosaic. Mainland mostly blank ivory, about 35% colored.",
+      "method": "built-in imagegen (referenced map style edit)",
+      "reference": "public/art/shanhe/china-map-detailed.png",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-58fe0d0e-a3d5-43a4-a0a5-9673b4e92fb1.png",
+      "output": "public/art/opening/territory-2.webp",
+      "size": [1536, 1024],
+      "sha256": "99cba9ea9fffa2930494883520f3c4edb0415b9034885dd795352e4b84984a6c"
+    },
+    {
+      "key": "territory-3",
+      "count": 11,
+      "prompt": "Edit the provided geography reference into a standalone painted THREE KINGDOMS FACTION MAP THUMBNAIL for a premium Chinese strategy game. Preserve a recognizable mainland China silhouette and the broad north/south/east/west placement. Completely replace the detailed mountain illustration with the minimalist antique atlas style of a Chinese ink game concept: flat warm ivory xuan paper land, fine irregular brown ink outer coastline, very faint river lines, subtle paper grain. NO mountains, NO relief, NO city icons, NO point markers, NO grid, NO province tessellation, NO text, NO numbers, NO symbols, NO title, NO legend. Transparent background outside the mainland silhouette, no colored ocean, omit islands. The faction areas are irregular outlined watercolor enclaves, NOT circles and NOT dots. IMPORTANT: large unclaimed spaces must stay ivory paper, especially far west, far north, and gaps between controlled enclaves. Never color the entire map. Use only subdued mineral pigments matching an aged concept painting: slate blue gray #8895a3, sage gray #a3a58a, pale ochre #b6a17c, dusty brown #ad8c77, pale gray green #93a198, and similarly muted natural earth tones. Avoid bright pink, vivid purple, saturated green or candy colors. Each listed faction gets exactly ONE visibly bounded patch, with a distinct but muted tint; neighboring factions have fine dark ink boundaries. This is a small readable territory overview, not a precise administrative map. SCENARIO 208: exactly ELEVEN (11) faction patches. One largest contiguous muted slate-blue northern/east-central Cao Cao region, spanning North China to Xiangyang but not the far west. One medium pale sage southeastern Sun Quan region around Jiangnan and the lower Yangtze. One medium pale ochre southwestern Liu Zhang Sichuan region. One smaller dusty brown northwestern Ma Teng region. Seven other SMALL separate patches: Liu Bei at Jiangxia, Zhang Lu at Hanzhong, Gongsun Kang far northeast at Xiangping, Han Xuan at Changsha, Liu Du at Lingling, Zhao Fan at Guiyang, Jin Xuan at Wuling. Make all eleven areas separately bounded and readable. Much unclaimed ivory land remains, about 45% mainland colored, no area-wide province mosaic.",
+      "method": "built-in imagegen (referenced map style edit)",
+      "reference": "public/art/shanhe/china-map-detailed.png",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-b911346a-1e7f-47ef-a7d5-d9228600ef65.png",
+      "output": "public/art/opening/territory-3.webp",
+      "size": [1536, 1024],
+      "sha256": "f57b477b26c9b882157595d17c41a65487a85377cc66b6b82885d4fdcd33518d"
+    },
+    {
+      "key": "territory-4",
+      "count": 5,
+      "prompt": "Edit the provided geography reference into a standalone painted THREE KINGDOMS FACTION MAP THUMBNAIL for a premium Chinese strategy game. Preserve a recognizable mainland China silhouette and the broad north/south/east/west placement. Completely replace the detailed mountain illustration with the minimalist antique atlas style of a Chinese ink game concept: flat warm ivory xuan paper land, fine irregular brown ink outer coastline, very faint river lines, subtle paper grain. NO mountains, NO relief, NO city icons, NO point markers, NO grid, NO province tessellation, NO text, NO numbers, NO symbols, NO title, NO legend. Transparent background outside the mainland silhouette, no colored ocean, omit islands. The faction areas are irregular outlined watercolor enclaves, NOT circles and NOT dots. IMPORTANT: large unclaimed spaces must stay ivory paper, especially far west, far north, and gaps between controlled enclaves. Never color the entire map. Use only subdued mineral pigments matching an aged concept painting: slate blue gray #8895a3, sage gray #a3a58a, pale ochre #b6a17c, dusty brown #ad8c77, pale gray green #93a198, and similarly muted natural earth tones. Avoid bright pink, vivid purple, saturated green or candy colors. Each listed faction gets exactly ONE visibly bounded patch, with a distinct but muted tint; neighboring factions have fine dark ink boundaries. This is a small readable territory overview, not a precise administrative map. SCENARIO 225, MOST IMPORTANT COUNT: EXACTLY FIVE (5) colored patches total. 1) largest northern and east-central Wei/Cao Pi region in muted slate-blue gray, 15-city relative size. 2) second largest southeastern and lower Yangtze Wu/Sun Quan region in pale sage/olive gray, 11-city relative size. 3) smaller southwestern Sichuan Shu/Liu Shan region in pale ochre, 5-city relative size. 4) a TINY separate far northeastern Gongsun Kang enclave near Liaodong, dusty brown, 1-city relative size. 5) a TINY separate southern Yunnan Meng Huo enclave southwest of Shu, pale gray-green, 1-city relative size. The last two patches must be visible but substantially smaller than Shu. Leave the far west, northwest and unconquered land entirely ivory paper, with clear uncolored gaps. Exactly 5 shapes: 2 large + 1 medium + 2 tiny. No sixth colored province, no extra colored islands, no labels. Total colored coverage about 45% of mainland, not the whole country.",
+      "method": "built-in imagegen (referenced map style edit)",
+      "reference": "public/art/shanhe/china-map-detailed.png",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-92a7d67e-c373-429d-b07c-100227fd6bf2.png",
+      "output": "public/art/opening/territory-4.webp",
+      "size": [1536, 1024],
+      "sha256": "2a6b8bf1d59f990a49b2e730795220a431dcd8273a30adeb325e5a7c2ed402e6"
+    },
+    {
+      "key": "lord-map",
+      "method": "built-in imagegen (transparent ink overlay edit)",
+      "prompt": "Remove the paper background from this exact illustrated map, output a genuine RGBA transparent overlay. Keep the exact same framing and all existing geography positions: coastline, river courses and mountain linework must stay aligned. Preserve the delicate low-contrast sepia ink mountains, fine brown coastline and faint blue-gray river lines, with very subtle translucent sage wash close to terrain. ALL blank paper areas must become fully transparent: both outside the mainland AND empty inland plains, as well as the whole ocean. No ivory/white/beige paper rectangle, no solid land backing, no opaque ocean, no checkerboard painted into the image. Only the fine painted geography strokes and a little translucent watercolor remain, like ink printed on a sheet of clear film. Soft transparent edges. NO text, NO city markers, NO UI, no frame. This image will be composited over the game's existing parchment background, which must be clearly visible through the map.",
+      "reference": "public/art/opening/lord-map.webp (previous opaque painting)",
+      "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-69548a14-4d93-435d-8ed2-4aa36bde898d.png",
+      "output": "public/art/opening/lord-map.webp",
+      "transparent_background": true,
+      "size": [1671, 941],
+      "sha256": "c31d91c2940b31501736692fd72df68e98203a1c12c2b718c9da204909a96f48",
+      "alpha": {
+        "fullyTransparentPercent": 14.79,
+        "semiTransparentPercent": 85.21
+      },
+      "previous_painting": {
+        "key": "lord-map",
+        "method": "built-in imagegen (reference painting edit)",
+        "prompt": "Edit this exact map into a premium Three Kingdoms game LORD SELECTION MAP BACKGROUND asset. Keep the exact landscape framing 16:9, coastline, river paths and terrain positions so existing city marker coordinates can be overlaid unchanged. Change only the painting treatment: antique ivory xuan parchment, very pale muted sage-gray land wash, fine weathered sepia ink outlines, faint thin blue-gray rivers, sparse elegant low-contrast mountain contours, wide quiet plains. Strongly desaturate and lighten everything. REMOVE the saturated blue ocean: water must be very pale warm ivory like surrounding parchment, with only a hint of gray-blue at the immediate coast. Remove bright green/yellow land fills, decorative speckles and excessive hatching. Keep just enough geography to recognize the realm. Full rectangular illustration with outer edges fading gently into warm ivory paper, NO frame, NO UI, NO labels, NO text, NO city icons, NO faction colors, NO modern province borders, NO watermark. The finished map must blend into the same warm paper background as an elegant Chinese ink concept-art game interface; quiet detail, not an illustrated terrain game board. This is a standalone painted background, live city dots and names will be drawn by the game.",
+        "reference": "public/art/shanhe/china-map-detailed.png",
+        "source": "/home/mengxiong/.codex/generated_images/01a2559f-38c1-71a1-a6bc-4dec5deac124/exec-4aca2b60-c72e-4ef4-96f6-0e8c9f40a354.png",
+        "output": "public/art/opening/lord-map.webp",
+        "size": [1671, 941],
+        "sha256": "d9246c3cc59b8730dbf7c3a4a95625175a1d56af13db32731d3e491dcdd20c30"
+      }
+    }
+  ],
+  "font": {
+    "name": "Ma Shan Zheng",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf",
+    "license": "OFL.txt",
+    "output": "calligraphy.woff2",
+    "processing": "fontTools subset: opening UI text, prior glyph coverage, decoded officer and city catalog names; WOFF2 encoding",
+    "sha256": "46138a0373151b19734e263cda46f76b39c1bf9ebfb67263e18b96d7483d5946"
+  }
+}
