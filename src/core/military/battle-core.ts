@@ -132,7 +132,7 @@ export const sideTroops = (battle: BattleState, side: BattleSide): number =>
   aliveUnits(battle)
     .filter((u) => u.side === side)
     .reduce((s, u) => s + u.troops, 0)
-export const sideAlive = (battle: BattleState, side: BattleSide): boolean =>
+const sideAlive = (battle: BattleState, side: BattleSide): boolean =>
   aliveUnits(battle).some((u) => u.side === side)
 
 /** 即时胜负检查（每次 act 后）：城池格 / 主将击溃 / 全灭。无则 null。 */
@@ -345,7 +345,7 @@ const ORTHO: readonly Position[] = [
 ]
 
 /** 一次普攻的可观测结果（供 applyActResolved 产出逐次反馈事件）。 */
-export interface AttackInfo {
+interface AttackInfo {
   /** 目标实际损失兵力。 */
   readonly troopLoss: number
   /** 攻击方本次获得经验。 */

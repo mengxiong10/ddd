@@ -14,7 +14,7 @@ import type {
  */
 
 export type CommandGroup = 'develop' | 'military' | 'personnel' | 'diplomacy'
-export type DraftSlot =
+type DraftSlot =
   | 'executor'
   | 'amount'
   | 'trade-args'
@@ -48,7 +48,7 @@ type Definition = readonly [
 ]
 
 /** 每条命令只声明一次：文字、菜单顺序、参数步骤，以及真实需要的字段/探测参数差异。 */
-export const COMMANDS = {
+const COMMANDS = {
   reclaim: ['开垦', 'develop', ['executor']],
   commerce: ['招商', 'develop', ['executor']],
   patrol: ['出巡', 'develop', ['executor']],

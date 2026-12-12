@@ -18,13 +18,13 @@ import period4Json from './generated/period-4.json'
 
 export type ScenarioId = 'period-1' | 'period-2' | 'period-3' | 'period-4'
 
-export interface ScenarioSummary {
+interface ScenarioSummary {
   readonly id: ScenarioId
   readonly name: string
   readonly startYear: number
 }
 
-export interface ScenarioLordSummary {
+interface ScenarioLordSummary {
   readonly id: OfficerId
   readonly name: string
   readonly cityCount: number
@@ -123,7 +123,7 @@ function scenarioData(id: ScenarioId): ScenarioData {
   return data
 }
 
-export interface ScenarioPreviewCity {
+interface ScenarioPreviewCity {
   readonly id: CityId
   readonly name: string
   readonly x: number

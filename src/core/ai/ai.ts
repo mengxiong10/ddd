@@ -29,7 +29,7 @@ const ROLL_MAX = 99
 const AI_INTERNAL_THRESHOLD: readonly number[] = [50, 40, 30, 20, 10]
 const AI_DIPLO_THRESHOLD: readonly number[] = [80, 70, 70, 40, 20]
 
-export type AiStrategy = 'internal' | 'diplomacy' | 'military'
+type AiStrategy = 'internal' | 'diplomacy' | 'military'
 
 /**
  * 5.2 选策略：R < 内政阈值 → 内政；否则 R < 外交阈值 → 外交；否则军备。

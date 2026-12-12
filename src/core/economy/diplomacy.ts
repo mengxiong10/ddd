@@ -67,7 +67,7 @@ export const hasDiplomaticPower = (
   citiesOfLord(state, execLord).length >= citiesOfLord(state, targetLord).length * INDUCE_CITY_RATIO
 
 /** 敌方在任非君主武将（招揽/离间目标）：存在、非在野(null)、非己方、非君主、非俘虏。 */
-export function isEnemyServingNonLord(
+function isEnemyServingNonLord(
   state: GameState,
   execLord: OfficerId | null,
   targetId: OfficerId
@@ -81,7 +81,7 @@ export function isEnemyServingNonLord(
 }
 
 /** 策反目标：敌方在任非君主武将，且恰为其所在城太守（君主驻该城时太守=君主 → 自动排除）。 */
-export function isInstigateTarget(
+function isInstigateTarget(
   state: GameState,
   execLord: OfficerId | null,
   targetId: OfficerId

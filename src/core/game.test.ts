@@ -10,22 +10,6 @@ function run(seed: number, actions: Action[]) {
 }
 
 describe('game apply 分派', () => {
-  it('reclaim 增长农业并占用武将', () => {
-    const next = apply(createInitialState(1), { type: 'reclaim', officerId: 2 })
-    expect(next.cities[1]!.agriculture).toBeGreaterThan(300)
-    expect(isBusy(next, 2)).toBe(true)
-  })
-
-  it('commerce 增长商业', () => {
-    const next = apply(createInitialState(1), { type: 'commerce', officerId: 2 })
-    expect(next.cities[1]!.commerce).toBeGreaterThan(200)
-  })
-
-  it('endMonth 推进月份', () => {
-    const next = apply(createInitialState(1), { type: 'endMonth' })
-    expect(next.month).toBe(2)
-  })
-
   it('applyWithEvents 产事件、自报告 ok、apply 取其 .state（逐字节一致）', () => {
     const s = createInitialState(1)
     const action: Action = { type: 'reclaim', officerId: 2 }
@@ -134,25 +118,6 @@ describe('game apply 分派', () => {
   })
 })
 
-describe('canApply', () => {
-  it('指令反映 canDevelop 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'reclaim', officerId: 999 }).ok).toBe(false)
-    expect(canApply(s, { type: 'reclaim', officerId: 2 }).ok).toBe(true)
-  })
-
-  it('指令反映 canRecruit / canAllocate 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'recruit', officerId: 2, amount: 100 }).ok).toBe(true)
-    expect(canApply(s, { type: 'recruit', officerId: 2, amount: 99999 }).ok).toBe(false)
-    expect(canApply(s, { type: 'allocate', officerId: 2, amount: 0 }).ok).toBe(true)
-  })
-
-  it('endMonth 恒可执行', () => {
-    expect(canApply(createInitialState(1), { type: 'endMonth' }).ok).toBe(true)
-  })
-})
-
 describe('征兵 / 分配 端到端', () => {
   it('征兵占人后经 endMonth 月末回城', () => {
     let s = apply(createInitialState(1), { type: 'recruit', officerId: 2, amount: 100 })
@@ -198,13 +163,6 @@ describe('掠夺 / 侦察 端到端', () => {
     s = apply(s, { type: 'endMonth' })
     expect(isBusy(s, 2)).toBe(false)
   })
-
-  it('canApply 反映 canPlunder / canScout 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'plunder', officerId: 2 }).ok).toBe(true)
-    expect(canApply(s, { type: 'scout', officerId: 2, targetCityId: 2 }).ok).toBe(false)
-    expect(canApply(s, { type: 'scout', officerId: 2, targetCityId: 3 }).ok).toBe(true)
-  })
 })
 
 describe('赏赐 / 没收 端到端', () => {
@@ -234,13 +192,6 @@ describe('赏赐 / 没收 端到端', () => {
     s = apply(s, { type: 'confiscate', officerId: 2, itemId: 1 })
     expect(s.items[1]!.holder).toEqual({ kind: 'city', cityId: 1 })
     expect(s.officers[2]!.loyalty).toBe(38) // 50 +8(赏) −20(没) = 38
-  })
-
-  it('canApply 反映 canReward / canConfiscate 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'reward', officerId: 2, itemId: 1 }).ok).toBe(true)
-    expect(canApply(s, { type: 'reward', officerId: 2, itemId: 2 }).ok).toBe(false)
-    expect(canApply(s, { type: 'confiscate', officerId: 2, itemId: 1 }).ok).toBe(false)
   })
 })
 
@@ -274,13 +225,6 @@ describe('出巡 / 宴请 / 交易 端到端', () => {
     expect(s.cities[1]!.food).toBe(450)
     expect(s.cities[1]!.gold).toBe(250)
     expect(isBusy(s, 2)).toBe(true)
-  })
-
-  it('canApply 反映 canPatrol / canBanquet / canTrade 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'patrol', officerId: 2 }).ok).toBe(true)
-    expect(canApply(s, { type: 'banquet', officerId: 999 }).ok).toBe(false)
-    expect(canApply(s, { type: 'trade', officerId: 2, mode: 'buy', amount: 99999 }).ok).toBe(false)
   })
 })
 
@@ -323,32 +267,6 @@ describe('移动 / 输送 端到端', () => {
     const delivered = jl.food === beforeJL.food + 100
     expect(delivered || jl.food === beforeJL.food).toBe(true)
     expect(s.pendingCommands).toEqual([])
-  })
-
-  it('canApply 反映 canMove / canTransport 校验', () => {
-    const s = createInitialState(1)
-    expect(canApply(s, { type: 'move', officerId: 2, targetCityId: 2 }).ok).toBe(true)
-    expect(canApply(s, { type: 'move', officerId: 2, targetCityId: 3 }).ok).toBe(false)
-    expect(
-      canApply(s, {
-        type: 'transport',
-        officerId: 2,
-        targetCityId: 2,
-        food: 0,
-        gold: 0,
-        troops: 0,
-      }).ok
-    ).toBe(true)
-    expect(
-      canApply(s, {
-        type: 'transport',
-        officerId: 2,
-        targetCityId: 3,
-        food: 0,
-        gold: 0,
-        troops: 0,
-      }).ok
-    ).toBe(false)
   })
 })
 
@@ -406,14 +324,6 @@ describe('招降 / 处斩 / 流放 端到端', () => {
   it('流放即时变在野', () => {
     const s = apply(conquered(1), { type: 'banish', officerId: 6 })
     expect(s.officers[6]!.lordId).toBeNull()
-  })
-
-  it('canApply 反映 canSuborn / canBehead / canBanish 校验', () => {
-    const s = conquered(1)
-    expect(canApply(s, { type: 'suborn', officerId: 4, captiveId: 6 }).ok).toBe(true)
-    expect(canApply(s, { type: 'behead', captiveId: 6 }).ok).toBe(true)
-    expect(canApply(s, { type: 'banish', officerId: 1 }).ok).toBe(false) // 在任君主
-    expect(canApply(createInitialState(1), { type: 'behead', captiveId: 6 }).ok).toBe(false) // 未被俘
   })
 })
 

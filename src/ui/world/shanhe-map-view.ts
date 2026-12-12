@@ -22,7 +22,7 @@ export function lordSurname(name: string): string {
   return compound.find((surname) => name.startsWith(surname)) ?? Array.from(name)[0] ?? ''
 }
 
-export interface MapRoad {
+interface MapRoad {
   readonly from: CityId
   readonly to: CityId
   readonly start: MenuPoint

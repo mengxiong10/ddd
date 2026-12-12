@@ -20,7 +20,7 @@ import { canBattle, reduceBattleWithEvents, type BattleAction } from './military
  * 阶段推进动作（非经营命令）：由 game.ts 直接分派，各自保留阶段守卫。
  * battle 委派 military/battle；resumeMonth/endMonth/chooseSuccessor/chooseDefenders 委派 turn。
  */
-export type PhaseAction =
+type PhaseAction =
   | { type: 'battle'; action: BattleAction } // 战斗推进（单包装委派 military/battle，不需 config）
   | { type: 'resumeMonth' } // 战斗分胜负后续跑月末（写回 + 续 campaign/尾段）
   | { type: 'chooseSuccessor'; officerId: OfficerId } // 玩家君主遭劫后手动立新君（续跑月末）
@@ -58,7 +58,7 @@ export function canApply(
  * 下令结果（`18-command-feedback`）：校验结果（ok/reason）与 状态/事件 并列。
  * = CommandCheck & WithEvents<GameState> = { ok, reason?, state, events }。
  */
-export type CommandResult = WithCheck<GameState>
+type CommandResult = WithCheck<GameState>
 
 /**
  * 富入口：按 action 分派，返回 CommandResult（ok/reason/state/events 一次到手，`18-command-feedback`）。

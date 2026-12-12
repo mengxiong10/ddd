@@ -20,7 +20,7 @@ export interface BattleSettings {
   fast: boolean
   watchEnemy: boolean
 }
-export interface HudModel {
+interface HudModel {
   sdk: Game
   game: GameState
   battle: BattleState
@@ -36,7 +36,7 @@ export interface HudModel {
   anchor: { x: number; y: number }
   settings: BattleSettings
 }
-export interface HudCallbacks {
+interface HudCallbacks {
   command(command: string, value?: number): void
 }
 

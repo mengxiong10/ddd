@@ -30,7 +30,7 @@ export interface SkillDef {
 }
 
 /** 地形倍率维序（§6.4.5）：草地/平原/山地/森林/村庄/城池/营寨/河流。 */
-export const TERRAIN_ORDER: readonly Terrain[] = [
+const TERRAIN_ORDER: readonly Terrain[] = [
   'grass',
   'plain',
   'mountain',
@@ -41,7 +41,7 @@ export const TERRAIN_ORDER: readonly Terrain[] = [
   'river',
 ]
 /** 兵种倍率维序（§6.4.5）：骑/步/弓/水/极/玄。 */
-export const TROOP_ORDER: readonly TroopType[] = [
+const TROOP_ORDER: readonly TroopType[] = [
   'cavalry',
   'infantry',
   'archer',

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { applyWithEvents, canApply } from '../game'
+import type { GameState } from '../game-state'
 import { DEFAULT_CONFIG, type GameConfig } from '../shared/config'
 import { buyMaxFood, commandGoldAvailable, recruitMaxTroops } from './city-commands'
 import { createInitialState } from '../world/fixture'
@@ -133,4 +134,21 @@ it('固定费用大于余额时，可用上限为零，预判拒绝且不改状�
     ).reason
   ).toBe('gold-insufficient')
   expect(JSON.stringify(state)).toBe(before)
+})
+
+it('同时不满足多条件时，保留各命令原有的失败原因优先级', () => {
+  const base = createInitialState(31)
+  const city = base.cities[1]!
+  const state: GameState = {
+    ...base,
+    cities: { ...base.cities, 1: { ...city, gold: 0, agriculture: city.agricultureCap } },
+    officers: { ...base.officers, 2: { ...base.officers[2]!, stamina: 0 } },
+  }
+  expect(canApply(state, { type: 'reclaim', officerId: 2 }).reason).toBe('agriculture-capped')
+  expect(canApply(state, { type: 'patrol', officerId: 2 }).reason).toBe('gold-insufficient')
+  expect(canApply(state, { type: 'entice', officerId: 2, targetOfficerId: 7 }).reason).toBe(
+    'stamina-insufficient'
+  )
+  const busy: GameState = { ...state, pendingCommands: [{ type: 'search', officerId: 2 }] }
+  expect(canApply(busy, { type: 'reclaim', officerId: 2 }).reason).toBe('officer-busy')
 })

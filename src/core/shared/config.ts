@@ -3,7 +3,7 @@ export type DevelopKind = 'agriculture' | 'commerce'
 export type Cost = readonly [gold: number, stamina: number]
 
 /** 固定成本；征兵、交易、输送和出征的变量资源另由领域公式计算。 */
-export const DEFAULT_COSTS = {
+const DEFAULT_COSTS = {
   reclaim: [50, 8],
   commerce: [50, 8],
   recruit: [0, 12],

@@ -89,7 +89,7 @@ const pick = (variants: readonly string[]): string =>
   variants[Math.floor(Math.random() * variants.length)]!
 
 /** 一条反馈可展开为多段原版报告；每段独立计时，实际说话者与正文分离。 */
-export interface FeedbackMessage {
+interface FeedbackMessage {
   readonly text: string
   readonly speaker: { readonly id: OfficerId; readonly name: string } | null
   readonly duration: number

@@ -94,6 +94,7 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 
 | Core/store/UI 接口收敛 | specs/30-core-store-ui-refactor/prd.md | specs/30-core-store-ui-refactor/dev.md | done |
 | 对局 SDK game-sdk | specs/31-game-sdk/prd.md | specs/31-game-sdk/dev.md | ready |
+| src 无用代码与测试清理 src-cleanup | specs/32-src-cleanup/prd.md | specs/32-src-cleanup/dev.md | done |
 
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
 

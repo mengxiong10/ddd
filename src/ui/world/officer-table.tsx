@@ -15,7 +15,7 @@ type MultiProps = Common & {
   readonly selectedIds: readonly OfficerId[]
   readonly onToggle: (id: OfficerId) => void
 }
-export type OfficerTableProps = SingleProps | MultiProps | (Common & { readonly mode: 'readonly' })
+type OfficerTableProps = SingleProps | MultiProps | (Common & { readonly mode: 'readonly' })
 
 /** 一将一行；指令列表仅呈现通过校验的候选，详情名册只读。 */
 export function OfficerTable(props: OfficerTableProps) {

@@ -7,7 +7,7 @@ import type { AppearanceConditions } from './appearance'
  * 二选一的形态天然保证「不会同时属城与将」，城/武将的道具列表全由此派生。
  * officer 分支带 equipSeq（装备先后序号）：求有效兵种时后装备（seq 大）覆盖先装备。
  */
-export type ItemHolder =
+type ItemHolder =
   | { readonly kind: 'city'; readonly cityId: CityId }
   | { readonly kind: 'officer'; readonly officerId: OfficerId; readonly equipSeq: number }
 

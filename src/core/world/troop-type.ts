@@ -23,9 +23,9 @@ export const BASE_MOVEMENT: Record<TroopType, number> = {
 }
 
 /** 极兵装备门槛：有效武力严格 > 105（规则身份，内联常量）。 */
-export const ELITE_FORCE_REQUIREMENT = 105
+const ELITE_FORCE_REQUIREMENT = 105
 /** 玄兵装备门槛：有效智力严格 > 105（规则身份，内联常量）。 */
-export const MYSTIC_INTEL_REQUIREMENT = 105
+const MYSTIC_INTEL_REQUIREMENT = 105
 
 /**
  * 解析一件道具的改兵种结果（纯函数）：返回新兵种，或 null（不改）。

@@ -2,7 +2,7 @@ import type { BattleMapId, CityId, OfficerId } from '../shared/ids'
 import type { DevelopKind } from '../shared/config'
 
 /** 民忠量纲上限（百分制，固定值；规则身份，不入 config）。 */
-export const CITY_LOYALTY_MAX = 100
+const CITY_LOYALTY_MAX = 100
 
 /** 防灾值量纲上限（百分制，固定值；规则身份，不入 config）。 */
 export const DISASTER_PREVENTION_MAX = 100

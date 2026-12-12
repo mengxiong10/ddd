@@ -48,7 +48,7 @@ export type EconomyAction =
 
 export type EconomyType = EconomyAction['type']
 type Actions = { [A in EconomyAction as A['type']]: A }
-export type ActionOf<T extends EconomyType> = Actions[T]
+type ActionOf<T extends EconomyType> = Actions[T]
 
 /** 上下文只取数据，不补充校验；有序 checks 先确认实体存在，再使用对应字段。 */
 interface CommandContext {
@@ -58,7 +58,7 @@ interface CommandContext {
   readonly officer: Officer
   readonly city: City
 }
-export type Context<T extends EconomyType = EconomyType> = CommandContext & {
+type Context<T extends EconomyType = EconomyType> = CommandContext & {
   readonly action: ActionOf<T>
 }
 

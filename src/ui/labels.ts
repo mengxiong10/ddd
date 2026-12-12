@@ -1,13 +1,4 @@
-import type {
-  TroopType,
-  CityStatus,
-  Terrain,
-  Weather,
-  BattleStatus,
-  Officer,
-  Personality,
-  Item,
-} from '../core'
+import type { TroopType, CityStatus, Terrain, Weather, BattleStatus, Item } from '../core'
 import type { CommandGroup } from './world/command-draft'
 
 /** UI 中文标签集中地（与 feedback/messages.ts 同属「中文只在 UI」；SDK 反馈仍零中文）。 */
@@ -79,15 +70,6 @@ export const BATTLE_STATUS_LABEL: Record<BattleStatus, string> = {
   qimen: '奇门',
   stone: '石阵',
   dead: '溃败',
-}
-
-const LORD_PERSONALITY = ['和平', '大义', '奸诈', '狂人', '冒进']
-const OFFICER_PERSONALITY = ['忠义', '大志', '贪财', '怕死', '卤莽']
-
-/** 性格标签：君主表/武将表按 lordId===id 切换（沿用 19 的解读）。 */
-export function personalityLabel(o: Officer): string {
-  const table = o.lordId === o.id ? LORD_PERSONALITY : OFFICER_PERSONALITY
-  return table[o.personality as Personality]!
 }
 
 export { COMMAND_LABEL } from './world/command-draft'

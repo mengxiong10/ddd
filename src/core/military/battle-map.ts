@@ -35,7 +35,7 @@ export interface BattleMap {
 }
 
 /** 攻方从目标城的哪个方向进入战场。 */
-export type AttackDirection =
+type AttackDirection =
   | 'north'
   | 'northEast'
   | 'east'
