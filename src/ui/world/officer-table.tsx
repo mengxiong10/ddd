@@ -10,6 +10,7 @@ import { TROOP_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { Checkbox } from '../components/ui/checkbox'
 import { cn } from '@/lib/utils'
+import { officerPortrait } from '../assets/registry'
 
 /**
  * 共享武将表（命令收集向导内所有武将列表复用）：可横向滚动的真表格，列含
@@ -103,6 +104,7 @@ export function OfficerTable(props: OfficerTableProps) {
         <tbody>
           {officers.map((o) => {
             const [name, ...rest] = rowCells(game, o)
+            const portrait = officerPortrait(o.id)
             const checked = props.mode === 'multi' && props.selectedIds.includes(o.id)
             const check =
               props.mode === 'single' ? (props.checkFor?.(o.id) ?? { ok: true as const }) : null
@@ -126,6 +128,15 @@ export function OfficerTable(props: OfficerTableProps) {
                   <span className="flex items-center gap-1.5">
                     {multi && (
                       <Checkbox checked={checked} className="pointer-events-none" tabIndex={-1} />
+                    )}
+                    {portrait && (
+                      <img
+                        src={portrait}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-9 w-9 shrink-0 rounded-sm bg-secondary/40 object-cover object-top"
+                      />
                     )}
                     <span className="font-medium text-foreground">{name}</span>
                   </span>

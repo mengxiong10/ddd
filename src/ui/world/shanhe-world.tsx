@@ -14,7 +14,7 @@ import {
 import { useCurrentGame, useGameStore } from '../../store/game-store'
 import { playerCities, type Action, type CityId } from '../../store/selectors'
 import { COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
-import { SHANHE_ART } from '../assets/registry'
+import { officerPortrait, SHANHE_ART } from '../assets/registry'
 import { reasonText } from '../feedback/messages'
 import { PauseDialogs } from '../pause-dialogs'
 import { createShanheMap, type ShanheMapModel } from './shanhe-map'
@@ -43,6 +43,7 @@ const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplo
 /** 正式经营页：唯一游戏状态来自 store，地图只负责表现。 */
 export function WorldScreen() {
   const game = useCurrentGame()
+  const portrait = officerPortrait(game.playerLordId)
   const dispatch = useGameStore((state) => state.dispatch)
   const canDispatch = useGameStore((state) => state.canDispatch)
   const host = useRef<HTMLDivElement>(null)
@@ -353,8 +354,8 @@ export function WorldScreen() {
           </div>
         )}
         <div className="shanhe-lord-card" aria-label="君主信息">
-          {game.officers[game.playerLordId]?.name === '曹操' ? (
-            <img src={SHANHE_ART.caoCaoPortrait} alt="曹操" />
+          {portrait ? (
+            <img src={portrait} alt={game.officers[game.playerLordId]?.name ?? ''} />
           ) : (
             <span className="shanhe-lord-initial">{game.officers[game.playerLordId]?.name[0]}</span>
           )}
