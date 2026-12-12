@@ -185,3 +185,54 @@ describe('game-store', () => {
     expect(store.getState().feedback).toEqual([])
   })
 })
+
+it('战斗只返回演出事件，保留已有经营反馈且一次通知；失败也不入经营队列', async () => {
+  const { initBattle } = await import('../core/military/battle')
+  const game = createInitialState(31)
+  const store = createGameStore({ initialGame: game })
+  store.getState().dispatch({ type: 'search', officerId: 1 })
+  const battleGame = { ...game, activeBattle: initBattle(game, [4, 5], 3, 1000) }
+  store.setState({ game: battleGame })
+  const feedback = store.getState().feedback
+  let notifications = 0
+  const unsubscribe = store.subscribe(() => notifications++)
+  const result = store.getState().dispatch({
+    type: 'battle',
+    action: { type: 'act', officerId: 4, terminal: { kind: 'rest' } },
+  })
+  expect(result.ok).toBe(true)
+  expect(result.events.some((event) => event.kind === 'battle-step')).toBe(true)
+  expect(store.getState().feedback).toBe(feedback)
+  expect(notifications).toBe(1)
+  const failure = store.getState().dispatch({
+    type: 'battle',
+    action: { type: 'act', officerId: 4, terminal: { kind: 'rest' } },
+  })
+  expect(failure.reason).toBe('unit-already-acted')
+  expect(failure.state).toBe(result.state)
+  expect(store.getState().feedback).toBe(feedback)
+  expect(notifications).toBe(1)
+  unsubscribe()
+})
+
+it('反馈仅采集本批引用的身份，保留删除人物；同批结果共用快照', () => {
+  const game = createInitialState(31)
+  const store = createGameStore({
+    initialGame: {
+      ...game,
+      officers: { ...game.officers, 7: { ...game.officers[7]!, cityId: 1 } },
+    },
+  })
+  store.getState().dispatch({ type: 'behead', captiveId: 7 })
+  const context = store.getState().feedback[0]!.context!
+  expect(context.officers).toEqual({ 7: { name: '荀彧', lordId: 6 } })
+  expect(context.cityNames).toEqual({})
+  expect(context.itemNames).toEqual({})
+  store.getState().clearFeedback()
+  store.getState().dispatch({ type: 'reclaim', officerId: 2 })
+  const items = store.getState().feedback
+  expect(items).toHaveLength(2)
+  expect(items[0]!.context).toBe(items[1]!.context)
+  expect(Object.keys(items[0]!.context!.officers)).toEqual(['2'])
+  expect(items[0]!.context!.cityNames).toEqual({ 1: '成都' })
+})

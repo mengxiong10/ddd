@@ -494,3 +494,11 @@ UI 不强制测试（总纲）。仅对两个纯草稿状态机做轻量单测�
 - **敌方粮草揭示（谍报）本切片不做**：`core` 战斗 action 不产事件、谍报「仅判成功、不改状态」（13-battle-skills 红线），UI 无从得知是否命中，故敌粮在概览里恒显 `???`。真正的「谍报成功→揭示」需后续给 battle 增一条只读反馈信号（command-feedback 延伸，属 core 改动），单独切片处理，不在本纯 UI 切片内。
 - **强制横屏取代「旋转提示」（覆盖 PRD 验收项）**：PRD 原验收「竖屏显示旋转提示遮罩」改为 `ForceLandscape` 竖屏旋转 90° 强制横屏渲染（用户无需物理旋转）。`screen.orientation.lock()` 在 iOS Safari/普通网页不可用，故走 CSS transform。注意点：旋转坐标系内 `WorldMap`/`BattleMap` 的拖动/缩放手势需用「相对该元素」的指针坐标（transform 已自动换算，无需手动反算），`position:fixed`/`100vh` 在旋转层内按交换后的宽高设值；开发期真机校验触控方向与滚动。`CONTEXT.md` 的术语「旋转提示遮罩」相应失效，落地为强制横屏（纯 UI、不影响 core/store）。
 - **术语已就绪**：`Main Flow UI`/`World Map View`/`Battle Map View`/`Faction Color`/`Rotate Hint` 已在 `CONTEXT.md`（写 PRD 时种入），本切片为纯 UI、无新跨功能不变量，**无需升级** `CONSTITUTION`/`AGENTS` 红线（依赖方向 `ui→store→core`、中文只在 UI、selectors 唯一通道均为既有红线，本切片沿用）。
+
+## 28 行为保持型精简（2026-12-12）
+
+删除已被水墨正式页面替代且无引用的 Screen/TopBar/Panel、旧 Card/Tabs/Sheet/DropdownMenu、旧势力配色和空 cityIcon。StatRow 直接导入，移除失效 barrel；当前界面保持一致。 具体回归与统计见 [28 开发记录](../28-codebase-simplification/dev.md)。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。

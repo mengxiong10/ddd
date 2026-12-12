@@ -1,8 +1,9 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import type { GameState } from '../game-state'
-import { canTrade, trade } from './trade'
+
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -31,32 +32,58 @@ function withCity(
 describe('canTrade 前置校验', () => {
   it('买入在上限内通过；超 floor(金/5) 拒绝', () => {
     const s = createInitialState(1)
-    expect(canTrade(s, 2, 'buy', 100, cfg).ok).toBe(true) // 100×5=500 ≤ 500
-    expect(canTrade(s, 2, 'buy', 101, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'trade', officerId: 2, mode: 'buy', amount: 100 }, cfg).ok).toBe(
+      true
+    ) // 100×5=500 ≤ 500
+    expect(checkCommand(s, { type: 'trade', officerId: 2, mode: 'buy', amount: 101 }, cfg).ok).toBe(
+      false
+    )
   })
   it('卖出不超城粮通过；超城粮拒绝', () => {
     const s = createInitialState(1)
-    expect(canTrade(s, 2, 'sell', 400, cfg).ok).toBe(true)
-    expect(canTrade(s, 2, 'sell', 401, cfg).ok).toBe(false)
+    expect(
+      checkCommand(s, { type: 'trade', officerId: 2, mode: 'sell', amount: 400 }, cfg).ok
+    ).toBe(true)
+    expect(
+      checkCommand(s, { type: 'trade', officerId: 2, mode: 'sell', amount: 401 }, cfg).ok
+    ).toBe(false)
   })
   it('体力 < 12 -> 拒绝', () => {
     expect(
-      canTrade(withOfficer(createInitialState(1), 2, { stamina: 11 }), 2, 'buy', 1, cfg).ok
+      checkCommand(
+        withOfficer(createInitialState(1), 2, { stamina: 11 }),
+        { type: 'trade', officerId: 2, mode: 'buy', amount: 1 },
+        cfg
+      ).ok
     ).toBe(false)
   })
   it('负数 / 非整数 -> 拒绝', () => {
     const s = createInitialState(1)
-    expect(canTrade(s, 2, 'buy', -1, cfg).ok).toBe(false)
-    expect(canTrade(s, 2, 'buy', 1.5, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'trade', officerId: 2, mode: 'buy', amount: -1 }, cfg).ok).toBe(
+      false
+    )
+    expect(checkCommand(s, { type: 'trade', officerId: 2, mode: 'buy', amount: 1.5 }, cfg).ok).toBe(
+      false
+    )
   })
   it('武将已占用 -> 拒绝', () => {
-    expect(canTrade(occupy(createInitialState(1), 2), 2, 'buy', 1, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        occupy(createInitialState(1), 2),
+        { type: 'trade', officerId: 2, mode: 'buy', amount: 1 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
 describe('trade 下令（即时·占人）', () => {
   it('买入：粮+amount、金-amount×5、扣体力12、占用(入队 trade)', () => {
-    const next = trade(createInitialState(1), 2, 'buy', 50, cfg).state
+    const next = issueCommand(
+      createInitialState(1),
+      { type: 'trade', officerId: 2, mode: 'buy', amount: 50 },
+      cfg
+    ).state
     expect(next.cities[1]!.food).toBe(400 + 50)
     expect(next.cities[1]!.gold).toBe(500 - 250)
     expect(next.officers[2]!.stamina).toBe(100 - 12)
@@ -65,19 +92,26 @@ describe('trade 下令（即时·占人）', () => {
   })
 
   it('卖出：粮-amount、金+amount×2', () => {
-    const next = trade(createInitialState(1), 2, 'sell', 100, cfg).state
+    const next = issueCommand(
+      createInitialState(1),
+      { type: 'trade', officerId: 2, mode: 'sell', amount: 100 },
+      cfg
+    ).state
     expect(next.cities[1]!.food).toBe(400 - 100)
     expect(next.cities[1]!.gold).toBe(500 + 200)
   })
 
   it('卖出城金不封顶（可超 30000）', () => {
     const s = withCity(createInitialState(1), 1, { gold: 29900, food: 1000 })
-    expect(trade(s, 2, 'sell', 1000, cfg).state.cities[1]!.gold).toBe(29900 + 2000)
+    expect(
+      issueCommand(s, { type: 'trade', officerId: 2, mode: 'sell', amount: 1000 }, cfg).state
+        .cities[1]!.gold
+    ).toBe(29900 + 2000)
   })
 
   it('非法下令 no-op（state 不变、自报告失败 reason）', () => {
     const s = createInitialState(1)
-    const res = trade(s, 2, 'buy', 101, cfg)
+    const res = issueCommand(s, { type: 'trade', officerId: 2, mode: 'buy', amount: 101 }, cfg)
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('gold-insufficient')

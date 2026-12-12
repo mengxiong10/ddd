@@ -8,7 +8,7 @@ import type { BattleState } from './military/battle'
 import type { BattleMapCatalog } from './military/battle-map'
 
 /**
- * 效果延到月末执行的指令项；月末由 turn 层经 economy/registry 的 economyMonthRun 表按 type 分派
+ * 效果延到月末执行的指令项；月末由 turn 层经 economy/index 的 economyMonthRun 表按 type 分派
  * （与 game.apply 经同表的 can/call 分派同构——命令三阶段 can/call/run 同处注册）。
  * 后续新增「月末执行类」指令在 registry 追加一条（含 run），并在此并集追加对应分支。
  * - plunder：目标 = 执行人本城（officer.cityId，掠夺不跨城），故只存 officerId。
@@ -87,7 +87,7 @@ export interface GameState {
   readonly battleMaps: BattleMapCatalog
   /**
    * 本月待月末执行的指令，按下令顺序入队；月末由 turn 层处理后清空。
-   * 非 campaign 项经 runNonCampaignPending（查 economy/registry 的 economyMonthRun 表）执行；
+   * 非 campaign 项经 runNonCampaignPending（查 economy/index 的 economyMonthRun 表）执行；
    * campaign 项由 end-month 逐条结算/挂起战斗。
    * 所有占人指令均入队；占用中 = 被某条 pending command 引用（queries.isBusy 派生），不存 Officer.busy。
    * 即时生效指令的月末分支为空操作（仅作占用标记，出队即释放）。

@@ -227,3 +227,15 @@ function weakestTarget(state: GameState, enemies: readonly City[]): CityId
 - **`initBattle` 自动路改 `defendingOfficers` 微调既有行为**：新排除「外出 campaign 征调中」的武将（修正一城同月既攻又守会重复用人的潜在错误）；其余守军口径不变，回归既有玩家进攻战斗用例。
 - **AI 进攻玩家=玩家易胜**：攻方 AI 不行动，玩家拖到第 30 天即胜（`12-battle` 已知局限）；本切片不实现 AI 地图行动。
 - **`pendingDefense` 进存档**：挂起中存档可恢复，属可接受状态膨胀（同 `activeBattle`/`pendingSuccession`）。
+
+## 28 行为保持型精简（2026-12-12）
+
+出征复用 busyEnqueue(state, command)，与 AI 单将入队共享实现；多人占用仍由 campaign.officerIds 派生。 具体回归与统计见 [28 开发记录](../28-codebase-simplification/dev.md)。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。
+
+## 30 接口与查询收敛（2026-12-12）
+
+守军推荐、编队排序与人数上限收敛到 military/battle；UI 默认勾选与 initBattle 共用，显式空选不补人。chooseDefenders 自报告校验结果。 详见 [30 实施记录](../30-core-store-ui-refactor/dev.md)。

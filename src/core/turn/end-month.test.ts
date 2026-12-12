@@ -1,9 +1,8 @@
+import { applyWithEvents as issueCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
-import { develop } from '../economy/develop'
-import { plunder } from '../economy/plunder'
-import { campaign } from '../economy/campaign'
+
 import { isBusy, isCaptive } from '../world/queries'
 import type { GameState } from '../game-state'
 import type { BattleState } from '../military/battle'
@@ -36,7 +35,7 @@ describe('endMonth 月末编排', () => {
   })
 
   it('月末执行的掠夺事件经 endMonthWithEvents 冒泡（与 .state 同步）', () => {
-    const queued = plunder(createInitialState(1), 2, cfg).state
+    const queued = issueCommand(createInitialState(1), { type: 'plunder', officerId: 2 }, cfg).state
     const { state, events } = endMonthWithEvents(queued, cfg)
     expect(events).toContainEqual({
       kind: 'plunder-done',
@@ -56,7 +55,11 @@ describe('endMonth 月末编排', () => {
   })
 
   it('占用武将月末释放占用、体力 +4 封顶', () => {
-    const afterCmd = develop(createInitialState(1), 2, 'agriculture', cfg).state
+    const afterCmd = issueCommand(
+      createInitialState(1),
+      { type: 'reclaim', officerId: 2 },
+      cfg
+    ).state
     expect(isBusy(afterCmd, 2)).toBe(true)
     expect(afterCmd.officers[2]!.stamina).toBe(92)
 
@@ -79,7 +82,11 @@ describe('endMonth 月末编排', () => {
 
   it('掠夺先于收粮/收税：收粮月按减半后的农业/商业结算，队列清空、执行人回城', () => {
     // 6 月（收粮+收税）：先掠夺成都（农 300->150、商 200->100），收益粮+750/金+300，再按减半后收粮 floor(150/4)=37、收税 floor(100/2)=50
-    const queued = plunder({ ...createInitialState(1), month: 6 }, 2, cfg).state
+    const queued = issueCommand(
+      { ...createInitialState(1), month: 6 },
+      { type: 'plunder', officerId: 2 },
+      cfg
+    ).state
     const next = endMonth(queued, cfg)
     const c = next.cities[1]!
     expect(c.agriculture).toBe(150)
@@ -93,7 +100,12 @@ describe('endMonth 月末编排', () => {
 
   it('玩家出征：endMonth 挂起为交互式战斗，不立即占城/不推进月份', () => {
     const boosted = withOfficer(createInitialState(1), 4, { troops: 500 })
-    const queued = campaign(boosted, [4, 5], 3, 120).state
+    const queued = issueCommand(boosted, {
+      type: 'campaign',
+      officerIds: [4, 5],
+      targetCityId: 3,
+      provisions: 120,
+    }).state
     const next = endMonth(queued, cfg)
 
     expect(next.activeBattle).not.toBeNull()
@@ -106,7 +118,15 @@ describe('endMonth 月末编排', () => {
   it('resumeMonth：战斗玩家胜→占城 + 被俘君主重选 + 续完月末（进驻、释放占用、月份+1、队列清空）', () => {
     let boosted = withOfficer(createInitialState(1), 4, { troops: 500 })
     boosted = withOfficer(boosted, 6, { intelligence: 0 }) // 战败必被俘（barring r1==0）
-    const suspended = endMonth(campaign(boosted, [4, 5], 3, 120).state, cfg)
+    const suspended = endMonth(
+      issueCommand(boosted, {
+        type: 'campaign',
+        officerIds: [4, 5],
+        targetCityId: 3,
+        provisions: 120,
+      }).state,
+      cfg
+    )
     const won: GameState = {
       ...suspended,
       activeBattle: { ...(suspended.activeBattle as BattleState), outcome: 'playerWin' },
@@ -130,7 +150,15 @@ describe('endMonth 月末编排', () => {
 
   it('resumeMonth：战斗玩家败→不占城、败方武将走命运判定，仍续完月末', () => {
     const boosted = withOfficer(createInitialState(1), 4, { troops: 500 })
-    const suspended = endMonth(campaign(boosted, [4, 5], 3, 120).state, cfg)
+    const suspended = endMonth(
+      issueCommand(boosted, {
+        type: 'campaign',
+        officerIds: [4, 5],
+        targetCityId: 3,
+        provisions: 120,
+      }).state,
+      cfg
+    )
     const lost: GameState = {
       ...suspended,
       activeBattle: { ...(suspended.activeBattle as BattleState), outcome: 'playerLose' },
@@ -147,7 +175,10 @@ describe('endMonth 月末编排', () => {
   it('resumeMonth：玩家君主随军被俘→挂起待选新君；chooseSuccessor 兑现换主并续完月末', () => {
     // 刘备(智力设0→必被俘)单独从江陵出征许昌、战败
     const s = withOfficer(createInitialState(1), 1, { cityId: 2, intelligence: 0 })
-    const suspended = endMonth(campaign(s, [1], 3, 50).state, cfg)
+    const suspended = endMonth(
+      issueCommand(s, { type: 'campaign', officerIds: [1], targetCityId: 3, provisions: 50 }).state,
+      cfg
+    )
     const lost: GameState = {
       ...suspended,
       activeBattle: { ...(suspended.activeBattle as BattleState), outcome: 'playerLose' },
@@ -169,7 +200,16 @@ describe('endMonth 月末编排', () => {
 
   it('挂起战斗确定性可复现', () => {
     const boosted = withOfficer(createInitialState(1), 4, { troops: 500 })
-    const run = () => endMonth(campaign(boosted, [4, 5], 3, 120).state, cfg)
+    const run = () =>
+      endMonth(
+        issueCommand(boosted, {
+          type: 'campaign',
+          officerIds: [4, 5],
+          targetCityId: 3,
+          provisions: 120,
+        }).state,
+        cfg
+      )
     expect(run()).toEqual(run())
   })
 })
@@ -341,4 +381,21 @@ describe('chooseDefenders 玩家防守选守军', () => {
     const pd = pending()
     expect(endMonth(pd, cfg)).toEqual(pd)
   })
+})
+
+it('阶段执行自报告失败并保留原引用，resumeMonth 无可续跑时仍成功 no-op', () => {
+  const state = createInitialState(31)
+  expect(chooseDefenders(state, [], cfg)).toEqual({
+    ok: false,
+    reason: 'no-pending-defense',
+    state,
+    events: [],
+  })
+  expect(chooseSuccessor(state, 4, cfg)).toEqual({
+    ok: false,
+    reason: 'no-pending-succession',
+    state,
+    events: [],
+  })
+  expect(resumeMonth(state, cfg)).toEqual({ ok: true, state, events: [] })
 })

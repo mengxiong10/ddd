@@ -185,3 +185,11 @@ export function runAiMilitary(state: GameState, cityId: CityId): GameState
 - **移动目标可能 = 本城**：忠实源逻辑，`executeMove` 落同城无害；不额外加 target≠source 守卫，保持 AI 下令极简。
 - **`aiLevelUpRate` 进 config 属对 CONSTITUTION 配置原则的扩展**：见决策升级（新增「AI 难度旋钮」第三类）。
 - **多 AI 势力**：本切片对每座非玩家城按其自身君主性格独立决策，天然支持多 AI 君主；势力间协同不做。
+
+## 28 行为保持型精简（2026-12-12）
+
+AI 单将与多将入队统一 busyEnqueue(state, command)，移除重复传入但未读取的武将参数；不改 AI 成本、规则、遍历序或 RNG。 具体回归与统计见 [28 开发记录](../28-codebase-simplification/dev.md)。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。

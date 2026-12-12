@@ -171,27 +171,89 @@ export function canBattle(state: GameState, action: BattleAction): CommandCheck 
   if (unit.acted) return { ok: false, reason: 'unit-already-acted' }
   if (!canActWithStatus(unit.status)) return { ok: false, reason: 'cannot-act-status' }
 
-  const map = state.battleMaps[battle.mapId]!
   if (
     action.moveTo &&
     !reachableTiles(state, battle, action.officerId).some((p) => samePos(p, action.moveTo!))
   ) {
     return { ok: false, reason: 'move-unreachable' }
   }
-  const from = action.moveTo ?? unit.pos
-  if (action.terminal.kind === 'attack') {
-    const target = action.terminal.target
-    const troopType = effectiveTroopType(state, action.officerId)
+  return checkTerminal(state, battle, unit, action.moveTo ?? unit.pos, action.terminal)
+}
+
+function checkTerminal(
+  state: GameState,
+  battle: BattleState,
+  unit: BattleUnit,
+  from: Position,
+  terminal: Extract<BattleAction, { type: 'act' }>['terminal']
+): CommandCheck {
+  const map = state.battleMaps[battle.mapId]!
+  if (terminal.kind === 'attack') {
+    const target = terminal.target
+    const troopType = effectiveTroopType(state, unit.officerId)
     if (!attackableTiles(map, from, troopType).some((p) => samePos(p, target))) {
       return { ok: false, reason: 'attack-out-of-range' }
     }
     const enemy = unitAt(battle, target)
     if (!enemy || enemy.side === unit.side) return { ok: false, reason: 'no-enemy-at-target' }
   }
-  if (action.terminal.kind === 'cast') {
-    return canCast(state, battle, map, unit, from, action.terminal)
+  if (terminal.kind === 'cast') {
+    return canCast(state, battle, map, unit, from, terminal)
   }
   return { ok: true }
+}
+
+/** 交互选项：移动/行动状态只校验一次；目标阵营、范围和技能规则仍复用执行校验。 */
+export function battleOptions(
+  state: GameState,
+  battle: BattleState,
+  actor: Pick<Extract<BattleAction, { type: 'act' }>, 'officerId' | 'moveTo'>,
+  selection?: 'attack' | SkillId
+) {
+  const view = { ...state, activeBattle: battle }
+  const base = canBattle(view, { type: 'act', ...actor, terminal: { kind: 'rest' } })
+  const unit = battle.units[actor.officerId]!
+  const from = actor.moveTo ?? unit?.pos
+  const targets = aliveUnits(battle)
+  const checked = (terminal: Extract<BattleAction, { type: 'act' }>['terminal']) =>
+    base.ok ? checkTerminal(view, battle, unit, from, terminal) : base
+  const targetsFor = (kind: 'attack' | SkillId): Position[] =>
+    targets
+      .filter(
+        (target) =>
+          checked(
+            kind === 'attack'
+              ? { kind: 'attack', target: target.pos }
+              : { kind: 'cast', skillId: kind, target: target.pos }
+          ).ok
+      )
+      .map((target) => target.pos)
+  if (selection !== undefined) return { targets: targetsFor(selection), skills: [] }
+  const officer = state.officers[actor.officerId]!
+  const skills = [
+    ...availableSkills(
+      effectiveTroopType(state, officer.id),
+      unit.level,
+      officer.personalSkills,
+      officer.lordId === officer.id
+    ),
+  ].map((id) => {
+    const def = SKILL_DEFS[id]!
+    const checks =
+      def.target === 'self'
+        ? [checked({ kind: 'cast', skillId: id })]
+        : targets.map((target) => checked({ kind: 'cast', skillId: id, target: target.pos }))
+    return {
+      def,
+      enabled: checks.some((check) => check.ok),
+      reason:
+        checks.find(
+          (check) =>
+            !check.ok && check.reason !== 'skill-needs-ally' && check.reason !== 'skill-needs-enemy'
+        )?.reason ?? checks.find((check) => !check.ok)?.reason,
+    }
+  })
+  return { targets: [], skills }
 }
 
 /** 校验一次施法（供 canBattle 与 battle-ai 选技）：禁咒/已掌握/MP/四关/范围/阵营。 */

@@ -12,6 +12,7 @@ import {
 import type { BattleState, BattleUnit, BattleSide, BattleMode } from './battle'
 import {
   initBattle,
+  recommendedDefenderIds,
   checkImmediateVictory,
   reduceBattle,
   reduceBattleWithEvents,
@@ -608,4 +609,22 @@ it('施法演出明确记录命中与失败，均扣除一次技能点', () => {
     expect(step.after.units[2]?.mp).toBe(90)
     expect(step.path).toEqual([{ x: 3, y: 3 }])
   }
+})
+
+it('守军推荐：太守领衔、兵力平局按 id、限十人；显式子集不补人', () => {
+  const state = createInitialState(31)
+  const officers = Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => {
+      const id = i + 1
+      return [id, { ...state.officers[1]!, id, lordId: 1, cityId: 1, troops: id === 1 ? 1 : 100 }]
+    })
+  )
+  const game = { ...state, officers }
+  expect(recommendedDefenderIds(game, 1)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  expect(recommendedDefenderIds(game, 1, [4, 3])).toEqual([3, 4])
+  expect(recommendedDefenderIds(game, 1, [4, 1, 3])).toEqual([1, 3, 4])
+  expect(recommendedDefenderIds(game, 1, [])).toEqual([])
+  expect(
+    recommendedDefenderIds({ ...game, pendingCommands: [{ type: 'search', officerId: 2 }] }, 1)
+  ).not.toContain(2)
 })

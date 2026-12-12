@@ -1,0 +1,70 @@
+{
+  "columns": ["physical", "nonempty", "code"],
+  "groups": {
+    "scripts/art": {
+      "before": [382, 362, 359],
+      "after": [382, 362, 359]
+    },
+    "scripts/scenarios": {
+      "before": [367, 344, 343],
+      "after": [367, 344, 343]
+    },
+    "src/App.tsx": {
+      "before": [71, 65, 55],
+      "after": [71, 65, 55]
+    },
+    "src/app-routing.ts": {
+      "before": [7, 7, 3],
+      "after": [7, 7, 3]
+    },
+    "src/core": {
+      "before": [6975, 6498, 5297],
+      "after": [6954, 6473, 5274]
+    },
+    "src/data": {
+      "before": [199, 177, 173],
+      "after": [199, 177, 173]
+    },
+    "src/index.css": {
+      "before": [122, 114, 100],
+      "after": [122, 114, 100]
+    },
+    "src/lib": {
+      "before": [7, 6, 5],
+      "after": [7, 6, 5]
+    },
+    "src/main.tsx": {
+      "before": [10, 9, 9],
+      "after": [10, 9, 9]
+    },
+    "src/store": {
+      "before": [261, 243, 217],
+      "after": [254, 237, 212]
+    },
+    "src/ui": {
+      "before": [8202, 8005, 7846],
+      "after": [7553, 7383, 7255]
+    }
+  },
+  "total": {
+    "before": [16603, 15830, 14407],
+    "after": [15926, 15177, 13788]
+  },
+  "baselineCommit": "dec30a5721c31c7f4a451c9f4a9a684492965c0f",
+  "scope": {
+    "include": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "src/**/*.css",
+      "scripts/**/*.mjs",
+      "scripts/**/*.py"
+    ],
+    "exclude": [
+      "**/*.test.*",
+      "**/*.d.ts",
+      "src/core/world/fixture.ts",
+      "generated JSON/resources/docs"
+    ],
+    "codeMethod": "TS compiler AST leaves excluding JSDoc/trivia; CSS lexical tokens excluding comments/whitespace; Python tokenize excluding comments/whitespace"
+  }
+}

@@ -1,22 +1,11 @@
 import type { GameState } from '../game-state'
 import type { CityId, OfficerId } from '../shared/ids'
-import type { GameConfig } from '../shared/config'
-import type { CommandCheck } from '../shared/command'
-import {
-  withEvents,
-  commandOk,
-  commandFail,
-  type WithEvents,
-  type WithCheck,
-} from '../shared/outcome'
+import { withEvents, type WithEvents } from '../shared/outcome'
 import type { Rng } from '../shared/rng'
 import { randInt } from '../shared/rng'
-import { spendStamina } from '../world/officer'
 import { discover } from '../world/item'
 import {
   effectiveOfficer,
-  isBusy,
-  isCaptive,
   undiscoveredItemsInCity,
   wanderingOfficersInCity,
 } from '../world/queries'
@@ -36,45 +25,6 @@ const RECRUIT_LOYALTY_MAX = 99
 const SEARCH_GAIN_MIN = 10
 const SEARCH_GAIN_INTEL_FACTOR = 2
 const SEARCH_RESOURCE_CAP = 30000
-
-/**
- * 校验搜寻前置（不改状态）：作用城 = 执行人所在城。
- * 武将存在、未占用、非俘虏（须在任）→ 体力 ≥ searchStaminaCost；不需金钱。
- */
-export function canSearch(
-  state: GameState,
-  officerId: OfficerId,
-  config: GameConfig
-): CommandCheck {
-  const officer = state.officers[officerId]
-  if (!officer) return { ok: false, reason: 'officer-not-found' }
-  if (isBusy(state, officerId)) return { ok: false, reason: 'officer-busy' }
-  if (isCaptive(state, officerId)) return { ok: false, reason: 'is-captive' }
-  if (officer.stamina < config.searchStaminaCost)
-    return { ok: false, reason: 'stamina-insufficient' }
-  return { ok: true }
-}
-
-/**
- * 下令搜寻：效果延到月末（见 executeSearch）。下令仅扣体力、入队（占用由队列派生）；不改城、不动 RNG。
- * 前置不满足为 no-op。
- */
-export function search(
-  state: GameState,
-  officerId: OfficerId,
-  config: GameConfig
-): WithCheck<GameState> {
-  const check = canSearch(state, officerId, config)
-  if (!check.ok) return commandFail(check, state)
-
-  const officer = state.officers[officerId]!
-  const nextOfficer = spendStamina(officer, config.searchStaminaCost)
-  return commandOk({
-    ...state,
-    officers: { ...state.officers, [officerId]: nextOfficer },
-    pendingCommands: [...state.pendingCommands, { type: 'search', officerId }],
-  })
-}
 
 /**
  * 月末执行单条搜寻（供 turn 分派，非 campaign 趟）。本城 = 执行人所在城；智力取有效智力。

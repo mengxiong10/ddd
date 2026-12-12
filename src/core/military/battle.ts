@@ -1,6 +1,12 @@
 import type { GameState } from '../game-state'
 import type { CityId, OfficerId } from '../shared/ids'
-import { withEvents, type OutcomeEvent, type WithEvents } from '../shared/outcome'
+import {
+  withEvents,
+  commandFail,
+  type WithCheck,
+  type OutcomeEvent,
+  type WithEvents,
+} from '../shared/outcome'
 import type { Position } from '../shared/position'
 import { effectiveOfficer, governorOf, defendingOfficers } from '../world/queries'
 import type { BattleMap } from './battle-map'
@@ -36,7 +42,24 @@ export type {
 export { canBattle, checkImmediateVictory } from './battle-core'
 
 /** 单次出征参战武将上限（与 economy/campaign 同步的量纲上限）。 */
-const MAX_BATTLE_UNITS = 10
+export const MAX_BATTLE_UNITS = 10
+
+/** 默认守军与显式参战子集共用编队规则；空子集表示弃守，不回退自动选择。 */
+export function recommendedDefenderIds(
+  state: GameState,
+  targetCityId: CityId,
+  explicitDefenderIds?: readonly OfficerId[]
+): OfficerId[] {
+  const governor = governorOf(state, targetCityId)
+  const pool = explicitDefenderIds
+    ? explicitDefenderIds.map((id) => state.officers[id]!)
+    : defendingOfficers(state, targetCityId)
+  const governorLeads = governor && pool.some((o) => o.id === governor.id) ? [governor.id] : []
+  const rest = pool
+    .filter((o) => o.id !== governor?.id)
+    .sort((a, b) => b.troops - a.troops || (a.id < b.id ? -1 : 1))
+  return [...governorLeads, ...rest.map((o) => o.id)].slice(0, MAX_BATTLE_UNITS)
+}
 
 /**
  * 从一条玩家 campaign 初始化战斗：读目标城地图、按攻守模式摆双方单位（≤10/方）、
@@ -48,7 +71,6 @@ export function initBattle(
   officerIds: readonly OfficerId[],
   targetCityId: CityId,
   provisions: number,
-  // TODO： 必选，把 AI选的 defenderIds 传进来，去掉 defendingOfficers 相关查询；
   explicitDefenderIds?: readonly OfficerId[]
 ): BattleState {
   const attackerLord = state.officers[officerIds[0]!]!.lordId!
@@ -61,15 +83,7 @@ export function initBattle(
 
   // 防守方：显式守军（玩家防守时 chooseDefenders 传入的已选子集，已 ⊆ defendingOfficers）或自动取
   // defendingOfficers(target)（在城·本势力·非俘虏·未被占用）。两路均「太守领衔（若在守军内）+ 其余兵力降序（平局 id 升序）」、限 10。
-  const governor = governorOf(state, targetCityId)
-  const pool = explicitDefenderIds
-    ? explicitDefenderIds.map((id) => state.officers[id]!)
-    : defendingOfficers(state, targetCityId)
-  const governorLeads = governor && pool.some((o) => o.id === governor.id) ? [governor.id] : []
-  const rest = pool
-    .filter((o) => o.id !== governor?.id)
-    .sort((a, b) => b.troops - a.troops || (a.id < b.id ? -1 : 1))
-  const defenderIds = [...governorLeads, ...rest.map((o) => o.id)].slice(0, MAX_BATTLE_UNITS)
+  const defenderIds = recommendedDefenderIds(state, targetCityId, explicitDefenderIds)
   const attackerIds = officerIds.slice(0, MAX_BATTLE_UNITS)
   const sourceCityId = state.officers[attackerIds[0]!]!.cityId!
   const source = state.cities[sourceCityId]!
@@ -227,19 +241,17 @@ function advanceDay(state: GameState, battle: BattleState): WithEvents<GameState
 export function reduceBattleWithEvents(
   state: GameState,
   action: BattleAction
-): WithEvents<GameState> {
-  const battle = state.activeBattle
-  if (!battle || battle.outcome) return withEvents(state)
-  switch (action.type) {
-    case 'retreat':
-      return withEvents(setOutcome(state, battle, 'playerLose'))
-    case 'endDay':
-      return advanceDay(state, battle)
-    case 'act':
-      return canBattle(state, action).ok
-        ? applyActResolved(state, battle, action)
-        : withEvents(state)
-  }
+): WithCheck<GameState> {
+  const check = canBattle(state, action)
+  if (!check.ok) return commandFail(check, state)
+  const battle = state.activeBattle!
+  const result =
+    action.type === 'retreat'
+      ? withEvents(setOutcome(state, battle, 'playerLose'))
+      : action.type === 'endDay'
+        ? advanceDay(state, battle)
+        : applyActResolved(state, battle, action)
+  return { ok: true, ...result }
 }
 
 /** 战斗 reducer（纯，退化包装）：丢弃事件，行为与既往逐字节一致。 */

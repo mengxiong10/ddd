@@ -142,3 +142,15 @@ UI 组件与 `messages.ts` 不强制测试（总纲：UI 不强制）；store �
 - **交互式战棋 / 存档** 明确不在本切片（已与范围决策对齐）。
 - **实现中发现并已修复的预存 core 类型错误（非本切片引入，曾阻塞 `npm run build` 的 `tsc -b`）**：①`military/battle-ai.ts` `selectUnitId` 形参 `state` 未使用（`noUnusedParameters`）→ 删去该死参 + 更新唯一调用方；②`turn/end-month.ts` `chooseDefenders` 给 `initBattle` 多传第 5 个实参（玩家选定守军），但 `initBattle` 仍是 4 参且自动选守——属 `16-ai-campaign`（`ready`、未 `done`）的未完成实现。**按 `16-ai-campaign` dev.md 既定设计补全**：`initBattle` 新增可选 `explicitDefenderIds`（玩家防守时由 `chooseDefenders` 传入已选子集），自动路改用 `defendingOfficers(target)`，两路均「太守领衔（若在守军内）+ 兵力降序」、限 10。修复后 `npm run typecheck` / `npm run build` 全绿、566 测试与 lint 不回归。
 - **教训**：勿用 `git stash` 在含大量未跟踪新文件时去“临时测干净 HEAD”——pop 易失败致工作丢失（本次已恢复）；改用临时改名或只读核查。
+
+## 28 行为保持型精简（2026-12-12）
+
+删除无生产或测试调用的 playerOfficers 展示聚合，保留 UI 实际使用的查询和类型通道；GameState、Action、派发与反馈契约不变。 具体回归与统计见 [28 开发记录](../28-codebase-simplification/dev.md)。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。
+
+## 30 接口与查询收敛（2026-12-12）
+
+battle 派发成功只更新 game，失败不更新；两者均直接返回结果，不产生经营队列项。其他动作按原顺序入队，身份快照按本批引用采集。 详见 [30 实施记录](../30-core-store-ui-refactor/dev.md)。

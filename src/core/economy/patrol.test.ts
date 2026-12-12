@@ -1,9 +1,10 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import { randInt } from '../shared/rng'
 import type { GameState } from '../game-state'
-import { canPatrol, patrol } from './patrol'
+
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -30,16 +31,30 @@ function withCity(
 
 describe('canPatrol 前置校验', () => {
   it('满足条件时通过', () => {
-    expect(canPatrol(createInitialState(1), 2, cfg).ok).toBe(true)
+    expect(checkCommand(createInitialState(1), { type: 'patrol', officerId: 2 }, cfg).ok).toBe(true)
   })
   it('武将已占用 -> 拒绝', () => {
-    expect(canPatrol(occupy(createInitialState(1), 2), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(occupy(createInitialState(1), 2), { type: 'patrol', officerId: 2 }, cfg).ok
+    ).toBe(false)
   })
   it('本城金 < 50 -> 拒绝', () => {
-    expect(canPatrol(withCity(createInitialState(1), 1, { gold: 49 }), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withCity(createInitialState(1), 1, { gold: 49 }),
+        { type: 'patrol', officerId: 2 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('体力 < 8 -> 拒绝', () => {
-    expect(canPatrol(withOfficer(createInitialState(1), 2, { stamina: 7 }), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(createInitialState(1), 2, { stamina: 7 }),
+        { type: 'patrol', officerId: 2 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
@@ -47,7 +62,7 @@ describe('patrol 下令（即时）', () => {
   it('民忠 +=RandInt(1,4) 封顶100、人口+100、扣体力8、扣城金50、占用(入队 patrol)、推进RNG', () => {
     const s = createInitialState(1)
     const [expectedGain] = randInt(s.rng, 1, 4)
-    const next = patrol(s, 2, cfg).state
+    const next = issueCommand(s, { type: 'patrol', officerId: 2 }, cfg).state
     expect(next.cities[1]!.loyalty).toBe(50 + expectedGain)
     expect(next.cities[1]!.population).toBe(30000 + 100)
     expect(next.cities[1]!.gold).toBe(500 - 50)
@@ -59,17 +74,19 @@ describe('patrol 下令（即时）', () => {
 
   it('民忠接近上限时不超过 100', () => {
     const s = withCity(createInitialState(1), 1, { loyalty: 99 })
-    expect(patrol(s, 2, cfg).state.cities[1]!.loyalty).toBe(100)
+    expect(issueCommand(s, { type: 'patrol', officerId: 2 }, cfg).state.cities[1]!.loyalty).toBe(
+      100
+    )
   })
 
   it('非法下令 no-op（返回原状态）', () => {
     const s = withOfficer(createInitialState(1), 2, { stamina: 7 })
-    expect(patrol(s, 2, cfg).state).toBe(s)
+    expect(issueCommand(s, { type: 'patrol', officerId: 2 }, cfg).state).toBe(s)
   })
 
   it('产出 patrol-done 事件（民忠新值/增量）', () => {
     const s = createInitialState(1)
-    const { state, events } = patrol(s, 2, cfg)
+    const { state, events } = issueCommand(s, { type: 'patrol', officerId: 2 }, cfg)
     const newLoyalty = state.cities[1]!.loyalty
     expect(events).toEqual([
       {

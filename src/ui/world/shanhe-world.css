@@ -209,8 +209,6 @@
   overflow-y: auto;
   min-height: 0;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #a99360 transparent;
 }
 .shanhe-menu-items button {
   width: 100%;
@@ -296,8 +294,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   min-height: 0;
-  scrollbar-width: thin;
-  scrollbar-color: #a99360 transparent;
 }
 /* 步进控件沿用共用行为，水墨卷宗中将上下按钮并排为 44px 触控目标。 */
 .shanhe-form-body .number-stepper-field {
@@ -555,9 +551,6 @@
 
 .shanhe-form-body button {
   min-height: 44px;
-}
-.shanhe-form-body table tbody tr {
-  height: 44px;
 }
 .shanhe-form-body input {
   min-height: 44px;

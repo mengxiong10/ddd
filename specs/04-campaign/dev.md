@@ -172,3 +172,7 @@ export type Action =
 - **重选君主平局**：同智力取 id 字典序最小，保确定性。
 - **adjacency 进 state** 会进存档/快照；属静态拓扑、可接受。
 - **多将归属校验**（只能指挥自己的将）属未来 store 派发口（注入 playerLordId 校验每个 officer.lordId），本切片不在 core 做（actor-agnostic）。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。

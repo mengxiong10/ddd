@@ -1,8 +1,9 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import type { GameState } from '../game-state'
-import { canRecruit, recruit, recruitMaxTroops, recruitGoldCost } from './recruit'
+import { recruitMaxTroops, recruitGoldCost } from './city-commands'
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -45,37 +46,43 @@ describe('征兵公式', () => {
 
 describe('canRecruit 前置校验', () => {
   it('满足条件时通过', () => {
-    expect(canRecruit(createInitialState(1), 2, 100, cfg).ok).toBe(true)
+    expect(
+      checkCommand(createInitialState(1), { type: 'recruit', officerId: 2, amount: 100 }, cfg).ok
+    ).toBe(true)
   })
 
   it('武将已占用 -> 拒绝', () => {
     const s = occupy(createInitialState(1), 2)
-    expect(canRecruit(s, 2, 100, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'recruit', officerId: 2, amount: 100 }, cfg).ok).toBe(false)
   })
 
   it('城金 < 1 -> 拒绝', () => {
     const s = withCity(createInitialState(1), 1, { gold: 0 })
-    expect(canRecruit(s, 2, 1, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'recruit', officerId: 2, amount: 1 }, cfg).ok).toBe(false)
   })
 
   it('体力 < 12 -> 拒绝', () => {
     const s = withOfficer(createInitialState(1), 2, { stamina: 11 })
-    expect(canRecruit(s, 2, 100, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'recruit', officerId: 2, amount: 100 }, cfg).ok).toBe(false)
   })
 
   it('amount < 1 -> 拒绝', () => {
-    expect(canRecruit(createInitialState(1), 2, 0, cfg).ok).toBe(false)
+    expect(
+      checkCommand(createInitialState(1), { type: 'recruit', officerId: 2, amount: 0 }, cfg).ok
+    ).toBe(false)
   })
 
   it('amount 超过可征上限 -> 拒绝', () => {
-    expect(canRecruit(createInitialState(1), 2, 1001, cfg).ok).toBe(false)
+    expect(
+      checkCommand(createInitialState(1), { type: 'recruit', officerId: 2, amount: 1001 }, cfg).ok
+    ).toBe(false)
   })
 })
 
 describe('recruit 征兵', () => {
   it('后备兵 += N、城金 -= ceil(N/10)、体力 -= 12、占用(入队 recruit)；RNG 不变', () => {
     const s = createInitialState(1)
-    const next = recruit(s, 2, 100, cfg).state
+    const next = issueCommand(s, { type: 'recruit', officerId: 2, amount: 100 }, cfg).state
     expect(next.cities[1]!.reserveTroops).toBe(100)
     expect(next.cities[1]!.gold).toBe(500 - 10)
     expect(next.officers[2]!.stamina).toBe(100 - 12)
@@ -85,22 +92,30 @@ describe('recruit 征兵', () => {
   })
 
   it('N < 10 仍至少扣 1 金', () => {
-    const next = recruit(createInitialState(1), 2, 5, cfg).state
+    const next = issueCommand(
+      createInitialState(1),
+      { type: 'recruit', officerId: 2, amount: 5 },
+      cfg
+    ).state
     expect(next.cities[1]!.gold).toBe(500 - 1)
     expect(next.cities[1]!.reserveTroops).toBe(5)
   })
 
-  it('配置注入：改 recruitStaminaCost 改变体力消耗', () => {
-    const next = recruit(createInitialState(1), 2, 100, {
-      ...cfg,
-      recruitStaminaCost: 20,
-    }).state
+  it('配置注入：改 costs.recruit 改变体力消耗', () => {
+    const next = issueCommand(
+      createInitialState(1),
+      { type: 'recruit', officerId: 2, amount: 100 },
+      {
+        ...cfg,
+        costs: { ...DEFAULT_CONFIG.costs, recruit: [0, 20] as const },
+      }
+    ).state
     expect(next.officers[2]!.stamina).toBe(100 - 20)
   })
 
   it('非法下令 no-op（state 不变、自报告失败 reason）', () => {
     const s = occupy(createInitialState(1), 2)
-    const res = recruit(s, 2, 100, cfg)
+    const res = issueCommand(s, { type: 'recruit', officerId: 2, amount: 100 }, cfg)
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('officer-busy')

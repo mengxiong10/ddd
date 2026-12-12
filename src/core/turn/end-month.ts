@@ -2,20 +2,24 @@ import type { GameState, PendingCommand } from '../game-state'
 import type { GameConfig } from '../shared/config'
 import type { OfficerId } from '../shared/ids'
 import type { CommandCheck } from '../shared/command'
-import { step, withEvents, type WithEvents } from '../shared/outcome'
+import {
+  step,
+  withEvents,
+  commandOk,
+  commandFail,
+  type WithCheck,
+  type WithEvents,
+} from '../shared/outcome'
 import { settle } from '../economy/settle'
 import { aiTakeTurn } from '../ai/ai'
 import { recoverStamina } from '../world/officer'
 import { runDebuts } from '../world/debut'
 import { runDisasters } from '../world/disaster'
 import { runNonCampaignPending } from './pending'
-import { initBattle, startDay, concludeBattle } from '../military/battle'
+import { initBattle, startDay, concludeBattle, MAX_BATTLE_UNITS } from '../military/battle'
 import { quickResolveCampaign } from '../military/quick-battle'
 import { promoteLord, canChooseSuccessor } from '../world/succession'
 import { defendingOfficers } from '../world/queries'
-
-/** 玩家防守可选守军上限（与战斗单位上限同量纲）。 */
-const MAX_DEFENDERS = 10
 
 type CampaignPending = Extract<PendingCommand, { type: 'campaign' }>
 
@@ -26,12 +30,19 @@ type CampaignPending = Extract<PendingCommand, { type: 'campaign' }>
  * 非玩家者走速算 fallback；全部 campaign 处理完进入月末尾段。
  * 活动战斗中（activeBattle 非空）调用 endMonth 为 no-op（应改用 resumeMonth）。
  */
-export function endMonthWithEvents(state: GameState, config: GameConfig): WithEvents<GameState> {
-  if (state.activeBattle || state.pendingSuccession || state.pendingDefense)
-    return withEvents(state)
+export function canEndMonth(state: GameState): CommandCheck {
+  if (state.activeBattle) return { ok: false, reason: 'battle-in-progress' }
+  if (state.pendingSuccession) return { ok: false, reason: 'pending-succession' }
+  if (state.pendingDefense) return { ok: false, reason: 'pending-defense' }
+  return { ok: true }
+}
+
+export function endMonthWithEvents(state: GameState, config: GameConfig): WithCheck<GameState> {
+  const check = canEndMonth(state)
+  if (!check.ok) return commandFail(check, state)
   const afterAi = aiTakeTurn(state, config)
   const afterPending = runNonCampaignPending(afterAi, config)
-  return step(afterPending, (s) => advanceCampaigns(s, config))
+  return { ok: true, ...step(afterPending, (s) => advanceCampaigns(s, config)) }
 }
 
 /** 月末（简化包装）：丢弃事件、只取新状态；行为与既往逐字节一致。 */
@@ -44,14 +55,17 @@ export function endMonth(state: GameState, config: GameConfig): GameState {
  * 若战后处理挂起了玩家「待选新君」(pendingSuccession 非空) 则提前返回（等 chooseSuccessor）；
  * 否则继续处理剩余 campaign/尾段。要求 state.activeBattle 已有 outcome；否则 no-op。
  */
-export function resumeMonth(state: GameState, config: GameConfig): WithEvents<GameState> {
-  if (!state.activeBattle || !state.activeBattle.outcome) return withEvents(state)
+export function resumeMonth(state: GameState, config: GameConfig): WithCheck<GameState> {
+  if (!state.activeBattle || !state.activeBattle.outcome) return commandOk(state)
   // concludeBattle 写回 + 完整战后处理（含遭劫君主事件）+ 清空 activeBattle。
-  return step(concludeBattle(state), (concluded) => {
-    const dropped = dropFirstCampaign(concluded)
-    if (dropped.pendingSuccession) return withEvents(dropped) // 玩家君主遭劫，挂起等手动选新君
-    return advanceCampaigns(dropped, config)
-  })
+  return {
+    ok: true,
+    ...step(concludeBattle(state), (concluded) => {
+      const dropped = dropFirstCampaign(concluded)
+      if (dropped.pendingSuccession) return withEvents(dropped) // 玩家君主遭劫，挂起等手动选新君
+      return advanceCampaigns(dropped, config)
+    }),
+  }
 }
 
 /**
@@ -62,15 +76,15 @@ export function chooseSuccessor(
   state: GameState,
   officerId: OfficerId,
   config: GameConfig
-): WithEvents<GameState> {
-  if (!state.pendingSuccession) return withEvents(state)
-  if (!canChooseSuccessor(state, officerId).ok) return withEvents(state)
-  const oldLordId = state.pendingSuccession.lordId
+): WithCheck<GameState> {
+  const check = canChooseSuccessor(state, officerId)
+  if (!check.ok) return commandFail(check, state)
+  const oldLordId = state.pendingSuccession!.lordId
   const promoted = promoteLord(state, oldLordId, officerId)
   const cleared = withEvents<GameState>({ ...promoted, pendingSuccession: null }, [
     { kind: 'lord-succeeded', oldLordId, newLordId: officerId },
   ])
-  return step(cleared, (s) => advanceCampaigns(s, config))
+  return { ok: true, ...step(cleared, (s) => advanceCampaigns(s, config)) }
 }
 
 /**
@@ -125,7 +139,7 @@ export function canChooseDefenders(
   if (!pd) return { ok: false, reason: 'no-pending-defense' }
   if (new Set(officerIds).size !== officerIds.length)
     return { ok: false, reason: 'duplicate-defenders' }
-  if (officerIds.length > MAX_DEFENDERS) return { ok: false, reason: 'too-many-defenders' }
+  if (officerIds.length > MAX_BATTLE_UNITS) return { ok: false, reason: 'too-many-defenders' }
   const pool = new Set(defendingOfficers(state, pd.targetCityId).map((o) => o.id))
   if (!officerIds.every((id) => pool.has(id))) return { ok: false, reason: 'invalid-defenders' }
   return { ok: true }
@@ -140,17 +154,18 @@ export function chooseDefenders(
   state: GameState,
   officerIds: readonly OfficerId[],
   config: GameConfig
-): WithEvents<GameState> {
-  if (!canChooseDefenders(state, officerIds).ok) return withEvents(state)
+): WithCheck<GameState> {
+  const check = canChooseDefenders(state, officerIds)
+  if (!check.ok) return commandFail(check, state)
   const idx = state.pendingCommands.findIndex((c) => c.type === 'campaign')
-  if (idx < 0) return withEvents(state)
+  if (idx < 0) return commandOk(state)
   const c = state.pendingCommands[idx] as CampaignPending
   const cleared: GameState = { ...state, pendingDefense: null }
   if (officerIds.length === 0) {
     const resolved = quickResolveCampaign(cleared, c.officerIds, [], c.targetCityId, c.provisions)
-    return step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config))
+    return { ok: true, ...step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config)) }
   }
-  return withEvents(
+  return commandOk(
     startDay({
       ...cleared,
       activeBattle: initBattle(cleared, c.officerIds, c.targetCityId, c.provisions, officerIds),

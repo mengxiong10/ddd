@@ -11,12 +11,13 @@ import {
   chooseSuccessor,
   chooseDefenders,
   canChooseDefenders,
+  canEndMonth,
 } from './turn/end-month'
 import { canChooseSuccessor } from './world/succession'
 import { canBattle, reduceBattleWithEvents, type BattleAction } from './military/battle'
 
 /**
- * 阶段推进动作（非经营命令）：无 canX 自报告改造，由 game.ts 直接分派。
+ * 阶段推进动作（非经营命令）：由 game.ts 直接分派，各自保留阶段守卫。
  * battle 委派 military/battle；resumeMonth/endMonth/chooseSuccessor/chooseDefenders 委派 turn。
  */
 export type PhaseAction =
@@ -27,12 +28,12 @@ export type PhaseAction =
   | { type: 'endMonth' }
 
 /**
- * 对外可派发的动作 = 经营命令（EconomyAction，注册于 economy/registry）+ 阶段动作（PhaseAction）。
+ * 对外可派发的动作 = 经营命令（EconomyAction，注册于 economy/index）+ 阶段动作（PhaseAction）。
  * 所有状态变更只经由 apply 这一入口。
  */
 export type Action = EconomyAction | PhaseAction
 
-/** 校验动作能否执行；UI 用其结果置灰按钮并展示 reason。endMonth 恒可执行。 */
+/** 校验动作能否执行；经营动作读注册表检查，阶段动作读各自守卫，供 UI 预判。 */
 export function canApply(
   state: GameState,
   action: Action,
@@ -49,10 +50,7 @@ export function canApply(
     case 'chooseDefenders':
       return canChooseDefenders(state, action.officerIds)
     case 'endMonth':
-      if (state.activeBattle) return { ok: false, reason: 'battle-in-progress' }
-      if (state.pendingSuccession) return { ok: false, reason: 'pending-succession' }
-      if (state.pendingDefense) return { ok: false, reason: 'pending-defense' }
-      return { ok: true }
+      return canEndMonth(state)
   }
 }
 
@@ -64,8 +62,8 @@ export type CommandResult = WithCheck<GameState>
 
 /**
  * 富入口：按 action 分派，返回 CommandResult（ok/reason/state/events 一次到手，`18-command-feedback`）。
- * 经营命令直接转发 registry 各 call 的**自报告** CommandResult（校验在 call 内只跑一次）；
- * 阶段动作自身无 canX 自报告，合并 canApply 取 ok/reason（与其内部守卫有一次轻量重复，按点击节奏可忽略）。
+ * 经营命令委派注册表的统一执行器（检查只跑一次，统一固定扣费/效果/入队）；
+ * 阶段动作直接转发领域执行器自报告的结果，不再外层重复校验。
  */
 export function applyWithEvents(
   state: GameState,
@@ -75,24 +73,15 @@ export function applyWithEvents(
   if (isEconomyAction(action)) return economyCall(state, action, config)
   switch (action.type) {
     case 'battle':
-      return {
-        ...canApply(state, action, config),
-        ...reduceBattleWithEvents(state, action.action),
-      }
+      return reduceBattleWithEvents(state, action.action)
     case 'resumeMonth':
-      return { ...canApply(state, action, config), ...resumeMonth(state, config) }
+      return resumeMonth(state, config)
     case 'chooseSuccessor':
-      return {
-        ...canApply(state, action, config),
-        ...chooseSuccessor(state, action.officerId, config),
-      }
+      return chooseSuccessor(state, action.officerId, config)
     case 'chooseDefenders':
-      return {
-        ...canApply(state, action, config),
-        ...chooseDefenders(state, action.officerIds, config),
-      }
+      return chooseDefenders(state, action.officerIds, config)
     case 'endMonth':
-      return { ...canApply(state, action, config), ...endMonthWithEvents(state, config) }
+      return endMonthWithEvents(state, config)
   }
 }
 

@@ -1,9 +1,10 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import { randInt } from '../shared/rng'
 import type { GameState } from '../game-state'
-import { canGovern, govern } from './govern'
+
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -30,30 +31,44 @@ function withCity(
 
 describe('canGovern 前置校验', () => {
   it('正常城防灾<100 时通过', () => {
-    expect(canGovern(createInitialState(1), 2, cfg).ok).toBe(true)
+    expect(checkCommand(createInitialState(1), { type: 'govern', officerId: 2 }, cfg).ok).toBe(true)
   })
   it('武将已占用 -> 拒绝', () => {
-    expect(canGovern(occupy(createInitialState(1), 2), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(occupy(createInitialState(1), 2), { type: 'govern', officerId: 2 }, cfg).ok
+    ).toBe(false)
   })
   it('本城金 < 50 -> 拒绝', () => {
-    expect(canGovern(withCity(createInitialState(1), 1, { gold: 49 }), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withCity(createInitialState(1), 1, { gold: 49 }),
+        { type: 'govern', officerId: 2 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('体力 < 8 -> 拒绝', () => {
-    expect(canGovern(withOfficer(createInitialState(1), 2, { stamina: 7 }), 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(createInitialState(1), 2, { stamina: 7 }),
+        { type: 'govern', officerId: 2 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('已正常且防灾=100 -> 拒绝（避免浪费）', () => {
     const s = withCity(createInitialState(1), 1, {
       status: 'normal',
       disasterPrevention: 100,
     })
-    expect(canGovern(s, 2, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'govern', officerId: 2 }, cfg).ok).toBe(false)
   })
   it('异常城即使防灾=100 仍可下令（治理清灾）', () => {
     const s = withCity(createInitialState(1), 1, {
       status: 'famine',
       disasterPrevention: 100,
     })
-    expect(canGovern(s, 2, cfg).ok).toBe(true)
+    expect(checkCommand(s, { type: 'govern', officerId: 2 }, cfg).ok).toBe(true)
   })
 })
 
@@ -64,7 +79,7 @@ describe('govern 下令（即时）', () => {
       disasterPrevention: 30,
     })
     const [expectedGain] = randInt(s.rng, 1, 4)
-    const next = govern(s, 2, cfg).state
+    const next = issueCommand(s, { type: 'govern', officerId: 2 }, cfg).state
     expect(next.cities[1]!.status).toBe('normal')
     expect(next.cities[1]!.disasterPrevention).toBe(30 + expectedGain)
     expect(next.cities[1]!.gold).toBe(500 - 50)
@@ -76,12 +91,14 @@ describe('govern 下令（即时）', () => {
 
   it('防灾接近上限时不超过 100', () => {
     const s = withCity(createInitialState(1), 1, { status: 'riot', disasterPrevention: 99 })
-    expect(govern(s, 2, cfg).state.cities[1]!.disasterPrevention).toBe(100)
+    expect(
+      issueCommand(s, { type: 'govern', officerId: 2 }, cfg).state.cities[1]!.disasterPrevention
+    ).toBe(100)
   })
 
   it('非法下令 no-op（返回原状态）', () => {
     const s = withOfficer(createInitialState(1), 2, { stamina: 7 })
-    expect(govern(s, 2, cfg).state).toBe(s)
+    expect(issueCommand(s, { type: 'govern', officerId: 2 }, cfg).state).toBe(s)
   })
 
   it('产出 govern-done 事件（防灾新值/增量）', () => {
@@ -89,7 +106,7 @@ describe('govern 下令（即时）', () => {
       status: 'flood',
       disasterPrevention: 30,
     })
-    const { state, events } = govern(s, 2, cfg)
+    const { state, events } = issueCommand(s, { type: 'govern', officerId: 2 }, cfg)
     const newPrevention = state.cities[1]!.disasterPrevention
     expect(events).toEqual([
       {

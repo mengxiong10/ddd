@@ -1,19 +1,9 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import type { GameState } from '../game-state'
-import {
-  canEntice,
-  entice,
-  executeEntice,
-  canAlienate,
-  executeAlienate,
-  canInstigate,
-  executeInstigate,
-  canInduce,
-  induce,
-  executeInduce,
-} from './diplomacy'
+import { executeDiplomacy, executeInduce } from './diplomacy'
 import { isBusy, isCaptive } from '../world/queries'
 import { randInt } from '../shared/rng'
 
@@ -49,36 +39,71 @@ function withWanderer(s: GameState, id: number, cityId: number): GameState {
 // 执行人=关羽（江陵·刘备）；敌方在任非君主=荀彧（许昌·曹操）。
 describe('canEntice / canAlienate（敌方在任非君主武将）', () => {
   it('满足条件通过', () => {
-    expect(canEntice(createInitialState(1), 4, 7, cfg).ok).toBe(true)
-    expect(canAlienate(createInitialState(1), 4, 7, cfg).ok).toBe(true)
+    expect(
+      checkCommand(createInitialState(1), { type: 'entice', officerId: 4, targetOfficerId: 7 }, cfg)
+        .ok
+    ).toBe(true)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'alienate', officerId: 4, targetOfficerId: 7 },
+        cfg
+      ).ok
+    ).toBe(true)
   })
   it('目标为君主 -> 拒绝', () => {
-    expect(canEntice(createInitialState(1), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(createInitialState(1), { type: 'entice', officerId: 4, targetOfficerId: 6 }, cfg)
+        .ok
+    ).toBe(false)
   })
   it('目标为己方 -> 拒绝', () => {
-    expect(canEntice(createInitialState(1), 4, 2, cfg).ok).toBe(false)
+    expect(
+      checkCommand(createInitialState(1), { type: 'entice', officerId: 4, targetOfficerId: 2 }, cfg)
+        .ok
+    ).toBe(false)
   })
   it('目标为在野 -> 拒绝', () => {
     const s = withWanderer(createInitialState(1), 100, 3)
-    expect(canEntice(s, 4, 100, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'entice', officerId: 4, targetOfficerId: 100 }, cfg).ok).toBe(
+      false
+    )
   })
   it('目标为俘虏 -> 拒绝', () => {
     const s = setCityLord(createInitialState(1), 3, 1) // 荀彧成俘虏
-    expect(canEntice(s, 4, 7, cfg).ok).toBe(false)
-  })
-  it('执行人占用 / 体力不足 / 城金不足 -> 拒绝', () => {
-    expect(canEntice(occupy(createInitialState(1), 4), 4, 7, cfg).ok).toBe(false)
-    expect(canEntice(withOfficer(createInitialState(1), 4, { stamina: 10 }), 4, 7, cfg).ok).toBe(
+    expect(checkCommand(s, { type: 'entice', officerId: 4, targetOfficerId: 7 }, cfg).ok).toBe(
       false
     )
-    expect(canEntice(withCity(createInitialState(1), 2, { gold: 0 }), 4, 7, cfg).ok).toBe(false)
+  })
+  it('执行人占用 / 体力不足 / 城金不足 -> 拒绝', () => {
+    expect(
+      checkCommand(
+        occupy(createInitialState(1), 4),
+        { type: 'entice', officerId: 4, targetOfficerId: 7 },
+        cfg
+      ).ok
+    ).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(createInitialState(1), 4, { stamina: 10 }),
+        { type: 'entice', officerId: 4, targetOfficerId: 7 },
+        cfg
+      ).ok
+    ).toBe(false)
+    expect(
+      checkCommand(
+        withCity(createInitialState(1), 2, { gold: 0 }),
+        { type: 'entice', officerId: 4, targetOfficerId: 7 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
 describe('下令（占人 + 入队 + 不动 RNG）', () => {
   it('entice：扣体力20/城金50、占用(入队)、rng 不变', () => {
     const s = createInitialState(1)
-    const next = entice(s, 4, 7, cfg).state
+    const next = issueCommand(s, { type: 'entice', officerId: 4, targetOfficerId: 7 }, cfg).state
     expect(next.officers[4]!.stamina).toBe(s.officers[4]!.stamina - 20)
     expect(isBusy(next, 4)).toBe(true)
     expect(next.cities[2]!.gold).toBe(s.cities[2]!.gold - 50)
@@ -91,7 +116,7 @@ describe('下令（占人 + 入队 + 不动 RNG）', () => {
   })
   it('induce：扣体力10/城金50（城池压制满足时）', () => {
     const s = setCityLord(createInitialState(1), 4, 1) // 刘备3城、曹操1城 -> 压制满足
-    const next = induce(s, 4, 6, cfg).state
+    const next = issueCommand(s, { type: 'induce', officerId: 4, targetOfficerId: 6 }, cfg).state
     expect(next.officers[4]!.stamina).toBe(s.officers[4]!.stamina - 10)
     expect(next.pendingCommands).toContainEqual({
       type: 'induce',
@@ -101,7 +126,7 @@ describe('下令（占人 + 入队 + 不动 RNG）', () => {
   })
   it('前置不满足 -> no-op（state 不变、自报告失败 reason）', () => {
     const s = withCity(createInitialState(1), 2, { gold: 0 })
-    const res = entice(s, 4, 7, cfg)
+    const res = issueCommand(s, { type: 'entice', officerId: 4, targetOfficerId: 7 }, cfg)
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('gold-insufficient')
@@ -114,7 +139,7 @@ describe('executeEntice（招揽三关：无 +50 安全线）', () => {
     s = withOfficer(s, 4, { intelligence: 1 })
     s = withOfficer(s, 7, { intelligence: 100 })
     const [, rng1] = randInt(s.rng, 0, 99)
-    const next = executeEntice(s, 4, 7).state
+    const next = executeDiplomacy(s, 4, 7, 'entice').state
     expect(next.officers[7]!.lordId).toBe(6)
     expect(next.officers[7]!.cityId).toBe(3)
     expect(next.rng).toEqual(rng1)
@@ -125,7 +150,7 @@ describe('executeEntice（招揽三关：无 +50 安全线）', () => {
     let s = createInitialState(1)
     s = withOfficer(s, 4, { intelligence: 100 })
     s = withOfficer(s, 7, { intelligence: 1, loyalty: 0, personality: 3 })
-    const next = executeEntice(s, 4, 7).state
+    const next = executeDiplomacy(s, 4, 7, 'entice').state
     expect(next.officers[7]!.lordId).toBe(1)
     expect(next.officers[7]!.cityId).toBe(2)
     expect(isCaptive(next, 7)).toBe(false)
@@ -137,19 +162,19 @@ describe('executeEntice（招揽三关：无 +50 安全线）', () => {
     let s = createInitialState(1)
     s = withOfficer(s, 4, { intelligence: 100 })
     s = withOfficer(s, 7, { intelligence: 1, loyalty: 0, personality: 0 })
-    const next = executeEntice(s, 4, 7).state
+    const next = executeDiplomacy(s, 4, 7, 'entice').state
     expect(next.officers[7]!.lordId).toBe(6)
   })
 
   it('守卫：目标已非合法（已归己）-> 原样返回', () => {
     const s = withOfficer(createInitialState(1), 7, { lordId: 1 })
-    expect(executeEntice(s, 4, 7).state).toBe(s)
+    expect(executeDiplomacy(s, 4, 7, 'entice').state).toBe(s)
   })
 
   it('产出 diplomacy-result 事件（成败）', () => {
     let win = withOfficer(createInitialState(1), 4, { intelligence: 100 })
     win = withOfficer(win, 7, { intelligence: 1, loyalty: 0, personality: 3 })
-    expect(executeEntice(win, 4, 7).events).toEqual([
+    expect(executeDiplomacy(win, 4, 7, 'entice').events).toEqual([
       {
         kind: 'diplomacy-result',
         command: 'entice',
@@ -160,7 +185,7 @@ describe('executeEntice（招揽三关：无 +50 安全线）', () => {
     ])
     let lose = withOfficer(createInitialState(1), 4, { intelligence: 1 })
     lose = withOfficer(lose, 7, { intelligence: 100 })
-    expect(executeEntice(lose, 4, 7).events).toEqual([
+    expect(executeDiplomacy(lose, 4, 7, 'entice').events).toEqual([
       {
         kind: 'diplomacy-result',
         command: 'entice',
@@ -178,7 +203,7 @@ describe('executeAlienate（离间：安全线+50，成功仅 −4）', () => {
     let s = createInitialState(1)
     s = withOfficer(s, 4, { intelligence: 100 })
     s = withOfficer(s, 7, { intelligence: 1, loyalty: 50, personality: 4 })
-    const next = executeAlienate(s, 4, 7).state
+    const next = executeDiplomacy(s, 4, 7, 'alienate').state
     expect(next.officers[7]!.loyalty).toBe(46)
     expect(next.officers[7]!.lordId).toBe(6) // 不改归属
   })
@@ -186,20 +211,38 @@ describe('executeAlienate（离间：安全线+50，成功仅 −4）', () => {
     let s = createInitialState(1)
     s = withOfficer(s, 4, { intelligence: 100 })
     s = withOfficer(s, 7, { intelligence: 1, loyalty: 50, personality: 0 }) // 忠义coeff5, R3=19≥5
-    const next = executeAlienate(s, 4, 7).state
+    const next = executeDiplomacy(s, 4, 7, 'alienate').state
     expect(next.officers[7]!.loyalty).toBe(50)
   })
 })
 
 describe('canInstigate（敌方太守，非君主）', () => {
   it('目标为敌城太守（邺城无君主 -> 司马懿96最高）-> 通过', () => {
-    expect(canInstigate(createInitialState(1), 4, 9, cfg).ok).toBe(true)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'instigate', officerId: 4, targetOfficerId: 9 },
+        cfg
+      ).ok
+    ).toBe(true)
   })
   it('目标非太守（许昌郭嘉，曹操在城即太守）-> 拒绝', () => {
-    expect(canInstigate(createInitialState(1), 4, 8, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'instigate', officerId: 4, targetOfficerId: 8 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('目标为君主 -> 拒绝', () => {
-    expect(canInstigate(createInitialState(1), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'instigate', officerId: 4, targetOfficerId: 6 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
@@ -209,7 +252,7 @@ describe('executeInstigate（策反：自立为君）', () => {
     let s = createInitialState(1)
     s = withOfficer(s, 4, { intelligence: 120 })
     s = withOfficer(s, 9, { loyalty: 0 }) // 性格=1 大志
-    const next = executeInstigate(s, 4, 9).state
+    const next = executeDiplomacy(s, 4, 9, 'instigate').state
     expect(next.officers[9]!.lordId).toBe(9)
     expect(next.cities[4]!.lordId).toBe(9)
     expect(next.officers[10]!.lordId).toBe(9) // 同城原势力武将随之
@@ -220,7 +263,7 @@ describe('executeInstigate（策反：自立为君）', () => {
   it('成功额外产出 lord-instigated 系统事件', () => {
     let s = withOfficer(createInitialState(1), 4, { intelligence: 120 })
     s = withOfficer(s, 9, { loyalty: 0 })
-    expect(executeInstigate(s, 4, 9).events).toEqual([
+    expect(executeDiplomacy(s, 4, 9, 'instigate').events).toEqual([
       {
         kind: 'diplomacy-result',
         command: 'instigate',
@@ -235,11 +278,14 @@ describe('executeInstigate（策反：自立为君）', () => {
 
 describe('canInduce / executeInduce（劝降敌君主，城池压制）', () => {
   it('城池压制不足（2 vs 2）-> 拒绝', () => {
-    expect(canInduce(createInitialState(1), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(createInitialState(1), { type: 'induce', officerId: 4, targetOfficerId: 6 }, cfg)
+        .ok
+    ).toBe(false)
   })
   it('城池压制满足（3 vs 1）-> 通过', () => {
     const s = setCityLord(createInitialState(1), 4, 1)
-    expect(canInduce(s, 4, 6, cfg).ok).toBe(true)
+    expect(checkCommand(s, { type: 'induce', officerId: 4, targetOfficerId: 6 }, cfg).ok).toBe(true)
   })
 
   it('成功：吸收全部城与城内臣属，散落武将转在野', () => {

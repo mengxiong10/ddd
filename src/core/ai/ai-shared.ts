@@ -20,25 +20,9 @@ export function aiServingOfficers(state: GameState, cityId: CityId): Officer[] {
 
 /**
  * AI 入队：追加 PendingCommand（占用由队列派生 queries.isBusy，入队即占用）；不扣任何成本、不动 RNG、不走 canX。
- * AI 作弊简化下令的唯一入队口（内政/搜寻/移动/外交），月末复用现有 executeX 结算（即时类为空操作）。
+ * AI 作弊简化下令的唯一入队口（内政/搜寻/移动/外交/出征），月末复用现有 executeX 结算（即时类为空操作）。
  */
-export function busyEnqueue(
-  state: GameState,
-  _officerId: OfficerId,
-  cmd: PendingCommand
-): GameState {
-  return { ...state, pendingCommands: [...state.pendingCommands, cmd] }
-}
-
-/**
- * AI 批量入队（出征）：追加一条 PendingCommand（占用由队列派生，officerIds 全部入队即占用）；不扣成本、不动 RNG。
- * 出征是唯一多人占人的 AI 命令，沿用作弊下令口（不走 canCampaign）。
- */
-export function busyEnqueueMany(
-  state: GameState,
-  _officerIds: readonly OfficerId[],
-  cmd: PendingCommand
-): GameState {
+export function busyEnqueue(state: GameState, cmd: PendingCommand): GameState {
   return { ...state, pendingCommands: [...state.pendingCommands, cmd] }
 }
 

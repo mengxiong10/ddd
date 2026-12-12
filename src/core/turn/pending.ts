@@ -5,7 +5,7 @@ import { economyMonthRun } from '../economy'
 
 /**
  * 月末执行「非 campaign」待执行指令（掠夺/移动/输送/搜寻/招降/外交有月末效果；即时类 reclaim/commerce/patrol/
- * govern/trade/scout/recruit 仅作占用标记、月末空操作），按入队序经 economy/registry 的 economyMonthRun
+ * govern/trade/scout/recruit 仅作占用标记、月末空操作），按入队序经 economy/index 的 economyMonthRun
  * 表分派到各命令的 run 阶段，执行后从队列移除（仅保留 campaign 项交由 end-month 逐条结算/挂起战斗）——
  * 出队即释放派生占用（queries.isBusy）。
  * campaign 不在此执行：玩家参与的出征会进入交互式战斗（end-month.advanceCampaigns）。

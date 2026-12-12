@@ -366,3 +366,7 @@ export type Action =
 - **`activeBattle` 进存档/快照**：交互中存档可恢复战斗，属可接受的状态膨胀。
 - **`canBattle` vs reducer 防御**：canApply 轻校验 + reducer 对非法 no-op 双保险，避免 UI 误派发污染战斗态。
 - **地图 fixture 体量**：32×32=1024 格 × 少量模板，手写用紧凑构造（如按地形填充 + 少量覆盖），具体布局/出生点/城池格留实现期定。
+
+## 30 接口与查询收敛（2026-12-12）
+
+战斗 reducer 自报告 CommandResult，真实执行只校验一次；game 直接转发，独立 canBattle 继续用于预判。 详见 [30 实施记录](../30-core-store-ui-refactor/dev.md)。

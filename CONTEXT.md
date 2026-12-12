@@ -139,7 +139,7 @@
 - **reason code（ReasonCode）**：`shared/command.ts` 的字符串字面量联合，替代 `CommandCheck.reason` 的中文串（如 `gold-insufficient`/`officer-not-found`/`is-captive`），跨命令复用、机器可读。
 - **结果事件（OutcomeEvent）**：`shared/outcome.ts` 的判别式联合，描述命令成功/月末结算/系统事件并携必要数据（如 `develop-done` 带 attr/newValue/delta、`city-disaster` 带城+灾种、`lord-succeeded` 带新旧君主）。**只为"携数据/决结果分支"产**；纯确认与 UI 已知量不产。
 - **事件并列通道（WithEvents）**：`WithEvents<S>={state,events}`——事件与 state **并列返回、绝不进 `GameState`**（瞬态反馈不污染持久聚合）。产事件的函数返回 `WithEvents<GameState>`，orchestrator 用 `step`/`lift` 组合子逐层 thread 拼接；事件**不消耗 `GameState.rng`**（确定性回归逐字节一致）。
-- **下令结果（CommandResult / WithCheck）**：`CommandResult = CommandCheck & WithEvents<GameState> = {ok, reason?, state, events}`（`shared/outcome.ts` 的泛型 `WithCheck<S>`，`game.ts` 别名 `CommandResult`）。所有下令函数 X **自报告**——返回 `CommandResult`，把内部本就计算的 `canX` 结果一并带出（失败 `commandFail(check,state)`：`reason`+`state` 不变+空事件；成功 `commandOk(next,events?)`：`ok:true`）。**校验只在 X 内跑一次**、`reason` 自然冒泡，统一 `develop`/`search` 等所有下令签名。
+- **下令结果（CommandResult / WithCheck）**：`CommandResult = CommandCheck & WithEvents<GameState> = {ok, reason?, state, events}`。经营命令由统一执行器按 SPECS 的有序检查自报告结果，执行只检查一次；失败保留原 state 引用与空事件，成功返回效果和事件。预判 canApply 与执行共用检查表，不保留逐命令 canX。
 - **applyWithEvents / apply**：`applyWithEvents(state,action,config)→CommandResult` 为富入口，一次调用返回 `ok/reason/state/events`；`apply=applyWithEvents(...).state` 是丢弃反馈的退化包装。store 派发使用 `applyWithEvents`，两者都不把事件写入 `GameState`。
 - **store 层（Store）**：`src/store/` 的 Zustand store 持有当前 `GameState`，`dispatch(action)` 走 `applyWithEvents`，`canDispatch(action)` 走 `canApply`，`newGame({scenarioId,playerLordId,seed})` 从剧本创建对局；store 不写游戏规则或中文运行时文案。
 - **通知队列 / 反馈队列（Feedback Queue）**：store 自身持有、非 `GameState` 且不持久化的瞬态结构化反馈集合；成功时加入下令确认与全部 `OutcomeEvent`，失败时加入 `ReasonCode`，并提供消费/出队接口。
@@ -154,3 +154,9 @@
 - **战斗瓦片**：可组合的水墨方格地形表现；河岸衔接和装饰变体属于 UI，移动与战斗规则仍只读核心地形。
 
 - **人物报告**：底部消息框，左侧显示实际报告人的头像与姓名，右侧显示正文；同一事件可由不同人物依次报告。区别于无头像的居中系统消息。
+
+- **命令配置（Command Definition，29）**：SPECS 中声明的有序 checks、effect、pending 与可选 run。预判和执行共用检查，执行统一扣固定费用、结算效果并入队，不再保留独立经营 canX。
+- **固定成本元组（Cost，29）**：readonly [gold, stamina]，由 GameConfig.costs 按命令索引。变量资源由领域函数计算；输入上限使用支付固定费用后的可用预算。
+
+- **战斗选项（Battle Options，30）**：core 根据执行人和预览落点，查询技能启用状态、失败原因及指定攻击/技能的合法目标；复用执行校验，查询不改状态/RNG。
+- **身份快照（Feedback Context，30）**：单次非战斗派发的消息共享所引用人物/城池/道具身份，before 优先、after 补充；人物删除、易主、玩家继位不倒改历史台词。战斗演出直接消费派发结果，不进入经营反馈队列。

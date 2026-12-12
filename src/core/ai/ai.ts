@@ -10,6 +10,12 @@ import { runAiInternal } from './ai-internal'
 import { runAiDiplomacy } from './ai-diplomacy'
 import { runAiMilitary } from './ai-military'
 
+const STRATEGIES = {
+  internal: runAiInternal,
+  diplomacy: runAiDiplomacy,
+  military: runAiMilitary,
+} as const
+
 /**
  * AI 兜底/经营规则身份（内联常量，不入 config——皆为固定量/阈值）：
  * 兜底每月对每座 AI 城：状态归一、防灾 +1、粮草下限补给；自动升级掷骰量纲。
@@ -56,14 +62,7 @@ function runCityStrategy(state: GameState, cityId: CityId): GameState {
   if (!lord) return state
   const [roll, rng] = randInt(state.rng, 0, ROLL_MAX)
   const seeded = { ...state, rng }
-  switch (pickStrategy(lord.personality, roll)) {
-    case 'internal':
-      return runAiInternal(seeded, cityId)
-    case 'diplomacy':
-      return runAiDiplomacy(seeded, cityId)
-    case 'military':
-      return runAiMilitary(seeded, cityId)
-  }
+  return STRATEGIES[pickStrategy(lord.personality, roll)](seeded, cityId)
 }
 
 /**

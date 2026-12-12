@@ -425,9 +425,11 @@ export function createBattleScene(
       if (!this.busy) this.render()
     }
     private async execute(action: BattleAction) {
-      const check = store.getState().canDispatch({ type: 'battle', action })
-      if (!check.ok) {
-        this.tell(reasonText(check.reason!))
+      handling = true
+      const result = store.getState().dispatch({ type: 'battle', action })
+      handling = false
+      if (!result.ok) {
+        this.tell(reasonText(result.reason!))
         return
       }
       const previewed = this.preview !== null && action.type === 'act'
@@ -436,17 +438,6 @@ export function createBattleScene(
       this.modal = null
       this.menu = false
       this.notice = ''
-      handling = true
-      const oldIds = new Set(store.getState().feedback.map((f) => f.id))
-      const result = store.getState().dispatch({ type: 'battle', action })
-      for (const f of store.getState().feedback)
-        if (!oldIds.has(f.id)) store.getState().dismiss(f.id)
-      handling = false
-      if (!result.ok) {
-        this.busy = false
-        this.tell(reasonText(result.reason!))
-        return
-      }
       this.state = result.state
       const records = result.events.filter(
         (e): e is BattleStepEvent | BattleDayEvent =>

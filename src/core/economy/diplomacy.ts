@@ -1,19 +1,10 @@
 import type { GameState } from '../game-state'
 import type { OfficerId } from '../shared/ids'
-import type { GameConfig } from '../shared/config'
-import type { CommandCheck } from '../shared/command'
-import {
-  withEvents,
-  commandOk,
-  commandFail,
-  type WithEvents,
-  type WithCheck,
-} from '../shared/outcome'
+import { withEvents, type WithEvents } from '../shared/outcome'
 import type { Rng } from '../shared/rng'
 import { randInt } from '../shared/rng'
-import { spendGold } from '../world/city'
-import { spendStamina, adjustLoyalty } from '../world/officer'
-import { effectiveOfficer, isBusy, isCaptive, citiesOfLord, governorOf } from '../world/queries'
+import { adjustLoyalty } from '../world/officer'
+import { effectiveOfficer, isCaptive, citiesOfLord, governorOf } from '../world/queries'
 
 /**
  * 外交规则身份（内联常量，不入 config——皆为公式系数/阈值/概率/量纲）：
@@ -25,17 +16,55 @@ import { effectiveOfficer, isBusy, isCaptive, citiesOfLord, governorOf } from '.
  * - 招揽成功后忠诚 RandInt(40,79)；离间成功忠诚 −4（下限0）；劝降城池压制倍数 ×2。
  */
 const ROLL_MAX = 99
-const INTEL_SAFETY = 50
-const ENTICE_COEFF: readonly number[] = [5, 20, 30, 40, 15]
-const ALIENATE_COEFF: readonly number[] = [5, 30, 40, 30, 50]
-const INSTIGATE_COEFF: readonly number[] = [5, 60, 20, 10, 30]
-const INDUCE_COEFF: readonly number[] = [15, 5, 20, 1, 10]
 const ENTICE_OK_LOYALTY_MIN = 40
 const ENTICE_OK_LOYALTY_MAX = 79
 const ALIENATE_LOYALTY_DROP = 4
 const INDUCE_CITY_RATIO = 2
 
-type DiplomacyType = 'entice' | 'alienate' | 'instigate' | 'induce'
+export const DIPLOMACY = {
+  entice: {
+    target: isEnemyServingNonLord,
+    safety: 0,
+    coeff: [5, 20, 30, 40, 15],
+    success: attract,
+  },
+  alienate: {
+    target: isEnemyServingNonLord,
+    safety: 50,
+    coeff: [5, 30, 40, 30, 50],
+    success: lowerLoyalty,
+    reportLoyalty: true,
+  },
+  instigate: { target: isInstigateTarget, safety: 50, coeff: [5, 60, 20, 10, 30], success: secede },
+  induce: { target: isEnemyLord, safety: 50, coeff: [15, 5, 20, 1, 10] },
+} as const
+
+/** 同一身份谓词供玩家检查、UI 分类和 AI 目标池使用，不包含成本/体力检查。 */
+export function isDiplomacyTarget(
+  state: GameState,
+  command: string,
+  execLord: OfficerId | null,
+  targetId: OfficerId
+): boolean {
+  return (
+    Object.hasOwn(DIPLOMACY, command) &&
+    DIPLOMACY[command as keyof typeof DIPLOMACY].target(state, execLord, targetId)
+  )
+}
+function isEnemyLord(state: GameState, execLord: OfficerId | null, targetId: OfficerId): boolean {
+  const target = state.officers[targetId]
+  return (
+    !!target && target.lordId === target.id && target.id !== execLord && !isCaptive(state, targetId)
+  )
+}
+
+type ThreeGateType = Exclude<keyof typeof DIPLOMACY, 'induce'>
+export const hasDiplomaticPower = (
+  state: GameState,
+  execLord: OfficerId,
+  targetLord: OfficerId
+): boolean =>
+  citiesOfLord(state, execLord).length >= citiesOfLord(state, targetLord).length * INDUCE_CITY_RATIO
 
 /** 敌方在任非君主武将（招揽/离间目标）：存在、非在野(null)、非己方、非君主、非俘虏。 */
 export function isEnemyServingNonLord(
@@ -62,43 +91,6 @@ export function isInstigateTarget(
   return gov !== null && gov.id === targetId
 }
 
-/** 共享前置：执行人在任（存在/未占用/非俘虏）+ 体力 ≥ 成本 + 本城金 ≥ 成本。不校验归属。 */
-function checkExecutor(
-  state: GameState,
-  officerId: OfficerId,
-  staminaCost: number,
-  goldCost: number
-): CommandCheck {
-  const officer = state.officers[officerId]
-  if (!officer) return { ok: false, reason: 'officer-not-found' }
-  if (isBusy(state, officerId)) return { ok: false, reason: 'officer-busy' }
-  if (isCaptive(state, officerId)) return { ok: false, reason: 'is-captive' }
-  if (officer.stamina < staminaCost) return { ok: false, reason: 'stamina-insufficient' }
-  const city = state.cities[officer.cityId!]
-  if (!city) return { ok: false, reason: 'city-not-found' }
-  if (city.gold < goldCost) return { ok: false, reason: 'gold-insufficient' }
-  return { ok: true }
-}
-
-/** 下令通用：扣体力、扣本城金、入对应 pending 分支（占用由队列派生）；不动 RNG。调用方已校验。 */
-function enqueueDiplomacy(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  staminaCost: number,
-  goldCost: number,
-  type: DiplomacyType
-): GameState {
-  const officer = state.officers[officerId]!
-  const city = state.cities[officer.cityId!]!
-  return {
-    ...state,
-    cities: { ...state.cities, [officer.cityId!]: spendGold(city, goldCost) },
-    officers: { ...state.officers, [officerId]: spendStamina(officer, staminaCost) },
-    pendingCommands: [...state.pendingCommands, { type, officerId, targetOfficerId }],
-  }
-}
-
 /**
  * 招揽/离间/策反共用三关（智力差→忠诚→性格），按序消费 RNG，返回 [是否全过, 推进后 rng]。
  * 智力取 effectiveOfficer 有效值；忠诚读 target.loyalty raw（目标恒非君主）。
@@ -108,9 +100,9 @@ function runThreeGates(
   state: GameState,
   execId: OfficerId,
   targetId: OfficerId,
-  intelSafety: number,
-  coeff: readonly number[]
+  type: ThreeGateType
 ): readonly [passed: boolean, next: Rng] {
+  const { safety: intelSafety, coeff } = DIPLOMACY[type]
   const execIntel = effectiveOfficer(state, execId).intelligence
   const target = state.officers[targetId]!
   const targetIntel = effectiveOfficer(state, targetId).intelligence
@@ -123,215 +115,67 @@ function runThreeGates(
   return [r3 < coeff[target.personality]!, rng3]
 }
 
-// —— 招揽（Entice）——
-export function canEntice(
+/** 月末三关共享目标、参数与成功效果；失败短路的 RNG 和报告字段保持原顺序。 */
+export function executeDiplomacy(
   state: GameState,
   officerId: OfficerId,
   targetOfficerId: OfficerId,
-  config: GameConfig
-): CommandCheck {
-  const base = checkExecutor(state, officerId, config.enticeStaminaCost, config.enticeGoldCost)
-  if (!base.ok) return base
-  if (!isEnemyServingNonLord(state, state.officers[officerId]!.lordId, targetOfficerId))
-    return { ok: false, reason: 'target-not-enemy-officer' }
-  return { ok: true }
-}
-
-/** 下令招揽：扣体力/城金、busy、入队 {entice}；不动 RNG。非法 no-op。 */
-export function entice(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): WithCheck<GameState> {
-  const check = canEntice(state, officerId, targetOfficerId, config)
-  if (!check.ok) return commandFail(check, state)
-  return commandOk(
-    enqueueDiplomacy(
-      state,
+  type: ThreeGateType
+): WithEvents<GameState> {
+  const officer = state.officers[officerId]
+  const spec = DIPLOMACY[type]
+  if (!officer || !spec.target(state, officer.lordId, targetOfficerId)) return withEvents(state)
+  const [success, rng] = runThreeGates(state, officerId, targetOfficerId, type)
+  const seeded = { ...state, rng }
+  const result = success ? spec.success(seeded, officerId, targetOfficerId) : withEvents(seeded)
+  return withEvents(result.state, [
+    {
+      kind: 'diplomacy-result',
+      command: type,
       officerId,
       targetOfficerId,
-      config.enticeStaminaCost,
-      config.enticeGoldCost,
-      'entice'
-    )
-  )
+      success,
+      ...('reportLoyalty' in spec && spec.reportLoyalty
+        ? { targetLoyalty: result.state.officers[targetOfficerId]!.loyalty }
+        : {}),
+    },
+    ...result.events,
+  ])
 }
 
-/**
- * 月末执行招揽（turn 分派）：三关（安全线0, ENTICE_COEFF）；成功则目标迁入执行人城、归执行人君主、忠诚 RandInt(40,79)。
- * 守卫：目标已非合法（不存在/已易主/已俘获/已为君主）→ 原样返回、不动 RNG。
- */
-export function executeEntice(
+/** 招揽成功：迁入执行人城并重掷忠诚。 */
+function attract(
   state: GameState,
   officerId: OfficerId,
   targetOfficerId: OfficerId
 ): WithEvents<GameState> {
-  const officer = state.officers[officerId]
-  if (!officer || !isEnemyServingNonLord(state, officer.lordId, targetOfficerId))
-    return withEvents(state)
-  const result = (s: GameState, success: boolean): WithEvents<GameState> =>
-    withEvents(s, [
-      { kind: 'diplomacy-result', command: 'entice', officerId, targetOfficerId, success },
-    ])
-
-  const [passed, rng] = runThreeGates(state, officerId, targetOfficerId, 0, ENTICE_COEFF)
-  if (!passed) return result({ ...state, rng }, false)
-
-  const [loyalty, rng2] = randInt(rng, ENTICE_OK_LOYALTY_MIN, ENTICE_OK_LOYALTY_MAX)
+  const officer = state.officers[officerId]!
+  const [loyalty, rng] = randInt(state.rng, ENTICE_OK_LOYALTY_MIN, ENTICE_OK_LOYALTY_MAX)
   const target = {
     ...state.officers[targetOfficerId]!,
     cityId: officer.cityId!,
     lordId: officer.lordId,
     loyalty,
   }
-  return result(
-    { ...state, rng: rng2, officers: { ...state.officers, [targetOfficerId]: target } },
-    true
-  )
+  return withEvents({ ...state, rng, officers: { ...state.officers, [targetOfficerId]: target } })
 }
 
-// —— 离间（Alienate）——
-export function canAlienate(
+/** 离间成功：只降忠诚，不额外消费 RNG。 */
+function lowerLoyalty(
   state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): CommandCheck {
-  const base = checkExecutor(state, officerId, config.alienateStaminaCost, config.alienateGoldCost)
-  if (!base.ok) return base
-  if (!isEnemyServingNonLord(state, state.officers[officerId]!.lordId, targetOfficerId))
-    return { ok: false, reason: 'target-not-enemy-officer' }
-  return { ok: true }
-}
-
-/** 下令离间：扣体力/城金、busy、入队 {alienate}；不动 RNG。非法 no-op。 */
-export function alienate(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): WithCheck<GameState> {
-  const check = canAlienate(state, officerId, targetOfficerId, config)
-  if (!check.ok) return commandFail(check, state)
-  return commandOk(
-    enqueueDiplomacy(
-      state,
-      officerId,
-      targetOfficerId,
-      config.alienateStaminaCost,
-      config.alienateGoldCost,
-      'alienate'
-    )
-  )
-}
-
-/** 月末执行离间：三关（安全线50, ALIENATE_COEFF）；成功仅目标忠诚 −4（下限0），无成功 RNG。守卫同招揽。 */
-export function executeAlienate(
-  state: GameState,
-  officerId: OfficerId,
+  _officerId: OfficerId,
   targetOfficerId: OfficerId
 ): WithEvents<GameState> {
-  const officer = state.officers[officerId]
-  if (!officer || !isEnemyServingNonLord(state, officer.lordId, targetOfficerId))
-    return withEvents(state)
-  const result = (s: GameState, success: boolean): WithEvents<GameState> =>
-    withEvents(s, [
-      {
-        kind: 'diplomacy-result',
-        command: 'alienate',
-        officerId,
-        targetOfficerId,
-        success,
-        targetLoyalty: s.officers[targetOfficerId]!.loyalty,
-      },
-    ])
-
-  const [passed, rng] = runThreeGates(
-    state,
-    officerId,
-    targetOfficerId,
-    INTEL_SAFETY,
-    ALIENATE_COEFF
-  )
-  if (!passed) return result({ ...state, rng }, false)
-
   const target = adjustLoyalty(state.officers[targetOfficerId]!, -ALIENATE_LOYALTY_DROP)
-  return result({ ...state, rng, officers: { ...state.officers, [targetOfficerId]: target } }, true)
+  return withEvents({ ...state, officers: { ...state.officers, [targetOfficerId]: target } })
 }
 
-// —— 策反（Instigate）——
-export function canInstigate(
+/** 策反成功：非君主太守带本城原势力武将自立，第三方俘虏不动。 */
+function secede(
   state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): CommandCheck {
-  const base = checkExecutor(
-    state,
-    officerId,
-    config.instigateStaminaCost,
-    config.instigateGoldCost
-  )
-  if (!base.ok) return base
-  if (!isInstigateTarget(state, state.officers[officerId]!.lordId, targetOfficerId))
-    return { ok: false, reason: 'target-not-enemy-governor' }
-  return { ok: true }
-}
-
-/** 下令策反：扣体力/城金、busy、入队 {instigate}；不动 RNG。非法 no-op。 */
-export function instigate(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): WithCheck<GameState> {
-  const check = canInstigate(state, officerId, targetOfficerId, config)
-  if (!check.ok) return commandFail(check, state)
-  return commandOk(
-    enqueueDiplomacy(
-      state,
-      officerId,
-      targetOfficerId,
-      config.instigateStaminaCost,
-      config.instigateGoldCost,
-      'instigate'
-    )
-  )
-}
-
-/**
- * 月末执行策反：三关（安全线50, INSTIGATE_COEFF）；成功则目标自立为君——
- * 目标 lordId=自身、其城 lordId=自身、该城原势力其余武将改归目标（第三方俘虏不动）。
- * 因君主即太守不可策反，分裂城不含原君主 → 不触发重选君主。守卫同招揽（须仍为太守）。
- */
-export function executeInstigate(
-  state: GameState,
-  officerId: OfficerId,
+  _officerId: OfficerId,
   targetOfficerId: OfficerId
 ): WithEvents<GameState> {
-  const officer = state.officers[officerId]
-  if (!officer || !isInstigateTarget(state, officer.lordId, targetOfficerId))
-    return withEvents(state)
-
-  const [passed, rng] = runThreeGates(
-    state,
-    officerId,
-    targetOfficerId,
-    INTEL_SAFETY,
-    INSTIGATE_COEFF
-  )
-  if (!passed)
-    return withEvents({ ...state, rng }, [
-      {
-        kind: 'diplomacy-result',
-        command: 'instigate',
-        officerId,
-        targetOfficerId,
-        success: false,
-      },
-    ])
-
   const target = state.officers[targetOfficerId]!
   const oldLord = target.lordId
   const cityId = target.cityId!
@@ -344,54 +188,9 @@ export function executeInstigate(
     ...state.cities,
     [cityId]: { ...state.cities[cityId]!, lordId: targetOfficerId },
   }
-  return withEvents({ ...state, rng, officers, cities }, [
-    { kind: 'diplomacy-result', command: 'instigate', officerId, targetOfficerId, success: true },
+  return withEvents({ ...state, officers, cities }, [
     { kind: 'lord-instigated', officerId: targetOfficerId, fromLordId: oldLord! },
   ])
-}
-
-// —— 劝降（Induce）——
-export function canInduce(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): CommandCheck {
-  const base = checkExecutor(state, officerId, config.induceStaminaCost, config.induceGoldCost)
-  if (!base.ok) return base
-  const officer = state.officers[officerId]!
-  const target = state.officers[targetOfficerId]
-  if (!target) return { ok: false, reason: 'target-not-found' }
-  if (target.lordId !== target.id || isCaptive(state, targetOfficerId))
-    return { ok: false, reason: 'target-not-enemy-lord' }
-  if (target.lordId === officer.lordId) return { ok: false, reason: 'cannot-induce-own-lord' }
-  if (
-    citiesOfLord(state, officer.lordId!).length <
-    citiesOfLord(state, target.id).length * INDUCE_CITY_RATIO
-  )
-    return { ok: false, reason: 'city-power-insufficient' }
-  return { ok: true }
-}
-
-/** 下令劝降：扣体力/城金、busy、入队 {induce}；不动 RNG。非法 no-op。 */
-export function induce(
-  state: GameState,
-  officerId: OfficerId,
-  targetOfficerId: OfficerId,
-  config: GameConfig
-): WithCheck<GameState> {
-  const check = canInduce(state, officerId, targetOfficerId, config)
-  if (!check.ok) return commandFail(check, state)
-  return commandOk(
-    enqueueDiplomacy(
-      state,
-      officerId,
-      targetOfficerId,
-      config.induceStaminaCost,
-      config.induceGoldCost,
-      'induce'
-    )
-  )
 }
 
 /**
@@ -426,21 +225,17 @@ export function executeInduce(
   const execLord = officer.lordId!
   const targetLord = target.id
   // ② 城池压制重校
-  if (
-    citiesOfLord(state, execLord).length <
-    citiesOfLord(state, targetLord).length * INDUCE_CITY_RATIO
-  )
-    return fail(state)
+  if (!hasDiplomaticPower(state, execLord, targetLord)) return fail(state)
 
   // ③ 智力差关
   const [r1, rng1] = randInt(state.rng, 0, ROLL_MAX)
   const execIntel = effectiveOfficer(state, officerId).intelligence
   const targetIntel = effectiveOfficer(state, targetOfficerId).intelligence
-  if (r1 > execIntel - targetIntel + INTEL_SAFETY) return fail({ ...state, rng: rng1 })
+  if (r1 > execIntel - targetIntel + DIPLOMACY.induce.safety) return fail({ ...state, rng: rng1 })
 
   // ④ 君主性格关
   const [r2, rng2] = randInt(rng1, 0, ROLL_MAX)
-  if (r2 >= INDUCE_COEFF[target.personality]!) return fail({ ...state, rng: rng2 })
+  if (r2 >= DIPLOMACY.induce.coeff[target.personality]!) return fail({ ...state, rng: rng2 })
 
   // 成功：按原势力快照吸收
   const cityIdSet = new Set(citiesOfLord(state, targetLord).map((c) => c.id))

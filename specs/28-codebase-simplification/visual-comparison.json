@@ -1,0 +1,408 @@
+[
+  {
+    "name": "desktop-allocate-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "desktop-allocate.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-battle-intro.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-battle-settings.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-battle.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-city-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [821, 441, 0, 0],
+    "total": 362061
+  },
+  {
+    "name": "desktop-city.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-defense-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [620, 608, 0, 0],
+    "total": 376960
+  },
+  {
+    "name": "desktop-defense.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-failure-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [240, 74, 0, 0],
+    "total": 17760
+  },
+  {
+    "name": "desktop-failure.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-lords.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-officers-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [821, 552, 0, 0],
+    "total": 453192
+  },
+  {
+    "name": "desktop-officers.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-opening.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-periods.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-provisions-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "desktop-provisions.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-recruit-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "desktop-recruit.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-succession-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [620, 486, 0, 0],
+    "total": 301320
+  },
+  {
+    "name": "desktop-succession.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-trade-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 322, 0, 0],
+    "total": 122682
+  },
+  {
+    "name": "desktop-trade-sell-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 322, 0, 0],
+    "total": 122682
+  },
+  {
+    "name": "desktop-trade-sell.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-trade.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-transport-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 398, 0, 0],
+    "total": 151638
+  },
+  {
+    "name": "desktop-transport.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "desktop-world.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [1440, 900, 0, 0],
+    "total": 1296000
+  },
+  {
+    "name": "mobile-allocate-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "mobile-allocate.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-battle-intro.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-battle-settings.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-battle.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-city-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [820, 366, 0, 0],
+    "total": 300120
+  },
+  {
+    "name": "mobile-city.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-defense-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [620, 366, 0, 0],
+    "total": 226920
+  },
+  {
+    "name": "mobile-defense.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-failure-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [240, 60, 0, 0],
+    "total": 14400
+  },
+  {
+    "name": "mobile-failure.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-lords.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-officers-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [820, 366, 0, 0],
+    "total": 300120
+  },
+  {
+    "name": "mobile-officers.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-opening.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-periods.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-provisions-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "mobile-provisions.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-recruit-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 270, 0, 0],
+    "total": 102870
+  },
+  {
+    "name": "mobile-recruit.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-succession-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [620, 366, 0, 0],
+    "total": 226920
+  },
+  {
+    "name": "mobile-succession.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-trade-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 322, 0, 0],
+    "total": 122682
+  },
+  {
+    "name": "mobile-trade-sell-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 322, 0, 0],
+    "total": 122682
+  },
+  {
+    "name": "mobile-trade-sell.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-trade.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-transport-crop.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [381, 366, 0, 0],
+    "total": 139446
+  },
+  {
+    "name": "mobile-transport.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  },
+  {
+    "name": "mobile-world.png",
+    "dimensions": true,
+    "changed": 0,
+    "bounds": [844, 390, 0, 0],
+    "total": 329160
+  }
+]

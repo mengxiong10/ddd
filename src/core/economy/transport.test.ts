@@ -1,9 +1,10 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import { randInt } from '../shared/rng'
 import type { GameState } from '../game-state'
-import { canTransport, transport, executeTransport } from './transport'
+import { executeTransport } from './transport'
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -27,31 +28,75 @@ function withCity(
 describe('canTransport 前置校验', () => {
   it('送往己方城、量在范围内通过', () => {
     const s = withCity(createInitialState(1), 1, { reserveTroops: 100 })
-    expect(canTransport(s, 2, 2, 100, 100, 50, cfg).ok).toBe(true)
+    expect(
+      checkCommand(
+        s,
+        { type: 'transport', officerId: 2, targetCityId: 2, food: 100, gold: 100, troops: 50 },
+        cfg
+      ).ok
+    ).toBe(true)
   })
   it('目标非己方城 -> 拒绝', () => {
-    expect(canTransport(createInitialState(1), 2, 3, 0, 0, 0, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'transport', officerId: 2, targetCityId: 3, food: 0, gold: 0, troops: 0 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('目标 = 本城 -> 拒绝', () => {
-    expect(canTransport(createInitialState(1), 2, 1, 0, 0, 0, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        createInitialState(1),
+        { type: 'transport', officerId: 2, targetCityId: 1, food: 0, gold: 0, troops: 0 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('体力 < 8 -> 拒绝', () => {
     expect(
-      canTransport(withOfficer(createInitialState(1), 2, { stamina: 7 }), 2, 2, 0, 0, 0, cfg).ok
+      checkCommand(
+        withOfficer(createInitialState(1), 2, { stamina: 7 }),
+        { type: 'transport', officerId: 2, targetCityId: 2, food: 0, gold: 0, troops: 0 },
+        cfg
+      ).ok
     ).toBe(false)
   })
   it('超出发城资源 -> 拒绝', () => {
     const s = createInitialState(1)
-    expect(canTransport(s, 2, 2, 401, 0, 0, cfg).ok).toBe(false)
-    expect(canTransport(s, 2, 2, 0, 501, 0, cfg).ok).toBe(false)
-    expect(canTransport(s, 2, 2, 0, 0, 1, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        s,
+        { type: 'transport', officerId: 2, targetCityId: 2, food: 401, gold: 0, troops: 0 },
+        cfg
+      ).ok
+    ).toBe(false)
+    expect(
+      checkCommand(
+        s,
+        { type: 'transport', officerId: 2, targetCityId: 2, food: 0, gold: 501, troops: 0 },
+        cfg
+      ).ok
+    ).toBe(false)
+    expect(
+      checkCommand(
+        s,
+        { type: 'transport', officerId: 2, targetCityId: 2, food: 0, gold: 0, troops: 1 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
 describe('transport 下令', () => {
   it('扣体力8、出发城立即扣粮/金/后备兵、占用(入队 transport)；RNG不变', () => {
     const s = withCity(createInitialState(1), 1, { reserveTroops: 100 })
-    const next = transport(s, 2, 2, 100, 50, 30, cfg).state
+    const next = issueCommand(
+      s,
+      { type: 'transport', officerId: 2, targetCityId: 2, food: 100, gold: 50, troops: 30 },
+      cfg
+    ).state
     expect(next.cities[1]!.food).toBe(400 - 100)
     expect(next.cities[1]!.gold).toBe(500 - 50)
     expect(next.cities[1]!.reserveTroops).toBe(100 - 30)
@@ -72,7 +117,11 @@ describe('transport 下令', () => {
 
   it('非法下令 no-op（state 不变、自报告失败 reason）', () => {
     const s = createInitialState(1)
-    const res = transport(s, 2, 3, 0, 0, 0, cfg)
+    const res = issueCommand(
+      s,
+      { type: 'transport', officerId: 2, targetCityId: 3, food: 0, gold: 0, troops: 0 },
+      cfg
+    )
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('target-not-friendly-city')

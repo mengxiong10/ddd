@@ -1,8 +1,9 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import type { GameState } from '../game-state'
-import { canSuborn, suborn, executeSuborn } from './suborn'
+import { executeSuborn } from './suborn'
 import { isBusy, isCaptive } from '../world/queries'
 import { randInt } from '../shared/rng'
 
@@ -41,31 +42,59 @@ function setup(seed: number): GameState {
 
 describe('canSuborn', () => {
   it('满足条件时通过', () => {
-    expect(canSuborn(setup(1), 4, 6, cfg).ok).toBe(true)
+    expect(checkCommand(setup(1), { type: 'suborn', officerId: 4, captiveId: 6 }, cfg).ok).toBe(
+      true
+    )
   })
   it('目标不是俘虏 -> 拒绝', () => {
     const s = createInitialState(1) // 未占领，曹操非俘虏
-    expect(canSuborn(withOfficer(s, 4, { cityId: 3 }), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(s, 4, { cityId: 3 }),
+        { type: 'suborn', officerId: 4, captiveId: 6 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('执行人已占用 -> 拒绝', () => {
-    expect(canSuborn(occupy(setup(1), 4), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(occupy(setup(1), 4), { type: 'suborn', officerId: 4, captiveId: 6 }, cfg).ok
+    ).toBe(false)
   })
   it('执行人体力不足 -> 拒绝', () => {
-    expect(canSuborn(withOfficer(setup(1), 4, { stamina: 10 }), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(setup(1), 4, { stamina: 10 }),
+        { type: 'suborn', officerId: 4, captiveId: 6 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('城金不足 -> 拒绝', () => {
-    expect(canSuborn(withCity(setup(1), 3, { gold: 50 }), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withCity(setup(1), 3, { gold: 50 }),
+        { type: 'suborn', officerId: 4, captiveId: 6 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
   it('俘虏不在执行人所在城 -> 拒绝', () => {
     const s = setup(1) // 关羽在许昌，把关羽移回江陵则俘虏不同城
-    expect(canSuborn(withOfficer(s, 4, { cityId: 2 }), 4, 6, cfg).ok).toBe(false)
+    expect(
+      checkCommand(
+        withOfficer(s, 4, { cityId: 2 }),
+        { type: 'suborn', officerId: 4, captiveId: 6 },
+        cfg
+      ).ok
+    ).toBe(false)
   })
 })
 
 describe('suborn 下令', () => {
   it('扣体力15/城金100、占用(入队 suborn)，不动 RNG', () => {
     const s = setup(1)
-    const next = suborn(s, 4, 6, cfg).state
+    const next = issueCommand(s, { type: 'suborn', officerId: 4, captiveId: 6 }, cfg).state
     expect(next.officers[4]!.stamina).toBe(s.officers[4]!.stamina - 15)
     expect(isBusy(next, 4)).toBe(true)
     expect(next.cities[3]!.gold).toBe(s.cities[3]!.gold - 100)
@@ -78,7 +107,7 @@ describe('suborn 下令', () => {
   })
   it('前置不满足 -> no-op（state 不变、自报告失败 reason）', () => {
     const s = withCity(setup(1), 3, { gold: 0 })
-    const res = suborn(s, 4, 6, cfg)
+    const res = issueCommand(s, { type: 'suborn', officerId: 4, captiveId: 6 }, cfg)
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('gold-insufficient')

@@ -11,6 +11,7 @@ import {
   recruitMaxTroops,
   allocateMaxTroops,
   buyMaxFood,
+  commandGoldAvailable,
   type Action,
   type City,
   type CityId,
@@ -29,7 +30,7 @@ import { reasonText } from '../feedback/messages'
 import { OfficerTable } from './officer-table'
 import { Button } from '../components/ui/button'
 import { NumberStepper } from '../components/ui/number-stepper'
-import { StatRow } from '../components/primitives'
+import { StatRow } from '../components/primitives/stat-row'
 
 /** 城务直接排在卷宗纸面，避免卡片叠卡片。 */
 function CityStats({ city }: { readonly city: City }) {
@@ -112,13 +113,14 @@ export function CommandForm({
   readonly onFire: (action: Action) => void
 }) {
   const game = useCurrentGame()
+  const config = useGameStore((s) => s.config)
   const city = game.cities[cityId]!
 
   const fire = onFire
 
   const amountMax =
     draft.command === 'recruit'
-      ? recruitMaxTroops(city)
+      ? recruitMaxTroops(city, config)
       : draft.officerId !== undefined
         ? allocateMaxTroops(effectiveOfficer(game, draft.officerId), city)
         : 0
@@ -165,22 +167,23 @@ export function CommandForm({
               draft={draft}
               fire={fire}
               foodMax={city.food}
-              goldMax={city.gold}
+              goldMax={commandGoldAvailable(city, 'transport', config)}
               troopsMax={city.reserveTroops}
             />
           ) : (
             <AmountInput draft={draft} fire={fire} max={amountMax} min={amountMin} />
           ))}
         {draft.awaiting === 'trade-args' && (
-          <TradeInputs
+          <AmountInput
             draft={draft}
             fire={fire}
-            buyMax={buyMaxFood(city.gold)}
+            max={buyMaxFood(city.gold, config)}
+            min={0}
             sellMax={city.food}
           />
         )}
         {draft.awaiting === 'provisions' && (
-          <ProvisionsInput draft={draft} fire={fire} max={city.food} />
+          <AmountInput draft={draft} fire={fire} max={city.food} min={1} />
         )}
       </div>
     </>
@@ -364,122 +367,85 @@ function ItemList({
   )
 }
 
-/** 单数值终结槽（征兵/分配）：带可用上限、默认填满、超界钳制/禁用。 */
+/** 数量/交易/随军粮草共用输入骨架；交易初值 0，其余默认填满，回退重挂载时恢复原生命周期。 */
 function AmountInput({
   draft,
   fire,
-  max,
+  max: initialMax,
   min,
+  sellMax = 0,
 }: {
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
   readonly max: number
   readonly min: number
+  readonly sellMax?: number
 }) {
-  const [n, setN] = useState(String(max))
-  const clamped = Math.max(min, Math.min(max, Math.floor(Number(n) || 0)))
-  const action = draftToAction(advanceDraft(draft, { slot: 'amount', amount: clamped }))
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="text-xs text-muted-foreground">
-        可用上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
-      </div>
-      <div className="shanhe-number-row">
-        <NumberStepper aria-label="数量" min={min} max={max} value={n} onValueChange={setN} />
-        <SubmitAction action={action} fire={fire}>
-          执行（{clamped}）
-        </SubmitAction>
-      </div>
-    </div>
-  )
-}
-
-/** 交易（买/卖 + 数量）：上限随买卖切换重算，默认填满。 */
-function TradeInputs({
-  draft,
-  fire,
-  buyMax,
-  sellMax,
-}: {
-  readonly draft: Extract<CommandDraft, { kind: 'collect' }>
-  readonly fire: (a: Action) => void
-  readonly buyMax: number
-  readonly sellMax: number
-}) {
+  const trading = draft.awaiting === 'trade-args'
+  const provisions = draft.awaiting === 'provisions'
   const [mode, setMode] = useState<'buy' | 'sell'>('buy')
-  const [n, setN] = useState('0')
-  const max = mode === 'buy' ? buyMax : sellMax
-  const clamped = Math.max(0, Math.min(max, Math.floor(Number(n) || 0)))
-  const pick = (m: 'buy' | 'sell') => setMode(m)
-  const action = draftToAction(advanceDraft(draft, { slot: 'trade-args', mode, amount: clamped }))
+  const [n, setN] = useState(trading ? '0' : String(initialMax))
+  const max = trading && mode === 'sell' ? sellMax : initialMax
+  const clamped = clampAmount(n, min, max)
+  const input = trading
+    ? { slot: 'trade-args' as const, mode, amount: clamped }
+    : provisions
+      ? { slot: 'provisions' as const, provisions: clamped }
+      : { slot: 'amount' as const, amount: clamped }
+  const action = draftToAction(advanceDraft(draft, input))
+  const limitLabel = trading
+    ? `可${mode === 'buy' ? '买' : '卖'}上限`
+    : provisions
+      ? '随军粮草上限'
+      : '可用上限'
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-1">
-        <Button
-          size="sm"
-          variant={mode === 'buy' ? 'default' : 'outline'}
-          onClick={() => pick('buy')}
-        >
-          买入
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === 'sell' ? 'default' : 'outline'}
-          onClick={() => pick('sell')}
-        >
-          卖出
-        </Button>
-      </div>
+      {trading && (
+        <div className="flex gap-1">
+          {(
+            [
+              ['buy', '买入'],
+              ['sell', '卖出'],
+            ] as const
+          ).map(([value, label]) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={mode === value ? 'default' : 'outline'}
+              onClick={() => setMode(value)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="text-xs text-muted-foreground">
-        可{mode === 'buy' ? '买' : '卖'}上限{' '}
-        <span className="font-medium text-foreground tabular-nums">{max}</span>
+        {limitLabel} <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
       <div className="shanhe-number-row">
         <NumberStepper
-          aria-label="交易数量"
-          min={0}
+          aria-label={trading ? '交易数量' : provisions ? '随军粮草' : '数量'}
+          min={min}
           max={max}
           value={n}
           onValueChange={setN}
-          inputClassName="w-28"
+          {...(trading ? { inputClassName: 'w-28' } : {})}
         />
         <SubmitAction action={action} fire={fire}>
-          执行（{clamped}）
+          {provisions ? '出征（' : '执行（'}
+          {clamped}）
         </SubmitAction>
       </div>
     </div>
   )
 }
 
-/** 出征随军粮草：上限 = 本城城粮，默认填满。 */
-function ProvisionsInput({
-  draft,
-  fire,
-  max,
-}: {
-  readonly draft: Extract<CommandDraft, { kind: 'collect' }>
-  readonly fire: (a: Action) => void
-  readonly max: number
-}) {
-  const [n, setN] = useState(String(max))
-  const clamped = Math.max(1, Math.min(max, Math.floor(Number(n) || 0)))
-  const action = draftToAction(advanceDraft(draft, { slot: 'provisions', provisions: clamped }))
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="text-xs text-muted-foreground">
-        随军粮草上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
-      </div>
-      <div className="shanhe-number-row">
-        <NumberStepper aria-label="随军粮草" min={1} max={max} value={n} onValueChange={setN} />
-        <SubmitAction action={action} fire={fire}>
-          出征（{clamped}）
-        </SubmitAction>
-      </div>
-    </div>
-  )
+/** 输入字符串在提交时取整数并钳制；min > max 时也保留旧表单的 min 优先行为。 */
+function clampAmount(value: string, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.floor(Number(value) || 0)))
 }
 
-/** 输送三数（粮/金/兵）：各栏带上限、默认填满；面板直接组装 transport action。 */
+/** 输送三数（粮/金/兵）：各栏带上限、默认 0；面板直接组装 transport action。 */
 function TransportInputs({
   draft,
   fire,
@@ -493,56 +459,37 @@ function TransportInputs({
   readonly goldMax: number
   readonly troopsMax: number
 }) {
-  const [food, setFood] = useState('0')
-  const [gold, setGold] = useState('0')
-  const [troops, setTroops] = useState('0')
-  const clamp = (v: string, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)))
-  const action: Action | null =
-    draft.officerId === undefined || draft.targetCityId === undefined
-      ? null
-      : {
-          type: 'transport',
-          officerId: draft.officerId,
-          targetCityId: draft.targetCityId,
-          food: clamp(food, foodMax),
-          gold: clamp(gold, goldMax),
-          troops: clamp(troops, troopsMax),
-        }
+  const [values, setValues] = useState({ food: '0', gold: '0', troops: '0' })
+  const resources = [
+    ['food', '粮', foodMax],
+    ['gold', '金', goldMax],
+    ['troops', '兵', troopsMax],
+  ] as const
+  const action = draftToAction({
+    ...draft,
+    food: clampAmount(values.food, 0, foodMax),
+    gold: clampAmount(values.gold, 0, goldMax),
+    troops: clampAmount(values.troops, 0, troopsMax),
+  })
   return (
     <div className="flex flex-col gap-2">
-      <NumberRow label="粮" value={food} max={foodMax} onChange={setFood} />
-      <NumberRow label="金" value={gold} max={goldMax} onChange={setGold} />
-      <NumberRow label="兵" value={troops} max={troopsMax} onChange={setTroops} />
+      {resources.map(([key, label, max]) => (
+        <div className="shanhe-number-row text-sm" key={key}>
+          <span className="w-4">{label}</span>
+          <NumberStepper
+            aria-label={`${label}输送数量`}
+            min={0}
+            max={max}
+            value={values[key]}
+            onValueChange={(value) => setValues((current) => ({ ...current, [key]: value }))}
+            inputClassName="w-28"
+          />
+          <span className="text-xs text-muted-foreground">/ {max}</span>
+        </div>
+      ))}
       <SubmitAction action={action} fire={fire}>
         输送
       </SubmitAction>
-    </div>
-  )
-}
-
-function NumberRow({
-  label,
-  value,
-  max,
-  onChange,
-}: {
-  readonly label: string
-  readonly value: string
-  readonly max: number
-  readonly onChange: (v: string) => void
-}) {
-  return (
-    <div className="shanhe-number-row text-sm">
-      <span className="w-4">{label}</span>
-      <NumberStepper
-        aria-label={`${label}输送数量`}
-        min={0}
-        max={max}
-        value={value}
-        onValueChange={onChange}
-        inputClassName="w-28"
-      />
-      <span className="text-xs text-muted-foreground">/ {max}</span>
     </div>
   )
 }

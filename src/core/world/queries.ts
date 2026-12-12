@@ -90,50 +90,73 @@ export function itemsInCity(state: GameState, cityId: CityId): Item[] {
 }
 
 /** 取归属某武将的道具（按 holder 派生），按装备先后 equipSeq 升序返回。 */
+const equipmentCache = new WeakMap<GameState['items'], Map<OfficerId, Item[]>>()
+
 export function itemsOfOfficer(state: GameState, officerId: OfficerId): Item[] {
-  return Object.values(state.items)
-    .filter((i) => i.holder?.kind === 'officer' && i.holder.officerId === officerId)
-    .sort((a, b) => {
-      const sa = a.holder?.kind === 'officer' ? a.holder.equipSeq : 0
-      const sb = b.holder?.kind === 'officer' ? b.holder.equipSeq : 0
-      return sa - sb
-    })
-}
-
-/**
- * 有效武将（派生）：force/intel 叠加所持道具加成之和，其余字段原样。
- * 所有用到武力/智力的公式都应取此值——道具加成的唯一收敛处。
- */
-export function effectiveOfficer(state: GameState, officerId: OfficerId): Officer {
-  const officer = state.officers[officerId]!
-  const items = itemsOfOfficer(state, officerId)
-  if (items.length === 0) return officer
-  const force = officer.force + items.reduce((s, i) => s + i.forceBonus, 0)
-  const intelligence = officer.intelligence + items.reduce((s, i) => s + i.intelBonus, 0)
-  return { ...officer, force, intelligence }
-}
-
-/**
- * 有效兵种（派生，不写回 Officer）：以基础兵种为起点，按所持道具装备先后（equipSeq 升序）
- * 逐件应用其改兵种结果，合法的后者覆盖前者。门槛取 effectiveOfficer 的有效武力/智力
- * （含该武将所持全部道具加成，包括被判定的这件），故没收道具会使兵种回退。
- */
-export function effectiveTroopType(state: GameState, officerId: OfficerId): TroopType {
-  const eff = effectiveOfficer(state, officerId)
-  let current = eff.troopType
-  for (const item of itemsOfOfficer(state, officerId)) {
-    const next = resolveOverride(item.troopTypeOverride, eff.force, eff.intelligence)
-    if (next !== null) current = next
+  let index = equipmentCache.get(state.items)
+  if (!index) {
+    index = new Map()
+    for (const item of Object.values(state.items)) {
+      if (item.holder?.kind !== 'officer') continue
+      const id = item.holder.officerId
+      const items = index.get(id) ?? []
+      items.push(item)
+      index.set(id, items)
+    }
+    for (const items of index.values())
+      items.sort(
+        (a, b) =>
+          (a.holder?.kind === 'officer' ? a.holder.equipSeq : 0) -
+          (b.holder?.kind === 'officer' ? b.holder.equipSeq : 0)
+      )
+    equipmentCache.set(state.items, index)
   }
-  return current
+  // 返回独立数组，调用者排序/筛选不会污染共享索引。
+  return [...(index.get(officerId) ?? [])]
 }
 
-/** 移动力（派生，仅展示）= 有效兵种基础移动力 + 所持道具移动力加成之和。 */
-export function officerMovement(state: GameState, officerId: OfficerId): number {
+type OfficerStats = { officer: Officer; troopType: TroopType; movement: number }
+const statsCache = new WeakMap<Officer, WeakMap<GameState['items'], OfficerStats>>()
+
+/** 装备和武将均不可变；按两者引用复用，既不持久化也不污染 GameState。 */
+function officerStats(state: GameState, officerId: OfficerId): OfficerStats {
+  const source = state.officers[officerId]!
+  let cache = statsCache.get(source)
+  if (!cache) {
+    cache = new WeakMap()
+    statsCache.set(source, cache)
+  }
+  const cached = cache.get(state.items)
+  if (cached) return cached
   const items = itemsOfOfficer(state, officerId)
-  const bonus = items.reduce((sum, i) => sum + i.movementBonus, 0)
-  return BASE_MOVEMENT[effectiveTroopType(state, officerId)] + bonus
+  let force = source.force,
+    intelligence = source.intelligence,
+    movementBonus = 0
+  for (const item of items) {
+    force += item.forceBonus
+    intelligence += item.intelBonus
+    movementBonus += item.movementBonus
+  }
+  const officer = items.length ? { ...source, force, intelligence } : source
+  let troopType = source.troopType
+  for (const item of items) {
+    const next = resolveOverride(item.troopTypeOverride, force, intelligence)
+    if (next !== null) troopType = next
+  }
+  const stats = { officer, troopType, movement: BASE_MOVEMENT[troopType] + movementBonus }
+  cache.set(state.items, stats)
+  return stats
 }
+
+/** 有效武力/智力；装备加成不写回基础武将。 */
+export const effectiveOfficer = (state: GameState, id: OfficerId): Officer =>
+  officerStats(state, id).officer
+/** 按装备先后覆盖兵种，玄/极门槛读取全部装备的有效属性。 */
+export const effectiveTroopType = (state: GameState, id: OfficerId): TroopType =>
+  officerStats(state, id).troopType
+/** 有效兵种基础移动力加装备移动力。 */
+export const officerMovement = (state: GameState, id: OfficerId): number =>
+  officerStats(state, id).movement
 
 /** 武将忠诚（派生）：君主（lordId===自身）恒 LOYALTY_MAX，否则取存储值。 */
 export function officerLoyalty(state: GameState, officerId: OfficerId): number {

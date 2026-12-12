@@ -21,16 +21,66 @@ export interface FeedbackContext {
   readonly itemNames: Readonly<Record<number, string>>
 }
 
-function feedbackContext(before: GameState, after: GameState): FeedbackContext {
-  const officers = Object.values({ ...after.officers, ...before.officers })
-  const cities = Object.values({ ...after.cities, ...before.cities })
+/** 只快照本批反馈引用的身份；before 优先，after 补充新实体。 */
+function feedbackContext(
+  before: GameState,
+  after: GameState,
+  items: readonly FeedbackItem[]
+): FeedbackContext {
+  const officerIds = new Set<number>(),
+    cityIds = new Set<number>(),
+    itemIds = new Set<number>()
+  for (const { payload } of items) {
+    const value =
+      payload.kind === 'event'
+        ? payload.event
+        : payload.kind === 'issued'
+          ? payload.action
+          : payload.command
+    if (!value) continue
+    for (const [key, id] of Object.entries(value)) {
+      if (key === 'officerIds') (id as readonly number[]).forEach((n) => officerIds.add(n))
+      else if (typeof id === 'number') {
+        if (key === 'cityId' || key === 'targetCityId') cityIds.add(id)
+        else if (key === 'itemId') itemIds.add(id)
+        else if (
+          [
+            'officerId',
+            'targetId',
+            'targetOfficerId',
+            'captiveId',
+            'attackerId',
+            'defenderId',
+            'fromLordId',
+            'toLordId',
+            'lordId',
+            'oldLordId',
+            'newLordId',
+            'reporterId',
+          ].includes(key)
+        )
+          officerIds.add(id)
+      }
+    }
+  }
+  const officers = [...officerIds].flatMap((id) => {
+    const officer = before.officers[id] ?? after.officers[id]
+    return officer ? [[id, { name: officer.name, lordId: officer.lordId }]] : []
+  })
+  const cities = [...cityIds].flatMap((id) => {
+    const city = before.cities[id] ?? after.cities[id]
+    return city ? [city] : []
+  })
   return {
     playerLordId: before.playerLordId,
-    officers: Object.fromEntries(officers.map((o) => [o.id, { name: o.name, lordId: o.lordId }])),
-    cityNames: Object.fromEntries(cities.map((c) => [c.id, c.name])),
-    cityLords: Object.fromEntries(cities.map((c) => [c.id, c.lordId])),
+    officers: Object.fromEntries(officers),
+    cityNames: Object.fromEntries(cities.map((city) => [city.id, city.name])),
+    cityLords: Object.fromEntries(cities.map((city) => [city.id, city.lordId])),
     itemNames: Object.fromEntries(
-      Object.values({ ...after.items, ...before.items }).map((i) => [i.id, i.name])
+      [...itemIds].flatMap((id) => {
+        const item = before.items[id] ?? after.items[id]
+        return item ? [[id, item.name]] : []
+      })
     ),
   }
 }
@@ -107,21 +157,19 @@ export function createGameStore(options: CreateGameStoreOptions = {}): StoreApi<
       const { game, config, feedback } = get()
       const before = requireGame(game)
       const result = applyWithEvents(before, action, config)
-      const context = feedbackContext(before, result.state)
-      if (result.ok) {
-        set({
-          game: result.state,
-          feedback: [
-            ...feedback,
-            ...[issuedItem(action), ...result.events.map(eventItem)].map((item) => ({
-              ...item,
-              context,
-            })),
-          ],
-        })
-      } else {
-        set({ feedback: [...feedback, { ...failureItem(action, result.reason!), context }] })
+      // 战斗演出由调用者直接消费返回值，不进入经营消息队列。
+      if (action.type === 'battle') {
+        if (result.ok) set({ game: result.state })
+        return result
       }
+      const items = result.ok
+        ? [issuedItem(action), ...result.events.map(eventItem)]
+        : [failureItem(action, result.reason!)]
+      const context = feedbackContext(before, result.state, items)
+      set({
+        ...(result.ok && { game: result.state }),
+        feedback: [...feedback, ...items.map((item) => ({ ...item, context }))],
+      })
       return result
     },
     canDispatch(action) {

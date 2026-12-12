@@ -383,3 +383,35 @@ describe('defendingOfficers（守军：在城·本势力·非俘虏·未被占�
     expect(defendingOfficers(s, 2).map((o) => o.id)).toEqual([5])
   })
 })
+
+it('装备派生跨无关状态复用，装备/武将变化后失效，旧快照仍可查询', () => {
+  const original = createInitialState(31)
+  const equipped = giveItem(original, 1, 2)
+  const before = JSON.stringify(equipped)
+  const first = effectiveOfficer(equipped, 2)
+  expect(effectiveOfficer({ ...equipped, month: 2 }, 2)).toBe(first)
+  const changedItem = {
+    ...equipped,
+    items: {
+      ...equipped.items,
+      1: { ...equipped.items[1]!, forceBonus: equipped.items[1]!.forceBonus + 7, movementBonus: 3 },
+    },
+  }
+  expect(effectiveOfficer(changedItem, 2).force).toBe(first.force + 7)
+  expect(officerMovement(changedItem, 2)).toBe(
+    officerMovement(equipped, 2) + 3 - equipped.items[1]!.movementBonus
+  )
+  const leveled = {
+    ...equipped,
+    officers: {
+      ...equipped.officers,
+      2: { ...equipped.officers[2]!, level: equipped.officers[2]!.level + 1 },
+    },
+  }
+  expect(effectiveOfficer(leveled, 2).level).toBe(first.level + 1)
+  expect(effectiveOfficer(equipped, 2)).toBe(first)
+  itemsOfOfficer(equipped, 2).length = 0
+  expect(itemsOfOfficer(equipped, 2).map((item) => item.id)).toEqual([1])
+  expect(itemsOfOfficer(equipped, 9999)).toEqual([])
+  expect(JSON.stringify(equipped)).toBe(before)
+})

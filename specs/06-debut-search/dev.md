@@ -267,3 +267,11 @@ core 全程红绿循环（CONSTITUTION 默认）；UI/store/AI 不在本切片�
 - `30000` 城金/城粮上限目前仅搜寻所得处强制（收税/收粮仍不封顶）——属搜寻规则身份，置 `search.ts`；若日后做全局资源上限再上提。
 - AI 不会主动搜寻（`aiTakeTurn` 仍空步）；占据该城的 AI 可搜寻是规则上的允许，行为留 AI 切片。
 - 在野武将的 `stamina/level/force` 等在招募前无意义（fixture 给占位 mock 值）；招募只改 `lordId`/`loyalty`。
+
+## 28 公共步骤收敛（2026-12-12）
+
+重复的武将存在/占用、本城存在校验前缀与单将扣体力/入队实现收敛到 economy/command.ts；仅复用顺序一致的片段。各 canX/X/executeX 签名、特殊校验、公式、成本、月末效果、事件与 RNG 顺序保持原样。见 [28 开发记录](../28-codebase-simplification/dev.md)。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。

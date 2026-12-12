@@ -5,9 +5,19 @@ import { randInt, pickRandom } from '../shared/rng'
 import { spendFood } from '../world/city'
 import { levelUp, setTroops, troopCapacity } from '../world/officer'
 import { effectiveOfficer, officersInCity } from '../world/queries'
-import { aiServingOfficers, adjacentEnemyCities, busyEnqueueMany } from './ai-shared'
+import { aiServingOfficers, adjacentEnemyCities, busyEnqueue } from './ai-shared'
 
-const MILITARY_ROLL_MAX = 8
+const MILITARY_ROLLS = [
+  null,
+  'refill',
+  'refill',
+  'refill',
+  'refill',
+  'refill',
+  null,
+  'campaign',
+  null,
+] as const
 /** 军备每 3 个月给强化对象升一次级（month % 3 === 0）。 */
 const MILITARY_LEVELUP_PERIOD = 3
 /** 出征命令生成门槛（规则身份，内联常量）：可出征数下限 / 最高兵力下限 / 单次带兵上限。 */
@@ -18,7 +28,7 @@ const MAX_CAMPAIGN_OFFICERS = 10
 /**
  * 军备模块（5.5.4）：先随机选 1 名在任武将为整轮强化对象；若 month%3===0 先升其 1 级。
  * 随后逐人 RandInt(0,8)：1~5 把强化对象兵力补满至有效带兵量上限（不扣金/不动后备兵/不占人/不入队）；
- * 0/6/8 跳过；7=出征本切片 TODO（不产生命令）。
+ * 0/6/8 跳过；7=首名武将尝试出征。
  */
 export function runAiMilitary(state: GameState, cityId: CityId): GameState {
   const serving = aiServingOfficers(state, cityId)
@@ -35,11 +45,11 @@ export function runAiMilitary(state: GameState, cityId: CityId): GameState {
   }
 
   for (let i = 0; i < serving.length; i++) {
-    const [roll, r] = randInt(rng, 0, MILITARY_ROLL_MAX)
+    const [roll, r] = randInt(rng, 0, MILITARY_ROLLS.length - 1)
     rng = r
-    if (roll >= 1 && roll <= 5) next = refill(next, target.id)
+    if (MILITARY_ROLLS[roll] === 'refill') next = refill(next, target.id)
     // 出征仅本模块第 1 次遍历（i===0）尝试，后续武将的 roll===7 直接跳过（每城每月至多一次出征尝试）。
-    else if (roll === 7 && i === 0) {
+    else if (MILITARY_ROLLS[roll] === 'campaign' && i === 0) {
       const [s2, r2] = tryCampaign(next, cityId, rng)
       next = s2
       rng = r2
@@ -80,7 +90,7 @@ function tryCampaign(state: GameState, cityId: CityId, rng: Rng): readonly [Game
     cities: { ...state.cities, [cityId]: spendFood(city, provisions) },
   }
   return [
-    busyEnqueueMany(withFood, officerIds, {
+    busyEnqueue(withFood, {
       type: 'campaign',
       officerIds,
       targetCityId,

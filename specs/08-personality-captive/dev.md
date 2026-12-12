@@ -243,3 +243,7 @@ core 全程红绿循环（CONSTITUTION 默认）；本切片不涉 store/ui/AI�
 - 处斩被俘君主仅删除该武将，不触发重选君主/全局胜负（重选只在「君主被俘」时触发，删除是另一事实）；统一全国胜负判定不在本切片。
 - `pickRandomCity` 确定性依赖 `Object.keys(state.cities)` 插入序稳定（fixture 按 `CITY_SEEDS` 序插入，稳定）；与 06 `runDebuts` 同一约束。
 - store/ui 尚未存在，归属校验为文档约定；UI 下令入口（选俘虏/执行人/目标、性格展示）留 UI 切片。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。

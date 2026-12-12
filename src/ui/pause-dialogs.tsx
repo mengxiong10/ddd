@@ -5,6 +5,8 @@ import {
   successionCandidates,
   effectiveOfficer,
   defendingOfficers,
+  recommendedDefenderIds,
+  MAX_BATTLE_UNITS,
   governorOf,
   type CityId,
   type OfficerId,
@@ -19,8 +21,6 @@ import {
 import { Button } from './components/ui/button'
 import { Checkbox } from './components/ui/checkbox'
 import { Badge } from './components/ui/badge'
-
-const MAX_DEFENDERS = 10
 
 /** 玩家君主遭劫 → 拥立新君（强制模态、必选其一、无取消）。 */
 function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
@@ -81,21 +81,6 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
   )
 }
 
-/** 推荐守军：太守领衔 + 其余兵力降序，限 10。 */
-function recommendedDefenders(
-  game: ReturnType<typeof useCurrentGame>,
-  cityId: CityId
-): readonly OfficerId[] {
-  const pool = defendingOfficers(game, cityId)
-  const gov = governorOf(game, cityId)
-  const lead = gov && pool.some((o) => o.id === gov.id) ? [gov.id] : []
-  const rest = pool
-    .filter((o) => o.id !== gov?.id)
-    .sort((a, b) => b.troops - a.troops || a.id - b.id)
-    .map((o) => o.id)
-  return [...lead, ...rest].slice(0, MAX_DEFENDERS)
-}
-
 /** AI 进攻我方城 → 选守军（默认勾选推荐守军，可增删；出战 / 弃守）。 */
 function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
   const game = useCurrentGame()
@@ -103,7 +88,7 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
   const candidates = defendingOfficers(game, targetCityId)
   const gov = governorOf(game, targetCityId)
   const [picked, setPicked] = useState<readonly OfficerId[]>(() =>
-    recommendedDefenders(game, targetCityId)
+    recommendedDefenderIds(game, targetCityId)
   )
   const toggle = (id: OfficerId) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
@@ -125,7 +110,7 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
           </DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          选择出战守军（最多 {MAX_DEFENDERS}），已选 {picked.length}/{MAX_DEFENDERS}
+          选择出战守军（最多 {MAX_BATTLE_UNITS}），已选 {picked.length}/{MAX_BATTLE_UNITS}
         </p>
         <div className="shanhe-council-list">
           {candidates.map((o) => (
@@ -135,7 +120,7 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
             >
               <Checkbox
                 checked={picked.includes(o.id)}
-                disabled={!picked.includes(o.id) && picked.length >= MAX_DEFENDERS}
+                disabled={!picked.includes(o.id) && picked.length >= MAX_BATTLE_UNITS}
                 onCheckedChange={() => toggle(o.id)}
               />
               <span className="flex flex-1 items-center gap-2 text-sm">

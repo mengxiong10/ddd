@@ -203,3 +203,7 @@ export type Action =
 - **同月多支出征 + 玩家君主被俘**：`chooseSuccessor` 续跑 `advanceCampaigns` 可能再进下一场战斗（再设 `activeBattle`），可重入正确；连锁基于当时状态、沿用既有边界。
 - **战死掉落 2 槽道具入城顺序**：按 `itemsOfOfficer`（equipSeq 升序）遍历入城，holder 改城即可，顺序无下游依赖。
 - **`pendingSuccession` 进存档**：挂起中存档可恢复，属可接受的状态膨胀（同 `activeBattle`）。
+
+## 30 接口与查询收敛（2026-12-12）
+
+resumeMonth/chooseSuccessor 自报告 CommandResult。resumeMonth 无战斗可续跑仍返回成功 no-op，保留原行为。 详见 [30 实施记录](../30-core-store-ui-refactor/dev.md)。

@@ -2,13 +2,28 @@ import type { GameState, PendingCommand } from '../game-state'
 import type { CityId, OfficerId } from '../shared/ids'
 import type { Rng } from '../shared/rng'
 import { randInt, pickRandom } from '../shared/rng'
-import { captivesInCity, isCaptive } from '../world/queries'
-import { isEnemyServingNonLord, isInstigateTarget } from '../economy/diplomacy'
-import { behead } from '../economy/captive'
+import { captivesInCity } from '../world/queries'
+import { DIPLOMACY } from '../economy/diplomacy'
+import { removeCaptive } from '../economy/captive'
 import { aiServingOfficers, busyEnqueue, byId } from './ai-shared'
 
 const DIPLO_ROLL_MAX = 7
-type EnqueueDiploType = 'entice' | 'alienate' | 'instigate' | 'induce'
+type EnqueueDiploType = keyof typeof DIPLOMACY
+
+type CaptiveAction = (
+  state: GameState,
+  cityId: CityId,
+  lordId: OfficerId,
+  rng: Rng
+) => readonly [GameState, Rng]
+const DIPLOMACY_ROLLS: Partial<Record<number, CaptiveAction | EnqueueDiploType>> = {
+  0: suborn,
+  1: (s, city, _lord, rng) => behave(s, city, rng),
+  3: 'alienate',
+  4: 'entice',
+  5: 'instigate',
+  6: 'induce',
+}
 
 /**
  * 外交模块（5.5.3）：对在任武将（id 升序）逐人 RandInt(0,7) 分派。
@@ -24,24 +39,22 @@ export function runAiDiplomacy(state: GameState, cityId: CityId): GameState {
   for (const o of serving) {
     const [roll, r1] = randInt(rng, 0, DIPLO_ROLL_MAX)
     rng = r1
-    const step = ((): readonly [GameState, Rng] => {
-      switch (roll) {
-        case 0:
-          return suborn(next, cityId, lordId, rng)
-        case 1:
-          return behave(next, cityId, rng)
-        case 3:
-          return enqueuePool(next, o.id, rng, enemyServing(next, lordId), 'alienate')
-        case 4:
-          return enqueuePool(next, o.id, rng, enemyServing(next, lordId), 'entice')
-        case 5:
-          return enqueuePool(next, o.id, rng, instigateTargets(next, lordId), 'instigate')
-        case 6:
-          return enqueuePool(next, o.id, rng, enemyLords(next, lordId), 'induce')
-        default:
-          return [next, rng] // 2/7：跳过
-      }
-    })()
+    const entry = DIPLOMACY_ROLLS[roll]
+    const step =
+      typeof entry === 'function'
+        ? entry(next, cityId, lordId, rng)
+        : entry
+          ? enqueuePool(
+              next,
+              o.id,
+              rng,
+              Object.values(next.officers)
+                .filter((target) => DIPLOMACY[entry].target(next, lordId, target.id))
+                .sort(byId)
+                .map((target) => target.id),
+              entry
+            )
+          : ([next, rng] as const)
     next = step[0]
     rng = step[1]
   }
@@ -62,12 +75,12 @@ function suborn(
   return [{ ...state, officers: { ...state.officers, [cap.id]: officer } }, next]
 }
 
-/** 即时处斩：随机选本城俘虏并删除（复用 behead，道具退城）。无俘虏跳过。 */
+/** 即时处斩：随机选本城俘虏并删除（复用 removeCaptive，道具退城）。无俘虏跳过。 */
 function behave(state: GameState, cityId: CityId, rng: Rng): readonly [GameState, Rng] {
   const captives = captivesInCity(state, cityId)
   if (captives.length === 0) return [state, rng]
   const [cap, next] = pickRandom(rng, captives)
-  return [behead(state, cap.id).state, next]
+  return [removeCaptive(state, cap.id), next]
 }
 
 /** 池非空则随机选目标入队对应外交命令（置 busy）；池空跳过。 */
@@ -81,29 +94,5 @@ function enqueuePool(
   if (pool.length === 0) return [state, rng]
   const [target, next] = pickRandom(rng, pool)
   const cmd = { type, officerId, targetOfficerId: target } as PendingCommand
-  return [busyEnqueue(state, officerId, cmd), next]
-}
-
-/** 敌方在任非君主武将池（招揽/离间），id 升序。 */
-function enemyServing(state: GameState, lordId: OfficerId): OfficerId[] {
-  return Object.values(state.officers)
-    .filter((o) => isEnemyServingNonLord(state, lordId, o.id))
-    .sort(byId)
-    .map((o) => o.id)
-}
-
-/** 敌方太守（非君主）池（策反），id 升序。 */
-function instigateTargets(state: GameState, lordId: OfficerId): OfficerId[] {
-  return Object.values(state.officers)
-    .filter((o) => isInstigateTarget(state, lordId, o.id))
-    .sort(byId)
-    .map((o) => o.id)
-}
-
-/** 敌方君主池（劝降）：非己方、非俘虏、lordId===自身，id 升序。 */
-function enemyLords(state: GameState, lordId: OfficerId): OfficerId[] {
-  return Object.values(state.officers)
-    .filter((o) => o.lordId === o.id && o.id !== lordId && !isCaptive(state, o.id))
-    .sort(byId)
-    .map((o) => o.id)
+  return [busyEnqueue(state, cmd), next]
 }

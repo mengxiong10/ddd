@@ -1,8 +1,9 @@
+import { applyWithEvents as issueCommand, canApply as checkCommand } from '../game'
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
 import { DEFAULT_CONFIG } from '../shared/config'
 import type { GameState } from '../game-state'
-import { canPlunder, plunder, executePlunder } from './plunder'
+import { executePlunder } from './plunder'
 import { isBusy } from '../world/queries'
 
 const cfg = DEFAULT_CONFIG
@@ -23,24 +24,26 @@ function withOfficer(
 // 诸葛亮：智力 100、武力 50(mock) -> power = 150；粮 +=150×5=750、金 +=150×2=300
 describe('canPlunder 前置校验', () => {
   it('满足条件时通过', () => {
-    expect(canPlunder(createInitialState(1), 2, cfg).ok).toBe(true)
+    expect(checkCommand(createInitialState(1), { type: 'plunder', officerId: 2 }, cfg).ok).toBe(
+      true
+    )
   })
 
   it('武将已占用 -> 拒绝', () => {
     const s = occupy(createInitialState(1), 2)
-    expect(canPlunder(s, 2, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'plunder', officerId: 2 }, cfg).ok).toBe(false)
   })
 
   it('体力 < 12 -> 拒绝', () => {
     const s = withOfficer(createInitialState(1), 2, { stamina: 11 })
-    expect(canPlunder(s, 2, cfg).ok).toBe(false)
+    expect(checkCommand(s, { type: 'plunder', officerId: 2 }, cfg).ok).toBe(false)
   })
 })
 
 describe('plunder 下令（效果延后）', () => {
   it('扣体力 12、占用(入队 plunder)；城/粮/金不变、RNG 不变', () => {
     const s = createInitialState(1)
-    const next = plunder(s, 2, cfg).state
+    const next = issueCommand(s, { type: 'plunder', officerId: 2 }, cfg).state
     expect(next.officers[2]!.stamina).toBe(100 - 12)
     expect(isBusy(next, 2)).toBe(true)
     expect(next.pendingCommands).toEqual([{ type: 'plunder', officerId: 2 }])
@@ -53,8 +56,8 @@ describe('plunder 下令（效果延后）', () => {
   })
 
   it('多次下令按顺序入队', () => {
-    let s = plunder(createInitialState(1), 2, cfg).state
-    s = plunder(s, 3, cfg).state
+    let s = issueCommand(createInitialState(1), { type: 'plunder', officerId: 2 }, cfg).state
+    s = issueCommand(s, { type: 'plunder', officerId: 3 }, cfg).state
     expect(s.pendingCommands).toEqual([
       { type: 'plunder', officerId: 2 },
       { type: 'plunder', officerId: 3 },
@@ -63,7 +66,7 @@ describe('plunder 下令（效果延后）', () => {
 
   it('非法下令 no-op（state 不变、自报告失败 reason）', () => {
     const s = withOfficer(createInitialState(1), 2, { stamina: 11 })
-    const res = plunder(s, 2, cfg)
+    const res = issueCommand(s, { type: 'plunder', officerId: 2 }, cfg)
     expect(res.state).toBe(s)
     expect(res.ok).toBe(false)
     expect(res.reason).toBe('stamina-insufficient')

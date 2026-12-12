@@ -1,3 +1,12 @@
+.shanhe-menu-items,
+.shanhe-form-body,
+.shanhe-dossier-content,
+.shanhe-roster,
+.shanhe-council-list {
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+
 /* 经营卷宗、Portal 军议和全局纸笺共用。样式显式作用到宿主，不依赖 DOM 祖先。 */
 :is(.shanhe-paper, .shanhe-council, .shanhe-message) {
   --color-card: transparent;
@@ -25,15 +34,11 @@
 .shanhe-form > header {
   padding: 0 4px 7px;
   gap: 8px;
-  border-bottom: 1px solid #94703c99;
   font-family: var(--font-display);
 }
 .shanhe-form > header h2 {
   color: #354f43;
   letter-spacing: 0.06em;
-}
-.shanhe-form-body {
-  padding: 10px 12px 4px;
 }
 .shanhe-form-body:has(.shanhe-city-dossier) {
   display: flex;
@@ -110,8 +115,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px 2px 6px;
-  scrollbar-width: thin;
-  scrollbar-color: #a99360 transparent;
 }
 .shanhe-city-treasury {
   display: grid;
@@ -175,8 +178,6 @@
   width: 100%;
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #a99360 transparent;
 }
 .shanhe-officer-table {
   width: 100%;
@@ -357,8 +358,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #a99360 transparent;
 }
 .shanhe-council-candidate {
   display: flex;

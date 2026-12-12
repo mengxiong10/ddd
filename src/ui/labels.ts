@@ -8,7 +8,7 @@ import type {
   Personality,
   Item,
 } from '../store/selectors'
-import type { CommandKind, CommandGroup } from './world/command-draft'
+import type { CommandGroup } from './world/command-draft'
 
 /** UI 中文标签集中地（与 feedback/messages.ts 同属「中文只在 UI」；core/store 仍零中文）。 */
 
@@ -90,31 +90,7 @@ export function personalityLabel(o: Officer): string {
   return table[o.personality as Personality]!
 }
 
-export const COMMAND_LABEL: Record<CommandKind, string> = {
-  reclaim: '开垦',
-  commerce: '招商',
-  patrol: '出巡',
-  govern: '治理',
-  banquet: '宴请',
-  search: '搜寻',
-  plunder: '掠夺',
-  recruit: '征兵',
-  allocate: '分配',
-  trade: '交易',
-  reward: '赏赐',
-  confiscate: '没收',
-  suborn: '招降',
-  behead: '处斩',
-  banish: '流放',
-  entice: '招揽',
-  alienate: '离间',
-  instigate: '策反',
-  induce: '劝降',
-  scout: '侦察',
-  move: '移动',
-  transport: '输送',
-  campaign: '出征',
-}
+export { COMMAND_LABEL } from './world/command-draft'
 
 export const COMMAND_GROUP_LABEL: Record<CommandGroup, string> = {
   develop: '内政',

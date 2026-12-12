@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../world/fixture'
-import { executeAlienate } from '../economy/diplomacy'
+import { executeDiplomacy } from '../economy/diplomacy'
 import { runNonCampaignPending } from './pending'
 import { executeSearch } from '../economy/search'
 import { runDisasters } from '../world/disaster'
@@ -10,7 +10,7 @@ import { DEFAULT_CONFIG } from '../shared/config'
 describe('月末消息保留结算时事实', () => {
   it('离间事件携带本次结算后的忠诚，不依赖整个月结算后的目标', () => {
     const state = createInitialState(1)
-    const result = executeAlienate(state, 1, 7)
+    const result = executeDiplomacy(state, 1, 7, 'alienate')
     const event = result.events.find((e) => e.kind === 'diplomacy-result')
     expect(event).toMatchObject({ targetLoyalty: result.state.officers[7]!.loyalty })
   })

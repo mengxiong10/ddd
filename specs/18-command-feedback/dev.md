@@ -153,3 +153,11 @@ export function apply(state, action, config?): GameState         // = applyWithE
 - **AI 即时作弊效果**（`ai-internal` 直接改状态、不过执行器）天然不产事件——符合"电脑势力通常不展示"，无需特判。
 - **`succession-pending` 的 emit 位**：玩家君主遭劫在 `military/aftermath.resolveStrickenLord` 设 `pendingSuccession`，事件就近在该处 emit；`lord-succeeded` 在 `world/succession.promoteLord`（AI 自动 + 玩家 chooseSuccessor 共用）emit。
 - **PRD 验收措辞**已在上文「验收口径澄清」收窄为运行时反馈串，避免误含中文注释/领域名。
+
+## 29 配置驱动重构（2026-12-12）
+
+本节更新并替代此前逐命令 canX/下令包装及独立成本属性约定：有序 checks/effect/pending/run 同处注册，统一入口预判/执行，固定成本改为 GameConfig.costs[命令] 的 [金钱, 体力]；变量资源沿用领域公式。UI 读取成本一致的上限与命令描述配置，AI 继续走简化下令。原功能、错误优先级和 RNG 行为由冻结回放约束，详见 [29 开发记录](../29-config-driven-refactor/dev.md)。
+
+## 30 接口与查询收敛（2026-12-12）
+
+战斗演出只通过 dispatch 返回值消费，不进入经营反馈队列；经营/系统反馈仍入队。身份快照仅采集本批引用，保留 before 优先和 after 补充，不提前选台词。 详见 [30 实施记录](../30-core-store-ui-refactor/dev.md)。

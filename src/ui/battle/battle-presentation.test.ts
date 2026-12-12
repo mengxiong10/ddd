@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createGameStore } from '../../store/game-store'
 import {
@@ -116,4 +117,33 @@ describe('可组合水岸', () => {
     expect(riverNeighbors(map, { x: 1, y: 1 })).toEqual({ n: true, e: true, s: false, w: false })
     expect(riverNeighbors(map, { x: 1, y: 0 }).n).toBe(true)
   })
+})
+
+it('冻结战斗选项：预览、MP、状态和技能目标保持一致', () => {
+  const { game, battle } = encounter()
+  const officers = { ...game.officers, 4: { ...game.officers[4]!, personalSkills: [1, 3, 22, 30] } }
+  const result = []
+  for (const status of ['normal', 'sealed', 'rooted', 'confused', 'stone', 'dead'] as const) {
+    for (const mp of [0, 100]) {
+      for (const moveTo of [undefined, { x: 4, y: 3 }, { x: 31, y: 31 }]) {
+        const b = { ...battle, units: { ...battle.units, 4: { ...battle.units[4]!, status, mp } } }
+        const g = { ...game, officers }
+        const draft = { kind: 'unit', officerId: 4, ...(moveTo ? { moveTo } : {}) } as const
+        result.push({
+          status,
+          mp,
+          moveTo,
+          skills: skillChoices(g, b, draft).map(({ def, ...choice }) => ({
+            id: def.id,
+            ...choice,
+          })),
+          attack: validTargets(g, b, { ...draft, kind: 'attack' }),
+          cast: [1, 3, 22, 30].map((skillId) =>
+            validTargets(g, b, { ...draft, kind: 'cast', skillId })
+          ),
+        })
+      }
+    }
+  }
+  expect(createHash('sha256').update(JSON.stringify(result)).digest('hex')).toMatchSnapshot()
 })

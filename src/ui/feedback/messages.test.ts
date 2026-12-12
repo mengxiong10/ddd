@@ -246,3 +246,60 @@ describe('原版经营消息', () => {
     expect(feedbackMessages(eventItem({ ...event, cityLordId: 6 }), game)).toEqual([])
   })
 })
+
+it('按引用快照与原全量身份快照产生相同历史消息（包含删除与月末易主）', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.25)
+  for (let seed = 1; seed <= 8; seed++) {
+    const initial = createInitialState(seed)
+    const store = createGameStore({
+      initialGame: {
+        ...initial,
+        officers: {
+          ...initial.officers,
+          7: { ...initial.officers[7]!, cityId: 1 },
+        },
+      },
+    })
+    for (const action of [
+      { type: 'behead', captiveId: 7 },
+      { type: 'reclaim', officerId: 2 },
+      { type: 'search', officerId: 3 },
+      { type: 'plunder', officerId: 4 },
+      { type: 'reward', officerId: 5, itemId: 1 },
+      { type: 'move', officerId: 5, targetCityId: 3 },
+      { type: 'endMonth' },
+    ] satisfies Action[]) {
+      store.getState().clearFeedback()
+      const before = store.getState().game!
+      const after = store.getState().dispatch(action).state
+      const officers = Object.values({ ...after.officers, ...before.officers })
+      const cities = Object.values({ ...after.cities, ...before.cities })
+      const full = {
+        playerLordId: before.playerLordId,
+        officers: Object.fromEntries(
+          officers.map((o) => [o.id, { name: o.name, lordId: o.lordId }])
+        ),
+        cityNames: Object.fromEntries(cities.map((c) => [c.id, c.name])),
+        cityLords: Object.fromEntries(cities.map((c) => [c.id, c.lordId])),
+        itemNames: Object.fromEntries(
+          Object.values({ ...after.items, ...before.items }).map((i) => [i.id, i.name])
+        ),
+      }
+      // 显示时实体已改名/易主，仍必须使用派发时身份。
+      const later = {
+        ...after,
+        officers: Object.fromEntries(
+          Object.values(after.officers).map((o) => [o.id, { ...o, name: '后来姓名', lordId: null }])
+        ),
+        cities: Object.fromEntries(
+          Object.values(after.cities).map((c) => [c.id, { ...c, name: '后来城名' }])
+        ),
+      }
+      for (const item of store.getState().feedback) {
+        expect(feedbackMessages(item, later)).toEqual(
+          feedbackMessages({ ...item, context: full }, later)
+        )
+      }
+    }
+  }
+})

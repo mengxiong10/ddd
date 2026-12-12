@@ -188,8 +188,8 @@ export const lift =
 
 /**
  * 下令结果（`18-command-feedback` 接口统一）：校验结果（ok/reason）与 状态/事件 并列。
- * 每个下令函数 X **自报告**——把内部本就计算的 canX 结果一并带出，使外层一次调用即得 ok/reason/state/events，
- * 校验只在 X 内跑一次。与 WithEvents<S> 并列（events 仍不进 GameState）。
+ * 统一经营执行器把检查结果一并带出，使外层一次调用即得 ok/reason/state/events，
+ * 真实下令只运行一次检查。与 WithEvents<S> 并列（events 仍不进 GameState）。
  */
 export type WithCheck<S> = CommandCheck & WithEvents<S>
 
@@ -200,7 +200,7 @@ export const commandOk = <S>(state: S, events: readonly OutcomeEvent[] = []): Wi
   events,
 })
 
-/** 自报告失败：带出 canX 的 check（含 reason）、state 不变、无事件。 */
+/** 自报告失败：带出失败 check（含 reason）、state 不变、无事件。 */
 export const commandFail = <S>(check: CommandCheck, state: S): WithCheck<S> => ({
   ...check,
   state,
