@@ -1,11 +1,14 @@
 import type {
   Action,
+  GameState,
   CommandCheck,
   OfficerId,
   CityId,
   ItemId,
   TradeMode,
 } from '../../store/selectors'
+
+import { isBusy, isCaptive, isEnemyServingNonLord, isInstigateTarget } from '../../store/selectors'
 
 /**
  * 命令优先草稿（本地纯状态机，零规则，`21-main-flow-ui`）：选中我方城 → 点一条命令 →
@@ -240,7 +243,45 @@ export function validTargetCityIds(
   })
 }
 
-/** 可被「上一步」清空的草稿数据字段（不含 kind/command/awaiting）。 */
+/** 名册只按占用和俘虏过滤；资源、体力及其它执行条件留到下令时校验。 */
+export function canSelectExecutor(
+  game: GameState,
+  command: CommandKind,
+  officerId: OfficerId
+): boolean {
+  const officer = game.officers[officerId]
+  if (!officer || officer.cityId === null || isCaptive(game, officerId)) return false
+  return command === 'reward' || command === 'confiscate' || !isBusy(game, officerId)
+}
+
+/** 外交列表按目标身份分类，不用包含金钱、体力、势力规模的完整命令校验过滤。 */
+export function isSelectableDiplomacyTarget(
+  game: GameState,
+  command: CommandKind,
+  executorId: OfficerId,
+  targetId: OfficerId
+): boolean {
+  const executor = game.officers[executorId]
+  const target = game.officers[targetId]
+  if (!executor || !target || target.cityId === null) return false
+  switch (command) {
+    case 'entice':
+    case 'alienate':
+      return isEnemyServingNonLord(game, executor.lordId, targetId)
+    case 'instigate':
+      return isInstigateTarget(game, executor.lordId, targetId)
+    case 'induce':
+      return (
+        target.lordId === target.id &&
+        target.lordId !== executor.lordId &&
+        !isCaptive(game, targetId)
+      )
+    default:
+      return false
+  }
+}
+
+/** 回退时清空下游槽，保留当前槽输入供玩家修改。 */
 type ClearKey =
   | 'officerId'
   | 'targetCityId'
@@ -252,7 +293,7 @@ type ClearKey =
   | 'tradeMode'
   | 'provisions'
 
-/** 每个收集槽回退时应清空的字段。 */
+/** 每个槽对应的数据字段。 */
 const SLOT_CLEARS: Record<DraftSlot, readonly ClearKey[]> = {
   executor: ['officerId'],
   'target-city': ['targetCityId'],
@@ -265,7 +306,7 @@ const SLOT_CLEARS: Record<DraftSlot, readonly ClearKey[]> = {
   provisions: ['provisions'],
 }
 
-/** 上一步：退回上一收集槽并清空该槽已填值；已在首槽则回命令面板。 */
+/** 上一步：保留退回槽的输入，仅清空下游，避免复用旧目标/数量误下令。 */
 export function stepBack(draft: CommandDraft): CommandDraft {
   if (draft.kind !== 'collect') return draft
   const seq = SLOTS[draft.command]
@@ -273,7 +314,9 @@ export function stepBack(draft: CommandDraft): CommandDraft {
   if (idx <= 0) return { kind: 'pick-command' }
   const prev = seq[idx - 1]!
   const next = { ...draft, awaiting: prev }
-  for (const k of SLOT_CLEARS[prev]) delete next[k]
+  for (const slot of seq.slice(idx)) {
+    for (const k of SLOT_CLEARS[slot]) delete next[k]
+  }
   return next
 }
 

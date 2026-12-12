@@ -24,6 +24,7 @@ export {
   isCaptive,
   defendingOfficers,
 } from '../core/world/queries'
+export { isEnemyServingNonLord, isInstigateTarget } from '../core/economy/diplomacy'
 export { successionCandidates } from '../core/world/succession'
 export { troopCapacity } from '../core/world/officer'
 // 数值命令的可用上限（与 canX 校验同源；UI 据此设输入 max / 默认值）。

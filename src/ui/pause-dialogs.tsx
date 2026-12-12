@@ -29,7 +29,14 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
   const candidates = successionCandidates(game, lordId)
   return (
     <Dialog open>
-      <DialogContent showClose={false}>
+      <DialogContent
+        showClose={false}
+        className="shanhe-council"
+        overlayClassName="shanhe-council-overlay"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display">
             <Crown className="size-5 text-gold" />
@@ -39,15 +46,15 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
         <p className="text-sm text-muted-foreground">
           君主 {game.officers[lordId]?.name ?? lordId} 遭劫，择一继位：
         </p>
-        <div className="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+        <div className="shanhe-council-list">
           {candidates.map((o) => {
             const eff = effectiveOfficer(game, o.id)
             const isGov = governorOf(game, o.cityId ?? -1)?.id === o.id
             return (
-              <Button
+              <button
+                type="button"
                 key={o.id}
-                variant="outline"
-                className="h-auto justify-between py-2"
+                className="shanhe-council-candidate"
                 onClick={() => dispatch({ type: 'chooseSuccessor', officerId: o.id })}
               >
                 <span className="flex items-center gap-2 font-medium">
@@ -64,7 +71,7 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
                     {eff.intelligence}
                   </span>
                 </span>
-              </Button>
+              </button>
             )
           })}
           {candidates.length === 0 && <p className="text-sm">已无可立之人，势力将灭亡。</p>}
@@ -103,7 +110,14 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
 
   return (
     <Dialog open>
-      <DialogContent showClose={false}>
+      <DialogContent
+        showClose={false}
+        className="shanhe-council"
+        overlayClassName="shanhe-council-overlay"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display">
             <ShieldAlert className="size-5 text-destructive" />
@@ -113,11 +127,11 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
         <p className="text-sm text-muted-foreground">
           选择出战守军（最多 {MAX_DEFENDERS}），已选 {picked.length}/{MAX_DEFENDERS}
         </p>
-        <div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+        <div className="shanhe-council-list">
           {candidates.map((o) => (
             <label
               key={o.id}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 hover:bg-secondary"
+              className={`shanhe-council-candidate ${picked.includes(o.id) ? 'is-selected' : ''}`}
             >
               <Checkbox
                 checked={picked.includes(o.id)}
@@ -136,7 +150,7 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
           ))}
           {candidates.length === 0 && <p className="text-sm">城中无可战守军。</p>}
         </div>
-        <DialogFooter>
+        <DialogFooter className="shanhe-council-footer">
           <Button
             variant="outline"
             onClick={() => dispatch({ type: 'chooseDefenders', officerIds: [] })}

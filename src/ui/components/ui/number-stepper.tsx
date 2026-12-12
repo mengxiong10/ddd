@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Input } from './input'
@@ -34,8 +34,8 @@ export function NumberStepper({
     onValueChange(nextNumberValue(value, action, min, max, step))
 
   return (
-    <div className={cn('flex items-center gap-2', className)}>
-      <div className="relative">
+    <div className={cn('number-stepper flex items-center gap-2', className)}>
+      <div className="number-stepper-field relative">
         <Input
           {...props}
           type="number"
@@ -50,7 +50,7 @@ export function NumberStepper({
             inputClassName
           )}
         />
-        <div className="absolute inset-y-px right-px flex w-8 flex-col overflow-hidden rounded-r-[calc(var(--radius-md)-1px)] border-l bg-card">
+        <div className="number-stepper-controls absolute inset-y-px right-px flex w-8 flex-col overflow-hidden rounded-r-[calc(var(--radius-md)-1px)] border-l bg-card">
           <button
             type="button"
             aria-label={`增加 ${step}`}
@@ -58,7 +58,7 @@ export function NumberStepper({
             disabled={!hasRange || current >= max}
             onClick={() => apply('increment')}
           >
-            <ChevronUp className="size-3.5" aria-hidden />
+            <Plus className="size-4" aria-hidden />
           </button>
           <button
             type="button"
@@ -67,7 +67,7 @@ export function NumberStepper({
             disabled={!hasRange || current <= min}
             onClick={() => apply('decrement')}
           >
-            <ChevronDown className="size-3.5" aria-hidden />
+            <Minus className="size-4" aria-hidden />
           </button>
         </div>
       </div>

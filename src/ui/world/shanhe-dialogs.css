@@ -1,0 +1,519 @@
+/* 经营卷宗、Portal 军议和全局纸笺共用。样式显式作用到宿主，不依赖 DOM 祖先。 */
+:is(.shanhe-paper, .shanhe-council, .shanhe-message) {
+  --color-card: transparent;
+  --color-secondary: #d8c39b;
+  --color-muted: #d9c8a4;
+  --color-muted-foreground: #705b3c;
+  --color-foreground: #382d20;
+  --color-border: #ad905b66;
+  --color-input: #ad905b;
+  --color-ring: #8d3e2c;
+  color: #382d20;
+  font-family: var(--font-sans);
+}
+:is(.shanhe-paper, .shanhe-council) button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:is(.shanhe-paper, .shanhe-council) button:disabled {
+  cursor: not-allowed;
+}
+:is(.shanhe-paper, .shanhe-council) :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid #8d3e2c;
+  outline-offset: -3px;
+}
+.shanhe-form > header {
+  padding: 0 4px 7px;
+  gap: 8px;
+  border-bottom: 1px solid #94703c99;
+  font-family: var(--font-display);
+}
+.shanhe-form > header h2 {
+  color: #354f43;
+  letter-spacing: 0.06em;
+}
+.shanhe-form-body {
+  padding: 10px 12px 4px;
+}
+.shanhe-form-body:has(.shanhe-city-dossier) {
+  display: flex;
+  overflow: hidden;
+  padding-top: 0;
+}
+.shanhe-city-dossier {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.shanhe-city-identity {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 12px 4px;
+  flex-shrink: 0;
+}
+.shanhe-city-identity > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+.shanhe-city-identity dt {
+  color: #705b3c;
+}
+.shanhe-city-identity dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shanhe-status {
+  color: #354f43;
+}
+.shanhe-status.is-danger {
+  color: #953d2b;
+}
+.shanhe-dossier-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #9c7c45;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+.shanhe-dossier-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: #705b3c;
+  border: 1px solid #ac8d5866;
+  border-bottom: 0;
+  background: #b7975d16;
+  font: 17px var(--font-display);
+}
+.shanhe-dossier-tabs button[aria-selected='true'] {
+  background: #354f43;
+  color: #f3e5bf;
+  border-color: #354f43;
+  box-shadow: inset 0 -3px #a45236;
+}
+.shanhe-dossier-tabs small {
+  font: 11px var(--font-sans);
+  opacity: 0.85;
+}
+.shanhe-dossier-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 2px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+.shanhe-city-treasury {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 7px 0 17px;
+  border-bottom: 3px double #ad905b66;
+}
+.shanhe-big-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.shanhe-big-stat + .shanhe-big-stat {
+  border-left: 1px solid #ad905b66;
+}
+.shanhe-big-stat > span:last-child {
+  font-size: 27px;
+  color: #354f43;
+  overflow-wrap: anywhere;
+}
+.shanhe-city-development {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 30px;
+  padding: 20px 4px;
+}
+.shanhe-city-development > div > div:first-child {
+  font-size: 14px;
+  gap: 8px;
+}
+.shanhe-city-development > div {
+  gap: 8px;
+}
+.shanhe-city-development .rounded-full {
+  border-radius: 0;
+}
+.shanhe-city-population {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-top: 1px solid #ad905b66;
+  padding: 12px 0 3px;
+  font-size: 14px;
+  color: #705b3c;
+}
+.shanhe-city-population strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #382d20;
+}
+.shanhe-empty {
+  color: #705b3c;
+  padding: 23px 12px;
+  font-size: 13px;
+  text-align: center;
+}
+.shanhe-roster {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+.shanhe-officer-table {
+  width: 100%;
+  min-width: 720px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.shanhe-officer-table .officer-name-col {
+  width: 134px;
+}
+.shanhe-officer-table .officer-stat-col {
+  width: 34px;
+}
+.shanhe-officer-table .officer-item-col {
+  width: 130px;
+}
+.shanhe-officer-table thead th {
+  height: 32px;
+  font-weight: 500;
+  color: #705b3c;
+  background: #aa8b5718;
+  border-bottom: 1px solid #ad905b88;
+  white-space: nowrap;
+}
+.shanhe-officer-table tbody tr {
+  height: 44px;
+  border-bottom: 1px solid #ad905b55;
+}
+.shanhe-officer-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.shanhe-officer-table .is-selectable {
+  cursor: pointer;
+}
+.shanhe-officer-table .is-selectable:hover {
+  background: #a88a531a;
+}
+.shanhe-officer-table .is-selected {
+  background: #99422c13;
+  box-shadow: inset 3px 0 #99422c;
+}
+.shanhe-officer-table td {
+  padding: 6px 3px;
+  overflow-wrap: anywhere;
+}
+.shanhe-officer-table tbody th {
+  padding: 0 4px;
+  text-align: left;
+  font-weight: 500;
+}
+.shanhe-officer-table tbody button,
+.shanhe-officer-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.shanhe-officer-table tbody button > span:last-child,
+.shanhe-officer-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shanhe-officer-table img,
+.shanhe-officer-initial {
+  width: 26px;
+  height: 32px;
+  flex-shrink: 0;
+  object-fit: contain;
+  object-position: bottom;
+}
+.shanhe-officer-initial {
+  display: grid;
+  place-items: center;
+  font: 19px var(--font-display);
+  color: #705b3c;
+}
+.shanhe-pick-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1px solid #9c7c45;
+  display: grid;
+  place-items: center;
+  color: #99422c;
+}
+.shanhe-item-ledger > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 10px;
+  border-bottom: 1px solid #ad905b66;
+}
+.shanhe-item-ledger dt {
+  font: 18px var(--font-display);
+}
+.shanhe-item-ledger dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  color: #705b3c;
+  font-size: 12px;
+}
+.shanhe-command-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #705b3c;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ad905b44;
+}
+.shanhe-command-context strong {
+  font-weight: 500;
+  color: #354f43;
+}
+.shanhe-form-body input {
+  border-radius: 0;
+  border-color: #aa8b57;
+  background: #c3a46c16;
+  box-shadow: inset 0 2px 4px #7b5d2920;
+  color: #382d20;
+}
+/* 纯选择、最大值和切换按钮不使用主操作的重金框。 */
+:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost) {
+  border: 1px solid #aa8b57;
+  background: #c3a46c18;
+  color: #584228;
+  filter: none;
+  text-shadow: none;
+  letter-spacing: 0.03em;
+  min-height: 44px;
+}
+:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost)::before,
+:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost)::after {
+  display: none;
+}
+.shanhe-council-overlay {
+  background: #17271fc2;
+}
+.shanhe-council {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 22px 26px;
+  border: 18px solid transparent;
+  border-width: 20px 12px;
+  border-image: url('/art/shanhe/scroll.png') 110 90 110 90 fill stretch;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 14px 50px #101c2266;
+  overflow: hidden;
+}
+.shanhe-council > div:first-child {
+  flex-shrink: 0;
+  border-bottom: 3px double #ad905b88;
+  padding-bottom: 12px;
+}
+.shanhe-council h2 {
+  color: #354f43;
+  font: 22px var(--font-display);
+}
+.shanhe-council > p {
+  flex-shrink: 0;
+}
+.shanhe-council-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a99360 transparent;
+}
+.shanhe-council-candidate {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 8px;
+  border-bottom: 1px solid #ad905b66;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+.shanhe-council-candidate:hover {
+  background: #a88a531a;
+}
+.shanhe-council-candidate.is-selected {
+  background: #99422c13;
+}
+.shanhe-council-footer {
+  flex-shrink: 0;
+  border-top: 3px double #ad905b88;
+  padding-top: 12px;
+}
+.shanhe-council-footer button {
+  min-height: 44px;
+}
+[data-sonner-toast].shanhe-message-host {
+  width: 100%;
+}
+.shanhe-message {
+  pointer-events: auto;
+  width: 100%;
+  min-width: 256px;
+  max-width: min(80vw, 560px);
+  padding: 13px 20px;
+  border: 1px solid #a58a56;
+  border-left: 4px solid #a58a56;
+  background: linear-gradient(110deg, #eedfbd, #e5cea0);
+  box-shadow:
+    0 5px 18px #17271f55,
+    inset 0 0 0 3px #f5e6c344;
+  font-size: 14px;
+  line-height: 1.65;
+  cursor: pointer;
+}
+.shanhe-message.is-failure {
+  border-left-color: #953d2b;
+  color: #813523;
+}
+.shanhe-message.is-issued {
+  border-left-color: #354f43;
+}
+@media (max-height: 500px) {
+  .shanhe-city-identity {
+    padding-block: 6px;
+  }
+  .shanhe-dossier-content {
+    padding-top: 8px;
+  }
+  .shanhe-city-treasury {
+    padding: 2px 0 10px;
+  }
+  .shanhe-big-stat {
+    gap: 5px;
+  }
+  .shanhe-big-stat > span:last-child {
+    font-size: 22px;
+  }
+  .shanhe-city-development {
+    gap: 10px 24px;
+    padding: 12px 4px;
+  }
+  .shanhe-city-population {
+    padding-block: 8px 2px;
+  }
+  .shanhe-council {
+    padding: 6px 14px;
+    gap: 8px;
+  }
+  .shanhe-council > div:first-child {
+    padding-bottom: 6px;
+  }
+  .shanhe-council h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 600px) {
+  .shanhe-city-development {
+    gap: 12px;
+  }
+}
+
+.shanhe-form-body:has(.shanhe-campaign-pick) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shanhe-campaign-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.shanhe-campaign-pick > button {
+  flex-shrink: 0;
+}
+.shanhe-command-context {
+  flex-shrink: 0;
+}
+.shanhe-item-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid #ad905b66;
+}
+.shanhe-item-choice > button {
+  align-self: flex-start;
+}
+.shanhe-item-choice > p {
+  font-size: 12px;
+  color: #705b3c;
+  line-height: 1.6;
+}
+.shanhe-council [role='checkbox'] {
+  border-radius: 0;
+  --color-primary: #99422c;
+}
+
+.shanhe-number-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.shanhe-form-body .number-stepper-controls button {
+  border: 1px solid #aa8b57;
+  background: #c3a46c18;
+  color: #584228;
+}
+.shanhe-form-body .number-stepper-controls button:disabled {
+  opacity: 0.4;
+}
+
+@media (max-width: 600px) {
+  .shanhe-city-identity {
+    gap: 10px;
+  }
+  .shanhe-city-identity > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .shanhe-city-development {
+    grid-template-columns: 1fr;
+  }
+}

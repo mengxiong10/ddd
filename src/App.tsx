@@ -5,6 +5,7 @@ import { Toaster } from './ui/feedback/toaster'
 import { NewGameScreen } from './ui/screens/new-game-screen'
 import { BattleScreen } from './ui/battle/battle-screen'
 import { shouldGateBattle } from './app-routing'
+import { WorldLoading } from './ui/world/world-loading'
 
 const WorldScreen = lazy(() =>
   import('./ui/world/shanhe-world').then((module) => ({ default: module.WorldScreen }))
@@ -54,7 +55,7 @@ export function App() {
     return {
       key: 'world',
       node: (
-        <Suspense fallback={<p>正在展开山河画卷…</p>}>
+        <Suspense fallback={<WorldLoading />}>
           <WorldScreen />
         </Suspense>
       ),

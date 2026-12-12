@@ -158,15 +158,6 @@
   box-shadow: inset 0 0 40px #16372e55;
   z-index: 3;
 }
-.shanhe-loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #ded6b6;
-  font-size: 20px;
-  z-index: 6;
-}
 .shanhe-paper {
   position: absolute;
   z-index: 6;
@@ -301,7 +292,7 @@
   height: 44px;
 }
 .shanhe-form-body {
-  padding: 12px 4px 4px;
+  padding: 12px 12px 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   min-height: 0;
@@ -309,22 +300,22 @@
   scrollbar-color: #a99360 transparent;
 }
 /* 步进控件沿用共用行为，水墨卷宗中将上下按钮并排为 44px 触控目标。 */
-.shanhe-form-body .relative {
+.shanhe-form-body .number-stepper-field {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.shanhe-form-body .relative > input {
+.shanhe-form-body .number-stepper-field > input {
   width: 100px;
   padding-right: 8px;
 }
-.shanhe-form-body .relative > div {
+.shanhe-form-body .number-stepper-field > div {
   position: static;
   flex-direction: row;
   width: auto;
   border: 0;
 }
-.shanhe-form-body .relative > div button {
+.shanhe-form-body .number-stepper-field > div button {
   width: 44px;
   height: 44px;
   flex: none;
@@ -574,7 +565,7 @@
 .shanhe-form-body {
   font-family: var(--font-sans);
 }
-.shanhe-form-body .flex.items-center.gap-2 {
+.shanhe-form-body .number-stepper {
   flex-wrap: wrap;
 }
 

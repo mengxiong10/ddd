@@ -6,6 +6,7 @@ import type {
   BattleStatus,
   Officer,
   Personality,
+  Item,
 } from '../store/selectors'
 import type { CommandKind, CommandGroup } from './world/command-draft'
 
@@ -18,6 +19,29 @@ export const TROOP_LABEL: Record<TroopType, string> = {
   navy: '水军',
   elite: '极兵',
   mystic: '玄兵',
+}
+
+/** 道具说明仅展示已有字段；装备门槛仍由 core 查询判定。 */
+export function itemEffectText(item: Item): string {
+  const parts: string[] = []
+  for (const [label, value] of [
+    ['武力', item.forceBonus],
+    ['智力', item.intelBonus],
+    ['移动力', item.movementBonus],
+  ] as const) {
+    if (value !== 0) parts.push(`${label} ${value > 0 ? '+' : ''}${value}`)
+  }
+  const troopLabels = [
+    '',
+    '水军',
+    '玄兵（智力 > 105）',
+    '极兵（武力 > 105）',
+    '骑兵',
+    '步兵',
+    '弓兵',
+  ] as const
+  if (item.troopTypeOverride !== 0) parts.push(`兵种：${troopLabels[item.troopTypeOverride]}`)
+  return parts.join(' · ') || '无属性加成'
 }
 
 export const STATUS_LABEL: Record<CityStatus, string> = {

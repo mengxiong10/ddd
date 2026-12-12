@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { createGameStore } from '../../store/game-store'
+import { SCENARIOS, lordsForScenario, governorOf } from '../../store/selectors'
 import {
   COMMAND_GROUPS,
   startCommand,
@@ -6,6 +8,9 @@ import {
   draftToAction,
   isAwaitingTargetCity,
   validTargetCityIds,
+  stepBack,
+  canSelectExecutor,
+  isSelectableDiplomacyTarget,
 } from './command-draft'
 
 describe('command-draft', () => {
@@ -69,6 +74,31 @@ describe('command-draft', () => {
 })
 
 describe('水墨地图多阶段目标选择', () => {
+  it('回退保留出征名单供修改，清空旧目标与粮草，不能误提交旧命令', () => {
+    let draft = advanceDraft(startCommand('campaign'), {
+      slot: 'campaign-members',
+      officerIds: [1, 2],
+    })
+    draft = advanceDraft(draft, { slot: 'target-city', targetCityId: 9 })
+    draft = advanceDraft(draft, { slot: 'provisions', provisions: 500 })
+    const back = stepBack(stepBack(draft))
+    expect(back).toEqual({
+      kind: 'collect',
+      command: 'campaign',
+      awaiting: 'campaign-members',
+      officerIds: [1, 2],
+    })
+    expect(
+      draftToAction(advanceDraft(back, { slot: 'campaign-members', officerIds: [3] }))
+    ).toBeNull()
+    expect(draftToAction(draft)).toEqual({
+      type: 'campaign',
+      officerIds: [1, 2],
+      targetCityId: 9,
+      provisions: 500,
+    })
+  })
+
   it('出征用最小粮草校验目标，选城后仍等待真实粮草且不修改原草稿', () => {
     const draft = advanceDraft(startCommand('campaign'), {
       slot: 'campaign-members',
@@ -110,5 +140,113 @@ describe('水墨地图多阶段目标选择', () => {
     const next = advanceDraft(draft, { slot: 'target-city', targetCityId: 2 })
     expect(next.kind === 'collect' && next.awaiting).toBe('amount')
     expect(draftToAction(next)).toBeNull()
+  })
+})
+
+describe('武将列表只按占用、俘虏和外交身份筛选', () => {
+  function fixture() {
+    const store = createGameStore()
+    const scenarioId = SCENARIOS[0]!.id
+    const playerLordId = lordsForScenario(scenarioId).find((o) => o.name === '曹操')!.id
+    store.getState().newGame({ scenarioId, playerLordId, seed: 31 })
+    const game = store.getState().game!
+    return { store, game, officerId: playerLordId, cityId: game.officers[playerLordId]!.cityId! }
+  }
+
+  it('占用者从普通指令中隐藏，赏赐和没收保留；俘虏不能作为执行人', () => {
+    const { store, game, officerId, cityId } = fixture()
+    const next = { ...game, pendingCommands: [{ type: 'reclaim' as const, officerId }] }
+    const snapshot = JSON.stringify(next)
+    for (const command of [
+      'reclaim',
+      'recruit',
+      'allocate',
+      'trade',
+      'scout',
+      'transport',
+      'entice',
+    ] as const) {
+      expect(canSelectExecutor(next, command, officerId)).toBe(false)
+    }
+    expect(canSelectExecutor(next, 'reward', officerId)).toBe(true)
+    expect(canSelectExecutor(next, 'confiscate', officerId)).toBe(true)
+    const captured = {
+      ...game,
+      cities: { ...game.cities, [cityId]: { ...game.cities[cityId]!, lordId: -1 } },
+    }
+    expect(canSelectExecutor(captured, 'reward', officerId)).toBe(false)
+    expect(JSON.stringify(next)).toBe(snapshot)
+    expect(store.getState().feedback).toEqual([])
+  })
+
+  it('金粮、体力为零或没有后续目标也不隐藏执行人，真实点击仍由下令入口拒绝', () => {
+    const { store, game, officerId, cityId } = fixture()
+    const next = {
+      ...game,
+      cities: { [cityId]: { ...game.cities[cityId]!, gold: 0, food: 0 } },
+      officers: { [officerId]: { ...game.officers[officerId]!, stamina: 0 } },
+      items: {},
+    }
+    store.setState({ game: next })
+    for (const command of [
+      'reclaim',
+      'recruit',
+      'reward',
+      'confiscate',
+      'move',
+      'transport',
+      'entice',
+      'induce',
+    ] as const) {
+      expect(canSelectExecutor(next, command, officerId)).toBe(true)
+    }
+    const result = store.getState().dispatch({ type: 'reclaim', officerId })
+    expect(result.ok).toBe(false)
+    expect(result.reason).toBe('gold-insufficient')
+    expect(store.getState().game).toBe(next)
+    expect(store.getState().feedback).toHaveLength(1)
+  })
+
+  it('外交目标身份不受执行人的资源、体力和城池压制条件掩盖', () => {
+    const { game, officerId, cityId } = fixture()
+    const next = {
+      ...game,
+      cities: { ...game.cities, [cityId]: { ...game.cities[cityId]!, gold: 0 } },
+      officers: { ...game.officers, [officerId]: { ...game.officers[officerId]!, stamina: 0 } },
+    }
+    const candidates = Object.values(next.officers)
+    const ordinary = candidates.filter(
+      (o) =>
+        o.cityId !== null &&
+        o.lordId !== null &&
+        o.lordId !== officerId &&
+        o.id !== o.lordId &&
+        next.cities[o.cityId]?.lordId === o.lordId
+    )
+    for (const command of ['entice', 'alienate'] as const) {
+      expect(
+        candidates
+          .filter((o) => isSelectableDiplomacyTarget(next, command, officerId, o.id))
+          .map((o) => o.id)
+      ).toEqual(ordinary.map((o) => o.id))
+    }
+    expect(
+      candidates
+        .filter((o) => isSelectableDiplomacyTarget(next, 'instigate', officerId, o.id))
+        .map((o) => o.id)
+    ).toEqual(ordinary.filter((o) => governorOf(next, o.cityId!)?.id === o.id).map((o) => o.id))
+    const lords = candidates.filter(
+      (o) =>
+        o.cityId !== null &&
+        o.lordId === o.id &&
+        o.id !== officerId &&
+        next.cities[o.cityId]?.lordId === o.lordId
+    )
+    expect(lords.length).toBeGreaterThan(0)
+    expect(
+      candidates
+        .filter((o) => isSelectableDiplomacyTarget(next, 'induce', officerId, o.id))
+        .map((o) => o.id)
+    ).toEqual(lords.map((o) => o.id))
   })
 })

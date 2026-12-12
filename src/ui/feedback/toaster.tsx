@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Toaster as SonnerToaster, toast } from 'sonner'
 import { useGameStore } from '../../store/game-store'
 import { feedbackText } from './messages'
+import '../world/shanhe-dialogs.css'
 
 /** toast 默认存活时长（ms）；到时或被点击即出队、自动推下一条。 */
 const TOAST_TTL_MS = 3500
@@ -47,18 +48,13 @@ export function Toaster() {
     const kind = head.payload.kind
     const close = () => dismiss(head.id)
     // 三类色调：失败=朱砂红；下令确认=竹青左缘；结算/战报=赭金左缘。
-    const tone =
-      kind === 'failure'
-        ? 'border-destructive/40 bg-destructive text-destructive-foreground'
-        : kind === 'issued'
-          ? 'border-l-4 border-l-bamboo border-border bg-card text-card-foreground'
-          : 'border-l-4 border-l-gold border-border bg-card text-card-foreground'
+    const tone = kind === 'failure' ? 'is-failure' : kind === 'issued' ? 'is-issued' : 'is-result'
     toast.custom(
       () => (
         <div
           role="status"
           onClick={() => toast.dismiss(head.id)}
-          className={`pointer-events-auto min-w-[16rem] max-w-[80vw] cursor-pointer rounded-md border px-4 py-2.5 text-sm shadow-[var(--shadow-float)] ${tone}`}
+          className={`shanhe-message ${tone}`}
         >
           {text}
         </div>
@@ -67,5 +63,14 @@ export function Toaster() {
     )
   }, [feedback, game, dismiss])
 
-  return <SonnerToaster position="top-center" gap={8} visibleToasts={1} />
+  return (
+    <SonnerToaster
+      position="top-center"
+      toastOptions={{ className: 'shanhe-message-host' }}
+      offset={80}
+      mobileOffset={70}
+      gap={8}
+      visibleToasts={1}
+    />
+  )
 }

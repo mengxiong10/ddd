@@ -37,6 +37,7 @@ import {
   type CommandKind,
 } from './command-draft'
 import { CommandForm, CityDetails } from './command-form'
+import { WorldLoading } from './world-loading'
 import './shanhe-world.css'
 
 const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
@@ -85,7 +86,14 @@ export function WorldScreen() {
     [game, selectedCityId, targets]
   )
   const layout = cityMenuLayout(anchor, viewport)
-  const panel = cityPanelLayout(anchor, viewport)
+  const widePanel =
+    details ||
+    scoutedCityId !== null ||
+    (draft.kind === 'collect' &&
+      ['executor', 'target-officer', 'captive', 'campaign-members', 'item'].includes(
+        draft.awaiting
+      ))
+  const panel = cityPanelLayout(anchor, viewport, widePanel ? 'wide' : 'compact')
   function closeOverlays() {
     setMenuOpen(false)
     setGroup(null)
@@ -208,11 +216,7 @@ export function WorldScreen() {
       </header>
       <section className="shanhe-world" aria-label="经营地图与城池操作">
         <div className="shanhe-canvas" ref={host} />
-        {!loaded && (
-          <div className="shanhe-loading" role="status">
-            {loadFailed ? '地图素材加载失败，请刷新重试。' : '正在展开山河画卷…'}
-          </div>
-        )}
+        {!loaded && <WorldLoading failed={loadFailed} />}
         {menuOpen && city && (
           <>
             <section
@@ -319,10 +323,10 @@ export function WorldScreen() {
         )}
         {details && city && mine && (
           <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
-            <CityDetails cityId={city.id} />
+            <CityDetails key={city.id} cityId={city.id} />
           </FloatingPaper>
         )}
-        {draft.kind === 'collect' && !awaitingTarget && city && (
+        {draft.kind === 'collect' && !awaitingTarget && scoutedCityId === null && city && (
           <FloatingPaper
             title={`${city.name} · ${COMMAND_LABEL[draft.command]}`}
             style={formStyle}
@@ -353,6 +357,14 @@ export function WorldScreen() {
             <button onClick={cancel}>取消</button>
           </div>
         )}
+        {scoutedCityId !== null && (
+          <FloatingPaper
+            title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
+            style={formStyle}
+          >
+            <CityDetails key={scoutedCityId} cityId={scoutedCityId} />
+          </FloatingPaper>
+        )}
         <div className="shanhe-lord-card" aria-label="君主信息">
           {portrait ? (
             <img src={portrait} alt={game.officers[game.playerLordId]?.name ?? ''} />
@@ -370,14 +382,6 @@ export function WorldScreen() {
           <span>山河入卷 · 志在天下</span>
         </div>
       </section>
-      {scoutedCityId !== null && (
-        <FloatingPaper
-          title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
-          style={formStyle}
-        >
-          <CityDetails cityId={scoutedCityId} />
-        </FloatingPaper>
-      )}
       <PauseDialogs />
     </main>
   )

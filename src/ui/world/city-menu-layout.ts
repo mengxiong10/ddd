@@ -34,11 +34,17 @@ export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport) {
 }
 
 /** 选将/输入浮层保持靠近来源城；宽屏不强制跑到固定右侧。 */
-export function cityPanelLayout(anchor: MenuPoint, viewport: MenuViewport) {
-  const width = Math.min(380, Math.max(0, viewport.width - EDGE * 2))
+export function cityPanelLayout(
+  anchor: MenuPoint,
+  viewport: MenuViewport,
+  size: 'compact' | 'wide' = 'compact'
+) {
+  const width = Math.min(size === 'wide' ? 820 : 380, Math.max(0, viewport.width - EDGE * 2))
+  const desiredX =
+    anchor.x + 24 + width <= viewport.width - EDGE ? anchor.x + 24 : anchor.x - 24 - width
   return {
     width,
-    x: Math.max(EDGE, Math.min(anchor.x + 24, viewport.width - width - EDGE)),
+    x: Math.max(EDGE, Math.min(desiredX, viewport.width - width - EDGE)),
     y: EDGE,
     maxHeight: Math.max(0, viewport.height - EDGE * 2),
   }

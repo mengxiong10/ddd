@@ -24,11 +24,15 @@ export function DialogContent({
   className,
   children,
   showClose = true,
+  overlayClassName,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { readonly showClose?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  readonly showClose?: boolean
+  readonly overlayClassName?: string
+}) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         className={cn(
           'fixed left-1/2 top-1/2 z-50 grid w-[min(92vw,32rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-lg border bg-card p-5 shadow-lg',

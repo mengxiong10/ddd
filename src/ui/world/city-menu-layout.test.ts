@@ -40,4 +40,25 @@ describe('城池旁两级菜单', () => {
       expect(panel.y + panel.maxHeight).toBeLessThanOrEqual(viewport.height - 12)
     }
   })
+
+  it('宽卷宗优先靠城左右放置，窄横屏也留出安全边距', () => {
+    expect(cityPanelLayout({ x: 100, y: 200 }, { width: 1440, height: 900 }, 'wide').x).toBe(124)
+    const left = cityPanelLayout({ x: 1300, y: 200 }, { width: 1440, height: 900 }, 'wide')
+    expect(left.x + left.width).toBe(1276)
+    for (const viewport of [
+      { width: 844, height: 390 },
+      { width: 568, height: 320 },
+    ]) {
+      for (const anchor of [
+        { x: 0, y: 0 },
+        { x: viewport.width, y: viewport.height },
+      ]) {
+        const panel = cityPanelLayout(anchor, viewport, 'wide')
+        expect(panel.width).toBeLessThanOrEqual(820)
+        expect(panel.x).toBeGreaterThanOrEqual(12)
+        expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width - 12)
+        expect(panel.y + panel.maxHeight).toBeLessThanOrEqual(viewport.height - 12)
+      }
+    }
+  })
 })

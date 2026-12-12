@@ -1,15 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import {
-  ChevronDown,
-  Coins,
-  Wheat,
-  Swords,
-  Store,
-  Heart,
-  ShieldCheck,
-  Crown,
-  UserRound,
-} from 'lucide-react'
+import { Coins, Wheat, Swords, Store, Heart, ShieldCheck, UserRound } from 'lucide-react'
 import { useCurrentGame, useGameStore } from '../../store/game-store'
 import {
   officersInCity,
@@ -26,115 +16,62 @@ import {
   type CityId,
   type GameState,
 } from '../../store/selectors'
-import { advanceDraft, draftToAction, type CommandDraft } from './command-draft'
-import { STATUS_LABEL } from '../labels'
+import {
+  advanceDraft,
+  draftToAction,
+  canSelectExecutor,
+  isSelectableDiplomacyTarget,
+  type CommandDraft,
+} from './command-draft'
+import { STATUS_LABEL, itemEffectText } from '../labels'
+
 import { reasonText } from '../feedback/messages'
 import { OfficerTable } from './officer-table'
 import { Button } from '../components/ui/button'
 import { NumberStepper } from '../components/ui/number-stepper'
-import { Badge } from '../components/ui/badge'
 import { StatRow } from '../components/primitives'
-/** 城务单卡：顶部金/粮/兵大字强调 + 下方农/商/民忠/防灾/人口紧凑区。 */
-function CityStats({
-  city,
-  governorName,
-  title = '城务',
-  expanded = true,
-  onExpandedChange,
-}: {
-  readonly city: City
-  readonly governorName: string
-  readonly title?: string
-  readonly expanded?: boolean
-  readonly onExpandedChange?: (expanded: boolean) => void
-}) {
+
+/** 城务直接排在卷宗纸面，避免卡片叠卡片。 */
+function CityStats({ city }: { readonly city: City }) {
   const ratio = (n: number, d: number) => (d > 0 ? n / d : 0)
   return (
-    <section className="rounded-md border bg-card shadow-[var(--shadow-card)]">
-      {onExpandedChange ? (
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-2 border-b px-2.5 py-1.5 text-left"
-          aria-expanded={expanded}
-          onClick={() => onExpandedChange(!expanded)}
-        >
-          <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-soft">
-            <span className="h-3 w-1 rounded-full bg-vermilion" aria-hidden />
-            {title}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Badge variant={city.status === 'normal' ? 'secondary' : 'destructive'}>
-              {STATUS_LABEL[city.status]}
-            </Badge>
-            <ChevronDown
-              className={`size-4 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`}
-            />
-          </span>
-        </button>
-      ) : (
-        <div className="flex items-center justify-between gap-2 border-b px-2.5 py-1.5">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink-soft">
-            <span className="h-3 w-1 rounded-full bg-vermilion" aria-hidden />
-            {title}
-          </h3>
-          <Badge variant={city.status === 'normal' ? 'secondary' : 'destructive'}>
-            {STATUS_LABEL[city.status]}
-          </Badge>
-        </div>
-      )}
-      <div className="flex flex-col gap-2 p-2.5">
-        <div className="grid grid-cols-3 gap-1.5">
-          <BigStat icon={<Coins />} label="金钱" value={city.gold} />
-          <BigStat icon={<Wheat />} label="粮食" value={city.food} />
-          <BigStat icon={<Swords />} label="后备兵" value={city.reserveTroops} />
-        </div>
-        {expanded && (
-          <>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-2">
-              <StatRow
-                icon={<Wheat />}
-                label="农业"
-                value={`${city.agriculture}/${city.agricultureCap}`}
-                ratio={ratio(city.agriculture, city.agricultureCap)}
-              />
-              <StatRow
-                icon={<Store />}
-                label="商业"
-                value={`${city.commerce}/${city.commerceCap}`}
-                ratio={ratio(city.commerce, city.commerceCap)}
-                barClassName="bg-gold"
-              />
-              <StatRow
-                icon={<Heart />}
-                label="民忠"
-                value={city.loyalty}
-                ratio={ratio(city.loyalty, 100)}
-                barClassName="bg-vermilion"
-              />
-              <StatRow
-                icon={<ShieldCheck />}
-                label="防灾"
-                value={city.disasterPrevention}
-                ratio={ratio(city.disasterPrevention, 100)}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t pt-2 text-xs">
-              <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
-                <Crown />
-                太守
-                <span className="font-medium text-foreground">{governorName}</span>
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3.5">
-                <UserRound />
-                人口
-                <span className="font-medium tabular-nums text-foreground">
-                  {city.population.toLocaleString()}
-                </span>
-              </span>
-            </div>
-          </>
-        )}
+    <section className="shanhe-city-stats" aria-label="城务概览">
+      <div className="shanhe-city-treasury">
+        <BigStat icon={<Coins />} label="金钱" value={city.gold} />
+        <BigStat icon={<Wheat />} label="粮食" value={city.food} />
+        <BigStat icon={<Swords />} label="后备兵" value={city.reserveTroops} />
       </div>
+      <div className="shanhe-city-development">
+        <StatRow
+          icon={<Wheat />}
+          label="农业"
+          value={`${city.agriculture.toLocaleString()} / ${city.agricultureCap.toLocaleString()}`}
+          ratio={ratio(city.agriculture, city.agricultureCap)}
+        />
+        <StatRow
+          icon={<Store />}
+          label="商业"
+          value={`${city.commerce.toLocaleString()} / ${city.commerceCap.toLocaleString()}`}
+          ratio={ratio(city.commerce, city.commerceCap)}
+          barClassName="bg-gold"
+        />
+        <StatRow
+          icon={<Heart />}
+          label="民忠"
+          value={`${city.loyalty} / 100`}
+          ratio={ratio(city.loyalty, 100)}
+          barClassName="bg-vermilion"
+        />
+        <StatRow
+          icon={<ShieldCheck />}
+          label="防灾"
+          value={`${city.disasterPrevention} / 100`}
+          ratio={ratio(city.disasterPrevention, 100)}
+        />
+      </div>
+      <p className="shanhe-city-population">
+        <UserRound size={15} /> 人口 <strong>{city.population.toLocaleString()}</strong>
+      </p>
     </section>
   )
 }
@@ -150,7 +87,7 @@ function BigStat({
   readonly value: number
 }) {
   return (
-    <div className="flex flex-col items-center gap-0.5 rounded-md bg-secondary/40 py-1">
+    <div className="shanhe-big-stat">
       <span className="flex items-center gap-1 text-[11px] text-muted-foreground [&_svg]:size-3">
         {icon}
         {label}
@@ -189,6 +126,20 @@ export function CommandForm({
 
   return (
     <>
+      {(draft.officerIds || draft.officerId !== undefined || draft.targetCityId !== undefined) && (
+        <div className="shanhe-command-context">
+          <span>
+            {draft.officerIds
+              ? `已选 ${draft.officerIds.length} 名武将`
+              : draft.officerId !== undefined
+                ? `执行武将：${game.officers[draft.officerId]?.name ?? '—'}`
+                : ''}
+          </span>
+          {draft.targetCityId !== undefined && (
+            <strong>目标：{game.cities[draft.targetCityId]?.name ?? '—'}</strong>
+          )}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         {draft.awaiting === 'executor' && (
           <ExecutorList game={game} cityId={cityId} draft={draft} onDraft={onDraft} fire={fire} />
@@ -236,7 +187,7 @@ export function CommandForm({
   )
 }
 
-/** 可用武将列表（onlyAvailable，已天然排除占用/俘虏/非己方）。 */
+/** 执行人名册只看占用/俘虏状态；资源和体力留到下令时反馈。 */
 function ExecutorList({
   game,
   cityId,
@@ -250,9 +201,9 @@ function ExecutorList({
   readonly onDraft: (d: CommandDraft) => void
   readonly fire: (a: Action) => void
 }) {
-  const canDispatch = useGameStore((s) => s.canDispatch)
   const officers = officersInCity(game, cityId).filter(
-    (officer) => officer.lordId === game.playerLordId
+    (officer) =>
+      officer.lordId === game.playerLordId && canSelectExecutor(game, draft.command, officer.id)
   )
   return (
     <OfficerTable
@@ -260,10 +211,6 @@ function ExecutorList({
       game={game}
       officers={officers}
       emptyText="城中无可用武将。"
-      checkFor={(id) => {
-        const probe = draftToAction(advanceDraft(draft, { slot: 'executor', officerId: id }))
-        return probe ? canDispatch(probe) : { ok: true as const }
-      }}
       onSelect={(id) => {
         const d = advanceDraft(draft, { slot: 'executor', officerId: id })
         const action = draftToAction(d)
@@ -286,17 +233,12 @@ function CaptiveList({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
-  const canDispatch = useGameStore((s) => s.canDispatch)
   const captives = captivesInCity(game, cityId)
   return (
     <OfficerTable
       mode="single"
       game={game}
       officers={captives}
-      checkFor={(id) => {
-        const action = draftToAction(advanceDraft(draft, { slot: 'captive', captiveId: id }))
-        return action ? canDispatch(action) : { ok: false }
-      }}
       emptyText="城中无俘虏。"
       onSelect={(id) => {
         const action = draftToAction(advanceDraft(draft, { slot: 'captive', captiveId: id }))
@@ -306,7 +248,7 @@ function CaptiveList({
   )
 }
 
-/** 敌方目标武将选择（招揽/离间/策反/劝降）。合法性走 canDispatch 兜底。 */
+/** 外交列表仅按敌方普通武将/太守/君主身份过滤，真实下令仍由 core 校验。 */
 function TargetOfficerList({
   game,
   draft,
@@ -316,22 +258,17 @@ function TargetOfficerList({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
-  const canDispatch = useGameStore((s) => s.canDispatch)
   const enemies = Object.values(game.officers).filter(
-    (o) => o.lordId !== null && o.lordId !== game.playerLordId && o.cityId !== null
+    (o) =>
+      draft.officerId !== undefined &&
+      isSelectableDiplomacyTarget(game, draft.command, draft.officerId, o.id)
   )
   return (
     <OfficerTable
       mode="single"
       game={game}
       officers={enemies}
-      emptyText="无敌方武将。"
-      checkFor={(id) => {
-        const action = draftToAction(
-          advanceDraft(draft, { slot: 'target-officer', targetOfficerId: id })
-        )
-        return action ? canDispatch(action) : { ok: false as const }
-      }}
+      emptyText="暂无可选目标。"
       onSelect={(id) => {
         const action = draftToAction(
           advanceDraft(draft, { slot: 'target-officer', targetOfficerId: id })
@@ -359,7 +296,7 @@ function CampaignMembers({
   const toggle = (id: number) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="shanhe-campaign-pick">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <OfficerTable
           mode="multi"
@@ -407,16 +344,20 @@ function ItemList({
         const action = draftToAction(advanceDraft(draft, { slot: 'item', itemId: i.id }))
         const check = action ? canDispatch(action) : { ok: false as const }
         return (
-          <Button
-            key={i.id}
-            size="sm"
-            variant="outline"
-            disabled={!check.ok}
-            title={!check.ok && check.reason ? reasonText(check.reason) : ''}
-            onClick={() => action && fire(action)}
-          >
-            {i.name}
-          </Button>
+          <div key={i.id} className="shanhe-item-choice">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!check.ok}
+              onClick={() => action && fire(action)}
+            >
+              {i.name}
+            </Button>
+            <p>{itemEffectText(i)}</p>
+            {!check.ok && check.reason && (
+              <p className="shanhe-error">{reasonText(check.reason)}</p>
+            )}
+          </div>
         )
       })}
     </div>
@@ -443,7 +384,7 @@ function AmountInput({
       <div className="text-xs text-muted-foreground">
         可用上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="shanhe-number-row">
         <NumberStepper aria-label="数量" min={min} max={max} value={n} onValueChange={setN} />
         <SubmitAction action={action} fire={fire}>
           执行（{clamped}）
@@ -493,7 +434,7 @@ function TradeInputs({
         可{mode === 'buy' ? '买' : '卖'}上限{' '}
         <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="shanhe-number-row">
         <NumberStepper
           aria-label="交易数量"
           min={0}
@@ -528,7 +469,7 @@ function ProvisionsInput({
       <div className="text-xs text-muted-foreground">
         随军粮草上限 <span className="font-medium text-foreground tabular-nums">{max}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="shanhe-number-row">
         <NumberStepper aria-label="随军粮草" min={1} max={max} value={n} onValueChange={setN} />
         <SubmitAction action={action} fire={fire}>
           出征（{clamped}）
@@ -591,7 +532,7 @@ function NumberRow({
   readonly onChange: (v: string) => void
 }) {
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="shanhe-number-row text-sm">
       <span className="w-4">{label}</span>
       <NumberStepper
         aria-label={`${label}输送数量`}
@@ -608,33 +549,113 @@ function NumberRow({
 
 export function CityDetails({ cityId }: { readonly cityId: CityId }) {
   const game = useCurrentGame()
+  const [tab, setTab] = useState('city')
   const city = game.cities[cityId]
   if (!city) return null
-  const officers = officersInCity(game, cityId).sort((a, b) => a.id - b.id)
+  const officers = officersInCity(game, cityId)
+    .filter((o) => o.lordId !== null && o.lordId === city.lordId)
+    .sort((a, b) => a.id - b.id)
   const captives = captivesInCity(game, cityId).sort((a, b) => a.id - b.id)
   const items = itemsInCity(game, cityId).filter((item) => item.discovered)
+  const tabs = [
+    ['city', '城务', null],
+    ['officers', '武将', officers.length],
+    ['captives', '俘虏', captives.length],
+    ['items', '道具', items.length],
+  ] as const
   return (
-    <>
-      <CityStats city={city} governorName={governorOf(game, cityId)?.name ?? '无'} />
-      <h3>驻城武将</h3>
-      <OfficerTable mode="single" game={game} officers={officers} onSelect={() => undefined} />
-      <h3>俘虏</h3>
-      <OfficerTable mode="single" game={game} officers={captives} onSelect={() => undefined} />
-      <h3>城中道具</h3>
-      {items.length ? (
-        items.map((item) => (
-          <p key={item.id}>
-            {item.name} · 武力 +{item.forceBonus} · 智力 +{item.intelBonus}
-          </p>
-        ))
-      ) : (
-        <p>无已发现道具。</p>
-      )}
-    </>
+    <div className="shanhe-city-dossier">
+      <dl className="shanhe-city-identity">
+        <div>
+          <dt>归属</dt>
+          <dd>{city.lordId === null ? '空城' : (game.officers[city.lordId]?.name ?? '未知')}</dd>
+        </div>
+        <div>
+          <dt>太守</dt>
+          <dd>{governorOf(game, cityId)?.name ?? '无'}</dd>
+        </div>
+        <div>
+          <dt>状态</dt>
+          <dd className={city.status === 'normal' ? 'shanhe-status' : 'shanhe-status is-danger'}>
+            {STATUS_LABEL[city.status]}
+          </dd>
+        </div>
+      </dl>
+      <div className="shanhe-dossier-tabs" role="tablist" aria-label="城池卷宗">
+        {tabs.map(([id, label, count]) => (
+          <button
+            key={id}
+            id={`city-${cityId}-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`city-${cityId}-panel`}
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={(event) => {
+              const index = tabs.findIndex((t) => t[0] === id)
+              const next =
+                event.key === 'ArrowRight'
+                  ? (index + 1) % tabs.length
+                  : event.key === 'ArrowLeft'
+                    ? (index + tabs.length - 1) % tabs.length
+                    : event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? tabs.length - 1
+                        : -1
+              const nextTab = tabs[next]
+              if (nextTab) {
+                event.preventDefault()
+                setTab(nextTab[0])
+                document.getElementById(`city-${cityId}-tab-${nextTab[0]}`)?.focus()
+              }
+            }}
+            onClick={() => setTab(id)}
+          >
+            {label}
+            {count !== null && <small>{count}</small>}
+          </button>
+        ))}
+      </div>
+      <div
+        className="shanhe-dossier-content"
+        role="tabpanel"
+        id={`city-${cityId}-panel`}
+        aria-labelledby={`city-${cityId}-tab-${tab}`}
+        tabIndex={0}
+        key={tab}
+      >
+        {tab === 'city' && <CityStats city={city} />}
+        {tab === 'officers' && (
+          <OfficerTable
+            mode="readonly"
+            game={game}
+            officers={officers}
+            emptyText="城中无驻守武将。"
+          />
+        )}
+        {tab === 'captives' && (
+          <OfficerTable mode="readonly" game={game} officers={captives} emptyText="城中无俘虏。" />
+        )}
+        {tab === 'items' &&
+          (items.length ? (
+            <dl className="shanhe-item-ledger">
+              {items.map((item) => (
+                <div key={item.id}>
+                  <dt>{item.name}</dt>
+                  <dd>{itemEffectText(item)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="shanhe-empty">城中无已发现道具。</p>
+          ))}
+      </div>
+    </div>
   )
 }
 
-/** 数值终结槽统一读取真实命令校验，失败提示与派发使用同一来源。 */
+/** 数值终结槽保留点击入口，失败由真实派发产生反馈，资源不足不提前禁用。 */
 function SubmitAction({
   action,
   fire,
@@ -644,19 +665,11 @@ function SubmitAction({
   readonly fire: (action: Action) => void
   readonly children: ReactNode
 }) {
-  const canDispatch = useGameStore((s) => s.canDispatch)
-  const check = action ? canDispatch(action) : { ok: false }
   return (
     <div>
-      <Button
-        size="sm"
-        disabled={!check.ok}
-        title={check.reason ? reasonText(check.reason) : undefined}
-        onClick={() => action && fire(action)}
-      >
+      <Button size="sm" disabled={action === null} onClick={() => action && fire(action)}>
         {children}
       </Button>
-      {check.reason && <p className="shanhe-error">{reasonText(check.reason)}</p>}
     </div>
   )
 }
