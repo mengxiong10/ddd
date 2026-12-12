@@ -14,6 +14,7 @@ import {
   initBattle,
   checkImmediateVictory,
   reduceBattle,
+  reduceBattleWithEvents,
   canBattle,
   concludeBattle,
   startDay,
@@ -536,4 +537,75 @@ describe('endDay 对手方（AI）行动（17-battle-ai）', () => {
     const stillFull = after.activeBattle!.units[4]!.troops === 100
     expect(stillFull).toBe(false)
   })
+})
+
+describe('battle 演出记录', () => {
+  it('移动+休息产生完整记录，未改变对局 RNG 和持久字段形状', () => {
+    const s = createInitialState(1)
+    const before = makeBattle([
+      unit(4, 'player', { x: 3, y: 3 }, 100, { mp: 20 }),
+      unit(6, 'opponent', { x: 20, y: 20 }),
+    ])
+    const r = reduceBattleWithEvents(withBattle(s, before), {
+      type: 'act',
+      officerId: 4,
+      moveTo: { x: 4, y: 3 },
+      terminal: { kind: 'rest' },
+    })
+    const step = r.events.find((e) => e.kind === 'battle-step')
+    expect(step?.kind).toBe('battle-step')
+    if (step?.kind !== 'battle-step') return
+    expect(step.path).toEqual([
+      { x: 3, y: 3 },
+      { x: 4, y: 3 },
+    ])
+    expect(step.before.units[4]?.pos).toEqual({ x: 3, y: 3 })
+    expect(step.after.units[4]).toMatchObject({ pos: { x: 4, y: 3 }, mp: 21, acted: true })
+    expect(r.state.rng).toEqual(s.rng)
+    expect(Object.keys(r.state).sort()).toEqual(Object.keys(s).sort())
+    expect(before.units[4]?.mp).toBe(20)
+  })
+})
+
+it('敌军逐次记录按执行顺序串接，日界记录覆盖耗粮和次日状态', () => {
+  const s = createInitialState(1)
+  const battle = makeBattle([
+    unit(4, 'player', { x: 3, y: 3 }, 900),
+    unit(6, 'opponent', { x: 15, y: 15 }, 900),
+  ])
+  const r = reduceBattleWithEvents(withBattle(s, battle), { type: 'endDay' })
+  const records = r.events.filter((e) => e.kind === 'battle-step' || e.kind === 'battle-day')
+  expect(records.map((e) => e.kind)).toEqual(['battle-step', 'battle-day'])
+  const action = records[0]!
+  expect(action.before).toEqual(battle)
+  expect(action.after).toEqual(records[1]!.before)
+  expect(records[1]!.after).toEqual(r.state.activeBattle)
+  expect(r.state.activeBattle).toMatchObject({
+    day: 2,
+    playerProvisions: 990,
+    opponentProvisions: 990,
+  })
+})
+
+it('施法演出明确记录命中与失败，均扣除一次技能点', () => {
+  const base = createInitialState(1)
+  const before = makeBattle(
+    [unit(2, 'player', { x: 3, y: 3 }), unit(6, 'opponent', { x: 15, y: 15 })],
+    { attackerCommanderId: 2 }
+  )
+  const results = [1, 2, 3, 4, 5, 6].map((seed) => {
+    const state = { ...base, rng: { seed }, activeBattle: before }
+    return reduceBattleWithEvents(state, {
+      type: 'act',
+      officerId: 2,
+      terminal: { kind: 'cast', skillId: 22 },
+    })
+  })
+  const steps = results.flatMap((r) => r.events.filter((e) => e.kind === 'battle-step'))
+  expect(steps.some((e) => e.castSuccess === true)).toBe(true)
+  expect(steps.some((e) => e.castSuccess === false)).toBe(true)
+  for (const step of steps) {
+    expect(step.after.units[2]?.mp).toBe(90)
+    expect(step.path).toEqual([{ x: 3, y: 3 }])
+  }
 })

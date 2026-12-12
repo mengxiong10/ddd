@@ -1,3 +1,5 @@
+import type { BattleState, BattleAction } from '../military/battle-core'
+import type { Position } from './position'
 import type { CityId, ItemId, OfficerId } from './ids'
 import type { CommandCheck } from './command'
 
@@ -8,7 +10,23 @@ import type { CommandCheck } from './command'
  * 红线：构造事件**不消耗 `GameState.rng`**；事件与 state **并列返回**（见 WithEvents），绝不进 GameState。
  * 只为有数据/有结果分支者产事件——纯确认（"部队已出发"）与 UI 已知量（征兵/交易/分配量、赏赐/没收目标）不产。
  */
+export type BattleStepEvent = {
+  readonly kind: 'battle-step'
+  readonly action: Extract<BattleAction, { type: 'act' }>
+  readonly path: readonly Position[]
+  readonly before: BattleState
+  readonly after: BattleState
+  readonly castSuccess: boolean | null
+}
+export type BattleDayEvent = {
+  readonly kind: 'battle-day'
+  readonly before: BattleState
+  readonly after: BattleState
+}
+
 export type OutcomeEvent =
+  | BattleStepEvent
+  | BattleDayEvent
   // —— 即时经营（apply 下令时产出）——
   | {
       readonly kind: 'develop-done'

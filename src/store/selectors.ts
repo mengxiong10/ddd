@@ -34,7 +34,12 @@ export { SCENARIOS, lordsForScenario } from '../data/scenarios'
 // 开局预览（建局前拿城池布局；data 层只读摘要，零规则、不构造 GameState）。
 export { scenarioPreview } from '../data/scenarios'
 // 战斗只读查询（纯 selector，PRD 允许经 selectors 暴露；UI 不直接 import core）。
-export { reachableTiles, attackableTiles, skillTargetTiles } from '../core/military/battle-movement'
+export {
+  movementPath,
+  reachableTiles,
+  attackableTiles,
+  skillTargetTiles,
+} from '../core/military/battle-movement'
 export { availableSkills, SKILL_DEFS } from '../core/military/battle-skill'
 export { terrainAt, isCityTile, GRID_SIZE } from '../core/military/battle-map'
 export { aliveUnits, unitAt, sideTroops, computeDamage } from '../core/military/battle-core'
@@ -80,3 +85,6 @@ export const playerOfficers = (game: GameState): Officer[] =>
   playerCities(game)
     .flatMap((c) => officersInCity(game, c.id))
     .filter((o) => o.lordId === game.playerLordId)
+
+export type { BattleStepEvent, BattleDayEvent } from '../core/shared/outcome'
+export { canBattle } from '../core/military/battle-core'

@@ -44,13 +44,13 @@ function zocTiles(
  * - 接敌停步区：进入即停（该格不再向外扩展），兑现「不能继续穿越」。
  * 返回含起点（原地不动）在内的全部合法落点。
  */
-export function reachableTiles(
+function searchMovement(
   state: GameState,
   battle: BattleState,
   officerId: OfficerId
-): Position[] {
+): { tiles: Position[]; previous: Map<string, Position> } {
   const unit = battle.units[officerId]
-  if (!unit || unit.status === 'dead') return []
+  if (!unit || unit.status === 'dead') return { tiles: [], previous: new Map() }
   const map: BattleMap = state.battleMaps[battle.mapId]!
   const troopType: TroopType = effectiveTroopType(state, officerId)
   // 定身：移动力降为 1；其余按派生移动力封顶 8。
@@ -62,6 +62,7 @@ export function reachableTiles(
 
   const dist = new Map<string, number>([[key(start), 0]])
   const frontier: Position[] = [start]
+  const previous = new Map<string, Position>()
   while (frontier.length > 0) {
     // 取当前最小累计的节点（预算小、点少，线性选取足够）
     let bi = 0
@@ -82,6 +83,7 @@ export function reachableTiles(
       const k = key(nx)
       if (!dist.has(k) || nc < dist.get(k)!) {
         dist.set(k, nc)
+        previous.set(k, cur)
         frontier.push(nx)
       }
     }
@@ -96,7 +98,33 @@ export function reachableTiles(
     if (occ && occ.officerId !== officerId) continue
     result.push(p)
   }
-  return result
+  return { tiles: result, previous }
+}
+
+export function reachableTiles(
+  state: GameState,
+  battle: BattleState,
+  officerId: OfficerId
+): Position[] {
+  return searchMovement(state, battle, officerId).tiles
+}
+
+/** 含起终点的合法最短路径；复用可达性搜索，不可达返回空。 */
+export function movementPath(
+  state: GameState,
+  battle: BattleState,
+  officerId: OfficerId,
+  to: Position
+): Position[] {
+  const { tiles, previous } = searchMovement(state, battle, officerId)
+  if (!tiles.some((p) => samePos(p, to))) return []
+  const path: Position[] = [to]
+  let current = previous.get(key(to))
+  while (current) {
+    path.unshift(current)
+    current = previous.get(key(current))
+  }
+  return path
 }
 
 /**

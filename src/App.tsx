@@ -1,10 +1,9 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react'
 import { useGameStore } from './store/game-store'
 import { ForceLandscape } from './ui/layout/force-landscape'
 import { Toaster } from './ui/feedback/toaster'
 import { NewGameScreen } from './ui/screens/new-game-screen'
 import { BattleScreen } from './ui/battle/battle-screen'
-import { BattleIntroDialog } from './ui/battle/battle-intro-dialog'
 import { shouldGateBattle } from './app-routing'
 
 const WorldScreen = lazy(() =>
@@ -16,7 +15,7 @@ const WorldScreen = lazy(() =>
  * 否则→大地图屏。ForceLandscape 包裹当前屏 + 全局 Toaster；暂停态/战果 dialog 由对应屏自带。
  *
  * 战斗入场闸门：activeBattle 就位后并不立刻切到战斗屏，而是先把大地图当作背景、暂停推进——
- * 让月末非战斗 toast 逐条排空（暂停态），排空后弹「入场提示」报出对阵，点击/超时才进入战斗屏，
+ * 让月末非战斗 toast 逐条排空（暂停态），排空后挂载 Phaser，由场景绘制对阵提示并接受入场操作，
  * 避免战场地图无过渡突现。enteredSig 记录已入场的战斗签名（含年月），与当前战斗签名不符即重新提示。
  */
 export function App() {
@@ -34,7 +33,8 @@ export function App() {
   const feedbackPending = feedback.length > 0
   const needIntro = battle !== null && enteredSig !== battleSig
   // 闸门期只覆盖首次入场；已进入战斗后的反馈不得卸载战斗屏。
-  const inBattleGate = shouldGateBattle(battle !== null, needIntro)
+  const inBattleGate = shouldGateBattle(battle !== null, needIntro && feedbackPending)
+  const entered = useCallback(() => setEnteredSig(battleSig), [battleSig])
 
   const dismissHead = () => {
     const head = feedback[0]
@@ -49,7 +49,8 @@ export function App() {
           <NewGameScreen onStarted={() => undefined} canCancel={false} onCancel={() => undefined} />
         ),
       }
-    if (battle && !inBattleGate) return { key: 'battle', node: <BattleScreen /> }
+    if (battle && !inBattleGate)
+      return { key: `battle-${battleSig}`, node: <BattleScreen onEntered={entered} /> }
     return {
       key: 'world',
       node: (
@@ -69,7 +70,7 @@ export function App() {
           {node}
         </div>
         {/* 反馈排空期：透明遮罩暂停当前屏交互，点击任意处消费下一条 toast。 */}
-        {battle && feedbackPending && (
+        {inBattleGate && feedbackPending && (
           <div
             className="fixed inset-0 z-40"
             onClick={(e) => {
@@ -77,9 +78,6 @@ export function App() {
               dismissHead()
             }}
           />
-        )}
-        {battle && !feedbackPending && needIntro && battleSig !== null && (
-          <BattleIntroDialog onEnter={() => setEnteredSig(battleSig)} />
         )}
         <Toaster />
       </div>

@@ -4,7 +4,7 @@ import type { Position } from '../shared/position'
 import { samePos } from '../shared/position'
 import { DEFAULT_MAP_ID } from './battle-map'
 import type { BattleState, BattleUnit, BattleSide } from './battle'
-import { reachableTiles, attackableTiles, skillTargetTiles } from './battle-movement'
+import { movementPath, reachableTiles, attackableTiles, skillTargetTiles } from './battle-movement'
 
 const state = createInitialState(1)
 const map = state.battleMaps[DEFAULT_MAP_ID]!
@@ -128,4 +128,34 @@ describe('attackableTiles 兵种掩码', () => {
     const r = attackableTiles(map, { x: 0, y: 0 }, 'cavalry')
     expect(r).toHaveLength(2)
   })
+})
+
+describe('movementPath 合法演出路径', () => {
+  it('绕开敌军、逐格相邻，且无法越过接敌停步区', () => {
+    const b = makeBattle([unit(4, 'player', { x: 3, y: 3 }), unit(6, 'opponent', { x: 6, y: 3 })])
+    const path = movementPath(state, b, 4, { x: 5, y: 3 })
+    expect(path).toEqual([
+      { x: 3, y: 3 },
+      { x: 4, y: 3 },
+      { x: 5, y: 3 },
+    ])
+    expect(movementPath(state, b, 4, { x: 7, y: 3 })).toEqual([])
+    expect(movementPath(state, b, 4, { x: 6, y: 3 })).toEqual([])
+  })
+})
+
+it('movementPath 优先按地形消耗绕路，而非直线穿越超预算河流', () => {
+  const tiles = [...map.tiles]
+  tiles[3 * map.width + 4] = 'river'
+  tiles[3 * map.width + 5] = 'river'
+  const s = { ...state, battleMaps: { ...state.battleMaps, [map.id]: { ...map, tiles } } }
+  const b = makeBattle([unit(4, 'player', { x: 3, y: 3 })])
+  expect(movementPath(s, b, 4, { x: 6, y: 3 })).toEqual([
+    { x: 3, y: 3 },
+    { x: 3, y: 2 },
+    { x: 4, y: 2 },
+    { x: 5, y: 2 },
+    { x: 6, y: 2 },
+    { x: 6, y: 3 },
+  ])
 })

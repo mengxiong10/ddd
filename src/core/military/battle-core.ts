@@ -20,7 +20,7 @@ import {
   experienceGain,
   applyLevelUp,
 } from './battle-combat'
-import { reachableTiles, attackableTiles, skillTargetTiles } from './battle-movement'
+import { movementPath, reachableTiles, attackableTiles, skillTargetTiles } from './battle-movement'
 import type { Weather } from './battle-weather'
 import { refreshWeather } from './battle-weather'
 import type { BattleStatus } from './battle-status'
@@ -449,6 +449,7 @@ export function applyActResolved(
   const acting: BattleUnit = { ...actor, pos, acted: true }
   units[action.officerId] = acting
 
+  let castSuccess: boolean | null = null
   const term = action.terminal
   if (term.kind === 'attack') {
     const defender = unitAt(battle, term.target)!
@@ -476,6 +477,7 @@ export function applyActResolved(
       : castAbility
     const [ok, rng2] = rollSkillSuccess(castAbility, targetResist, rng)
     rng = rng2
+    castSuccess = ok
     if (ok) {
       const res = applyCastEffect(state, map, battle, units, charged, def, target, rng)
       weather = res.weather
@@ -495,5 +497,14 @@ export function applyActResolved(
     intelRevealDay,
   }
   const outcome = checkImmediateVictory(next, map)
-  return withEvents({ ...state, rng, activeBattle: outcome ? { ...next, outcome } : next }, events)
+  const after = outcome ? { ...next, outcome } : next
+  events.push({
+    kind: 'battle-step',
+    action,
+    path: movementPath(state, battle, action.officerId, pos),
+    before: battle,
+    after,
+    castSuccess,
+  })
+  return withEvents({ ...state, rng, activeBattle: after }, events)
 }

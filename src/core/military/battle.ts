@@ -213,7 +213,11 @@ function advanceDay(state: GameState, battle: BattleState): WithEvents<GameState
     playerProvisions,
     opponentProvisions,
   }
-  return withEvents(startDay({ ...ai.state, activeBattle: advanced }), ai.events)
+  const next = startDay({ ...ai.state, activeBattle: advanced })
+  return withEvents(next, [
+    ...ai.events,
+    { kind: 'battle-day', before: b, after: next.activeBattle! },
+  ])
 }
 
 /**

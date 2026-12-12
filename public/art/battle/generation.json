@@ -1,0 +1,17 @@
+{
+  "direction": "A 淡墨宣纸",
+  "tool": "built-in image_gen",
+  "terrain": {
+    "source": "/home/mengxiong/.codex/generated_images/01a26523-5d69-7a13-9bb4-22eebab2abb8/exec-412d5d4f-d683-425f-a05f-2b92afd3b0c1.png",
+    "layout": "4x2: grass, plain, forest, mountain / river, village, camp, city",
+    "prompt": "Production 4x2 equal-square orthographic Chinese ink-wash terrain atlas. Warm ivory xuan paper, pale sage grass, blue-gray river. Eight cells: grass, plain, forest, mountain, water, village, camp, walled city. Contained motifs with grass margins, no text/borders/gutters.",
+    "sha256": "882d55070438e371d9945a73ebd56d886a3f013aecdc8c87009999453e700f24"
+  },
+  "units": {
+    "source": "/home/mengxiong/.codex/generated_images/01a26523-5d69-7a13-9bb4-22eebab2abb8/exec-5066b932-6f42-4b99-9f98-7ec138a65aa4.png",
+    "layout": "3x2: infantry, cavalry, archer / navy, mystic, elite",
+    "prompt": "Transparent 3x2 six full-body historical Chinese ink-watercolor game soldiers, realistic miniature anatomy, same scale and right-facing direction. Infantry spear, mounted cavalry, archer, naval sword/shield, scholar fan, armored halberd. No text, ground or flags. Follow-up imagegen removes all panel backgrounds, preserving positions.",
+    "sha256": "35281a774b2ac8a5d731209d827360fe7f3a425ec14cba5452092935e555f165"
+  },
+  "processing": "Equal-cell resize and WebP encoding only; transparency preserved."
+}

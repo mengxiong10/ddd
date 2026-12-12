@@ -83,5 +83,8 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 
 | 水墨经营页正式迁移 shanhe-world-migration | specs/23-shanhe-world-migration/prd.md | specs/23-shanhe-world-migration/dev.md | done |
 | 水墨开局三页 shanhe-opening-flow | specs/24-shanhe-opening-flow/prd.md | specs/24-shanhe-opening-flow/dev.md | done |
+| 水墨战斗 shanhe-battle | specs/25-shanhe-battle/prd.md | specs/25-shanhe-battle/dev.md | done |
 
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
+
+战斗专属渲染约定（25）：战场及全部战斗控件、提示由 Phaser 绘制，React 仅挂载。表现事件与 state 并列，禁止写入存档或额外消费对局 RNG。

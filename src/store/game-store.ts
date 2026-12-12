@@ -110,7 +110,7 @@ export function createGameStore(options: CreateGameStoreOptions = {}): StoreApi<
 /** 默认单例（app 用）：首次启动无对局，必须先走剧本选择。 */
 export const gameStore = createGameStore()
 
-const GameStoreContext = createContext<StoreApi<GameStore>>(gameStore)
+export const GameStoreContext = createContext<StoreApi<GameStore>>(gameStore)
 
 /** 局部对局作用域；测试与嵌入界面可显式注入 store，正式应用使用默认单例。 */
 export function GameStoreProvider({

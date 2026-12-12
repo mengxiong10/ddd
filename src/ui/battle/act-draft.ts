@@ -4,7 +4,7 @@ import type { OfficerId, Position, SkillId, BattleAction } from '../../store/sel
 type ActAction = Extract<BattleAction, { type: 'act' }>
 
 /**
- * 战斗行动草稿（本地纯状态机，`21-main-flow-ui`）：选我方单位 → 选落点 → 浮动菜单选攻击/施法/休息。
+ * 战斗行动草稿（本地纯状态机，`25-shanhe-battle`）：选我方单位 → 选落点 → 浮动菜单选攻击/施法/休息。
  * 合法性走 canDispatch(canBattle)，本模块只负责形态收集。
  */
 export type ActDraft =
@@ -18,11 +18,6 @@ export type ActDraft =
       readonly skillId: SkillId
     } // 待点目标
   | { readonly kind: 'cast-pick-skill'; readonly officerId: OfficerId; readonly moveTo?: Position } // 待选技能
-
-/** 顶栏〔选中〕点击弹详情的对象：选中单位 或 所点地形格。 */
-export type BattleInspect =
-  | { readonly kind: 'unit'; readonly officerId: OfficerId }
-  | { readonly kind: 'tile'; readonly pos: Position }
 
 export function selectUnit(officerId: OfficerId): ActDraft {
   return { kind: 'unit', officerId }

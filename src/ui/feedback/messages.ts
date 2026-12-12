@@ -212,6 +212,9 @@ function isPlayerRelevant(event: OutcomeEvent, game: GameState): boolean {
       return ownedBy(event.officerId)
     case 'diplomacy-result':
       return ownedBy(event.officerId) || ownedBy(event.targetOfficerId)
+    case 'battle-step':
+    case 'battle-day':
+      return false
     case 'battle-attack':
       return ownedBy(event.attackerId)
     case 'city-disaster':
@@ -231,6 +234,9 @@ function isPlayerRelevant(event: OutcomeEvent, game: GameState): boolean {
 
 function eventText(event: OutcomeEvent, game: GameState): string {
   switch (event.kind) {
+    case 'battle-step':
+    case 'battle-day':
+      return ''
     case 'develop-done': {
       const label = event.attr === 'agriculture' ? '农业' : '商业'
       return `${label}开发度变为 ${event.newValue} (+${event.delta})。`
