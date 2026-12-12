@@ -7,10 +7,10 @@ import type {
   Officer,
   Personality,
   Item,
-} from '../store/selectors'
+} from '../core'
 import type { CommandGroup } from './world/command-draft'
 
-/** UI 中文标签集中地（与 feedback/messages.ts 同属「中文只在 UI」；core/store 仍零中文）。 */
+/** UI 中文标签集中地（与 feedback/messages.ts 同属「中文只在 UI」；SDK 反馈仍零中文）。 */
 
 export const TROOP_LABEL: Record<TroopType, string> = {
   cavalry: '骑兵',

@@ -1,29 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Coins, Wheat, Swords, Store, Heart, ShieldCheck, UserRound } from 'lucide-react'
-import { useCurrentGame, useGameStore } from '../../store/game-store'
-import {
-  officersInCity,
-  captivesInCity,
-  itemsInCity,
-  itemsOfOfficer,
-  effectiveOfficer,
-  governorOf,
-  recruitMaxTroops,
-  allocateMaxTroops,
-  buyMaxFood,
-  commandGoldAvailable,
-  type Action,
-  type City,
-  type CityId,
-  type GameState,
-} from '../../store/selectors'
-import {
-  advanceDraft,
-  draftToAction,
-  canSelectExecutor,
-  isSelectableDiplomacyTarget,
-  type CommandDraft,
-} from './command-draft'
+import { useCurrentGame, useGameInstance } from '../game-context'
+import { type Action, type City, type CityId, type GameState } from '../../core'
+import { advanceDraft, draftToAction, type CommandDraft } from './command-draft'
 import { STATUS_LABEL, itemEffectText } from '../labels'
 
 import { reasonText } from '../feedback/messages'
@@ -113,16 +92,16 @@ export function CommandForm({
   readonly onFire: (action: Action) => void
 }) {
   const game = useCurrentGame()
-  const config = useGameStore((s) => s.config)
+  const { query } = useGameInstance()
   const city = game.cities[cityId]!
 
   const fire = onFire
 
   const amountMax =
     draft.command === 'recruit'
-      ? recruitMaxTroops(city, config)
+      ? query.recruitMaxTroops(cityId)
       : draft.officerId !== undefined
-        ? allocateMaxTroops(effectiveOfficer(game, draft.officerId), city)
+        ? query.allocateMaxTroops(draft.officerId)
         : 0
   const amountMin = draft.command === 'recruit' ? 1 : 0
 
@@ -146,9 +125,7 @@ export function CommandForm({
         {draft.awaiting === 'executor' && (
           <ExecutorList game={game} cityId={cityId} draft={draft} onDraft={onDraft} fire={fire} />
         )}
-        {draft.awaiting === 'item' && (
-          <ItemList game={game} cityId={cityId} draft={draft} fire={fire} />
-        )}
+        {draft.awaiting === 'item' && <ItemList cityId={cityId} draft={draft} fire={fire} />}
         {draft.awaiting === 'captive' && (
           <CaptiveList game={game} cityId={cityId} draft={draft} fire={fire} />
         )}
@@ -167,7 +144,7 @@ export function CommandForm({
               draft={draft}
               fire={fire}
               foodMax={city.food}
-              goldMax={commandGoldAvailable(city, 'transport', config)}
+              goldMax={query.commandGoldAvailable(cityId, 'transport')}
               troopsMax={city.reserveTroops}
             />
           ) : (
@@ -177,7 +154,7 @@ export function CommandForm({
           <AmountInput
             draft={draft}
             fire={fire}
-            max={buyMaxFood(city.gold, config)}
+            max={query.buyMaxFood(cityId)}
             min={0}
             sellMax={city.food}
           />
@@ -204,10 +181,13 @@ function ExecutorList({
   readonly onDraft: (d: CommandDraft) => void
   readonly fire: (a: Action) => void
 }) {
-  const officers = officersInCity(game, cityId).filter(
-    (officer) =>
-      officer.lordId === game.playerLordId && canSelectExecutor(game, draft.command, officer.id)
-  )
+  const { query } = useGameInstance()
+  const officers = query
+    .officersInCity(cityId)
+    .filter(
+      (officer) =>
+        officer.lordId === game.playerLordId && query.canSelectExecutor(draft.command, officer.id)
+    )
   return (
     <OfficerTable
       mode="single"
@@ -236,7 +216,8 @@ function CaptiveList({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
-  const captives = captivesInCity(game, cityId)
+  const { query } = useGameInstance()
+  const captives = query.captivesInCity(cityId)
   return (
     <OfficerTable
       mode="single"
@@ -261,10 +242,11 @@ function TargetOfficerList({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
+  const { query } = useGameInstance()
   const enemies = Object.values(game.officers).filter(
     (o) =>
       draft.officerId !== undefined &&
-      isSelectableDiplomacyTarget(game, draft.command, draft.officerId, o.id)
+      query.isSelectableDiplomacyTarget(draft.command, draft.officerId, o.id)
   )
   return (
     <OfficerTable
@@ -294,8 +276,9 @@ function CampaignMembers({
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly onDraft: (d: CommandDraft) => void
 }) {
+  const { query } = useGameInstance()
   const [picked, setPicked] = useState<readonly number[]>(draft.officerIds ?? [])
-  const officers = officersInCity(game, cityId, { onlyAvailable: true })
+  const officers = query.officersInCity(cityId, { onlyAvailable: true })
   const toggle = (id: number) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
@@ -325,21 +308,19 @@ function CampaignMembers({
 
 /** 道具选择：赏赐=城中已发现道具；没收=执行人持有道具。 */
 function ItemList({
-  game,
   cityId,
   draft,
   fire,
 }: {
-  readonly game: GameState
   readonly cityId: CityId
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
 }) {
-  const canDispatch = useGameStore((s) => s.canDispatch)
+  const { canDispatch, query } = useGameInstance()
   const items =
     draft.command === 'confiscate' && draft.officerId !== undefined
-      ? itemsOfOfficer(game, draft.officerId)
-      : itemsInCity(game, cityId).filter((i) => i.discovered)
+      ? query.itemsOfOfficer(draft.officerId)
+      : query.itemsInCity(cityId).filter((i) => i.discovered)
   if (items.length === 0) return <p className="text-sm text-muted-foreground">无可选道具。</p>
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -496,14 +477,15 @@ function TransportInputs({
 
 export function CityDetails({ cityId }: { readonly cityId: CityId }) {
   const game = useCurrentGame()
+  const { query } = useGameInstance()
   const [tab, setTab] = useState('city')
   const city = game.cities[cityId]
   if (!city) return null
-  const officers = officersInCity(game, cityId)
+  const officers = [...query.officersInCity(cityId)]
     .filter((o) => o.lordId !== null && o.lordId === city.lordId)
     .sort((a, b) => a.id - b.id)
-  const captives = captivesInCity(game, cityId).sort((a, b) => a.id - b.id)
-  const items = itemsInCity(game, cityId).filter((item) => item.discovered)
+  const captives = [...query.captivesInCity(cityId)].sort((a, b) => a.id - b.id)
+  const items = query.itemsInCity(cityId).filter((item) => item.discovered)
   const tabs = [
     ['city', '城务', null],
     ['officers', '武将', officers.length],
@@ -519,7 +501,7 @@ export function CityDetails({ cityId }: { readonly cityId: CityId }) {
         </div>
         <div>
           <dt>太守</dt>
-          <dd>{governorOf(game, cityId)?.name ?? '无'}</dd>
+          <dd>{query.governorOf(cityId)?.name ?? '无'}</dd>
         </div>
         <div>
           <dt>状态</dt>

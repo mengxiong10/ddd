@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useGameStore, type FeedbackItem } from '../../store/game-store'
-import type { GameState } from '../../store/selectors'
+import { useFeedback } from './provider'
+import type { FeedbackItem } from './queue'
+import { useGameSnapshot, useGameInstance } from '../game-context'
 import { officerPortrait } from '../assets/registry'
 import { feedbackMessages } from './messages'
 import '../world/shanhe-dialogs.css'
 
 /** 每个队首单独挂载：台词与报告人只生成一次；多段报告全部结束才消费队列项。 */
-function QueuedMessage({ item, game }: { item: FeedbackItem; game: GameState }) {
-  const dismiss = useGameStore((s) => s.dismiss)
-  const [messages] = useState(() => feedbackMessages(item, game))
+function QueuedMessage({ item }: { item: FeedbackItem }) {
+  const { dismiss } = useFeedback()
+  const instance = useGameInstance()
+  const [messages] = useState(() => feedbackMessages(item, instance))
   const [index, setIndex] = useState(0)
   const cursor = useRef(0)
   const finished = useRef(false)
@@ -96,8 +98,9 @@ function QueuedMessage({ item, game }: { item: FeedbackItem; game: GameState }) 
 
 /** 经营消息宿主；战斗中的提示继续由 Phaser 负责。 */
 export function Toaster({ enabled = true }: { enabled?: boolean }) {
-  const head = useGameStore((s) => s.feedback[0])
-  const game = useGameStore((s) => s.game)
+  const { feedback } = useFeedback()
+  const head = feedback[0]
+  const game = useGameSnapshot()
   if (!enabled || !head || !game) return null
-  return <QueuedMessage key={head.id} item={head} game={game} />
+  return <QueuedMessage key={head.id} item={head} />
 }

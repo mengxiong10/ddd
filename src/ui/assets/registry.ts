@@ -1,4 +1,4 @@
-import type { OfficerId } from '../../store/selectors'
+import type { OfficerId } from '../../core'
 
 /**
  * 素材注册表（`21-main-flow-ui` 打磨）：UI 取「真实美术」的**唯一入口**，与色块占位解耦。

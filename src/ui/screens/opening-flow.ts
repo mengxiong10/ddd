@@ -1,4 +1,5 @@
-import type { OfficerId, ScenarioId } from '../../store/selectors'
+import type { OfficerId } from '../../core'
+import type { ScenarioId } from '../../data/scenarios'
 
 export interface OpeningFlow {
   readonly step: 'cover' | 'scenario' | 'lord'

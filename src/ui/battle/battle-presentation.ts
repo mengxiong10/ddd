@@ -1,11 +1,4 @@
-import {
-  canBattle,
-  battleOptions,
-  type BattleState,
-  type GameState,
-  type OfficerId,
-  type Position,
-} from '../../store/selectors'
+import { type BattleState, type Game, type OfficerId, type Position } from '../../core'
 import { type ActDraft } from './act-draft'
 
 export type BattleModal =
@@ -18,25 +11,26 @@ export type BattleModal =
   | null
 
 /** 目标合法性完全委派核心；范围显示与可点目标分别呈现。 */
-export function validTargets(game: GameState, battle: BattleState, draft: ActDraft): Position[] {
+export function validTargets(
+  game: Game,
+  battle: BattleState,
+  draft: ActDraft
+): readonly Position[] {
   if (draft.kind !== 'attack' && draft.kind !== 'cast') return []
-  return battleOptions(game, battle, draft, draft.kind === 'attack' ? 'attack' : draft.skillId)
+  return game.query.battleOptions(battle, draft, draft.kind === 'attack' ? 'attack' : draft.skillId)
     .targets
 }
 
 export function skillChoices(
-  game: GameState,
+  game: Game,
   battle: BattleState,
   draft: Exclude<ActDraft, { kind: 'idle' }>
 ) {
-  return battleOptions(game, battle, draft).skills
+  return game.query.battleOptions(battle, draft).skills
 }
 
-export function selectableReason(game: GameState, battle: BattleState, officerId: OfficerId) {
-  return canBattle(
-    { ...game, activeBattle: battle },
-    { type: 'act', officerId, terminal: { kind: 'rest' } }
-  )
+export function selectableReason(game: Game, battle: BattleState, officerId: OfficerId) {
+  return game.query.canBattle(battle, { type: 'act', officerId, terminal: { kind: 'rest' } })
 }
 
 /** 返回只改草稿；终结动作提交前没有持久态移动。 */

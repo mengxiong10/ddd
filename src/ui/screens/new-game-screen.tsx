@@ -1,7 +1,8 @@
 import { useMemo, useReducer, type CSSProperties } from 'react'
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react'
-import { useGameStore } from '../../store/game-store'
-import { SCENARIOS, lordsForScenario, scenarioPreview, type OfficerId } from '../../store/selectors'
+import { useNewGame } from '../game-context'
+import { SCENARIOS, lordsForScenario, scenarioPreview } from '../../data/scenarios'
+import type { OfficerId } from '../../core'
 import { Button } from '../components/ui/button'
 import { OPENING_ART, officerPortrait } from '../assets/registry'
 import { lordSurname } from '../world/shanhe-map-view'
@@ -20,7 +21,7 @@ function LordEmblem({ id, name }: { readonly id: OfficerId; readonly name: strin
   )
 }
 
-/** 开局仅收集选择；确认君主时才通过正式 store 创建对局。 */
+/** 开局仅收集选择；确认君主时才装配剧本并创建 SDK 对局实例。 */
 export function NewGameScreen({
   onStarted,
   canCancel,
@@ -30,7 +31,7 @@ export function NewGameScreen({
   readonly canCancel: boolean
   readonly onCancel: () => void
 }) {
-  const newGame = useGameStore((s) => s.newGame)
+  const newGame = useNewGame()
   const [flow, send] = useReducer(openingFlowReducer, {
     step: canCancel ? 'scenario' : 'cover',
     scenarioId: null,

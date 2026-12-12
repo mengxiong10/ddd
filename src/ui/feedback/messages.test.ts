@@ -1,8 +1,33 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { createGameStore, type FeedbackItem } from '../../store/game-store'
+import { createGame, type GameState } from '../../core'
+import { feedbackItems, type FeedbackItem } from './queue'
 import { createInitialState } from '../../core/world/fixture'
-import type { Action, OutcomeEvent } from '../../store/selectors'
-import { feedbackMessages, reasonText } from './messages'
+import type { Action, OutcomeEvent } from '../../core'
+import { feedbackMessages as formatMessages, reasonText } from './messages'
+const feedbackMessages = (item: FeedbackItem, state: GameState) =>
+  formatMessages(item, createGame(state))
+
+function reportingGame({ initialGame }: { initialGame: GameState }) {
+  const game = createGame(initialGame)
+  let feedback: readonly FeedbackItem[] = []
+  let nextId = 1
+  return {
+    getSnapshot: game.getSnapshot,
+    get feedback() {
+      return feedback
+    },
+    clearFeedback() {
+      feedback = []
+    },
+    dispatch(action: Action) {
+      const result = game.dispatch(action)
+      const items = feedbackItems(action, result, nextId)
+      nextId += items.length
+      feedback = [...feedback, ...items]
+      return result
+    },
+  }
+}
 
 const game = createInitialState(1)
 const eventItem = (event: OutcomeEvent): FeedbackItem => ({
@@ -19,15 +44,11 @@ describe('原版经营消息', () => {
   it('侦察己方、移动空城与粮草不足使用原版校验原文', () => {
     expect(reasonText('target-not-enemy-city')).toBe('我方城池')
     expect(reasonText('food-insufficient')).toBe('粮草不足')
-    const store = createGameStore({
+    const store = reportingGame({
       initialGame: { ...game, cities: { ...game.cities, 2: { ...game.cities[2]!, lordId: null } } },
     })
-    expect(store.getState().dispatch({ type: 'move', officerId: 1, targetCityId: 2 }).ok).toBe(
-      false
-    )
-    expect(feedbackMessages(store.getState().feedback[0]!, store.getState().game!)[0]?.text).toBe(
-      '无人占领城池'
-    )
+    expect(store.dispatch({ type: 'move', officerId: 1, targetCityId: 2 }).ok).toBe(false)
+    expect(feedbackMessages(store.feedback[0]!, store.getSnapshot())[0]?.text).toBe('无人占领城池')
   })
   it('搜寻人才分两段，先执行将报告再人才回应；不改 state 或 RNG', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
@@ -137,11 +158,12 @@ describe('原版经营消息', () => {
       ...game,
       officers: { ...game.officers, 7: { ...game.officers[7]!, cityId: 1 } },
     }
-    const store = createGameStore({ initialGame: state })
-    store.getState().dispatch({ type: 'behead', captiveId: 7 })
-    expect(
-      feedbackMessages(store.getState().feedback[0]!, store.getState().game!)[0]?.speaker
-    ).toEqual({ id: 7, name: '荀彧' })
+    const store = reportingGame({ initialGame: state })
+    store.dispatch({ type: 'behead', captiveId: 7 })
+    expect(feedbackMessages(store.feedback[0]!, store.getSnapshot())[0]?.speaker).toEqual({
+      id: 7,
+      name: '荀彧',
+    })
   })
   it('赏赐、没收、宴请玩家君主静默，其余目标发言', () => {
     for (const type of ['reward', 'confiscate', 'banquet'] as const) {
@@ -210,9 +232,9 @@ describe('原版经营消息', () => {
     ).toEqual([])
   })
   it('同次续月末发生玩家继位时，旧君主与新君主的历史消息均可见', () => {
-    const store = createGameStore({ initialGame: game })
-    store.getState().dispatch({ type: 'plunder', officerId: 1 })
-    const context = store.getState().feedback[0]!.context!
+    const store = reportingGame({ initialGame: game })
+    store.dispatch({ type: 'plunder', officerId: 1 })
+    const context = store.feedback[0]!.context!
     const next = { ...game, playerLordId: 2 }
     for (const actorLordId of [1, 2]) {
       const item = {
@@ -251,7 +273,7 @@ it('按引用快照与原全量身份快照产生相同历史消息（包含删�
   vi.spyOn(Math, 'random').mockReturnValue(0.25)
   for (let seed = 1; seed <= 8; seed++) {
     const initial = createInitialState(seed)
-    const store = createGameStore({
+    const store = reportingGame({
       initialGame: {
         ...initial,
         officers: {
@@ -269,9 +291,10 @@ it('按引用快照与原全量身份快照产生相同历史消息（包含删�
       { type: 'move', officerId: 5, targetCityId: 3 },
       { type: 'endMonth' },
     ] satisfies Action[]) {
-      store.getState().clearFeedback()
-      const before = store.getState().game!
-      const after = store.getState().dispatch(action).state
+      store.clearFeedback()
+      const before = store.getSnapshot()
+      store.dispatch(action)
+      const after = store.getSnapshot()
       const officers = Object.values({ ...after.officers, ...before.officers })
       const cities = Object.values({ ...after.cities, ...before.cities })
       const full = {
@@ -295,7 +318,7 @@ it('按引用快照与原全量身份快照产生相同历史消息（包含删�
           Object.values(after.cities).map((c) => [c.id, { ...c, name: '后来城名' }])
         ),
       }
-      for (const item of store.getState().feedback) {
+      for (const item of store.feedback) {
         expect(feedbackMessages(item, later)).toEqual(
           feedbackMessages({ ...item, context: full }, later)
         )

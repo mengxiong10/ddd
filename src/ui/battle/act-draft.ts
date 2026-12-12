@@ -1,4 +1,4 @@
-import type { OfficerId, Position, SkillId, BattleAction } from '../../store/selectors'
+import type { OfficerId, Position, SkillId, BattleAction } from '../../core'
 
 /** 可派发的战斗 act（终结动作）。 */
 type ActAction = Extract<BattleAction, { type: 'act' }>

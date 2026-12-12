@@ -140,10 +140,13 @@
 - **结果事件（OutcomeEvent）**：`shared/outcome.ts` 的判别式联合，描述命令成功/月末结算/系统事件并携必要数据（如 `develop-done` 带 attr/newValue/delta、`city-disaster` 带城+灾种、`lord-succeeded` 带新旧君主）。**只为"携数据/决结果分支"产**；纯确认与 UI 已知量不产。
 - **事件并列通道（WithEvents）**：`WithEvents<S>={state,events}`——事件与 state **并列返回、绝不进 `GameState`**（瞬态反馈不污染持久聚合）。产事件的函数返回 `WithEvents<GameState>`，orchestrator 用 `step`/`lift` 组合子逐层 thread 拼接；事件**不消耗 `GameState.rng`**（确定性回归逐字节一致）。
 - **下令结果（CommandResult / WithCheck）**：`CommandResult = CommandCheck & WithEvents<GameState> = {ok, reason?, state, events}`。经营命令由统一执行器按 SPECS 的有序检查自报告结果，执行只检查一次；失败保留原 state 引用与空事件，成功返回效果和事件。预判 canApply 与执行共用检查表，不保留逐命令 canX。
-- **applyWithEvents / apply**：`applyWithEvents(state,action,config)→CommandResult` 为富入口，一次调用返回 `ok/reason/state/events`；`apply=applyWithEvents(...).state` 是丢弃反馈的退化包装。store 派发使用 `applyWithEvents`，两者都不把事件写入 `GameState`。
-- **store 层（Store）**：`src/store/` 的 Zustand store 持有当前 `GameState`，`dispatch(action)` 走 `applyWithEvents`，`canDispatch(action)` 走 `canApply`，`newGame({scenarioId,playerLordId,seed})` 从剧本创建对局；store 不写游戏规则或中文运行时文案。
-- **通知队列 / 反馈队列（Feedback Queue）**：store 自身持有、非 `GameState` 且不持久化的瞬态结构化反馈集合；成功时加入下令确认与全部 `OutcomeEvent`，失败时加入 `ReasonCode`，并提供消费/出队接口。
-- **UI 文案映射（Message Mapping）**：`src/ui/` 的本地化模块把下令确认、`OutcomeEvent` 与 `ReasonCode` 映射为中文人物报告与系统消息，并负责多变体选择与玩家可见性过滤；core/store 保持零中文。
+- **applyWithEvents / apply**：`applyWithEvents(state,action,config)→CommandResult` 为富入口，一次调用返回 `ok/reason/state/events`；`apply=applyWithEvents(...).state` 是丢弃反馈的退化包装。SDK 内部派发使用 `applyWithEvents`，两者都不把事件写入 `GameState`。
+- **store 层（Store，历史）**：31 之前的 Zustand 对局与反馈接入；31 已取消统一 GameStore，由对局实例和客户端接入分别承担职责。
+- **对局 SDK（Game SDK，31）**：无框架依赖的游戏公共接口，供 React、Phaser 和无界面调用者操作同一套游戏规则；不含具体剧本目录、存储读写或表现逻辑。
+- **对局实例（Game Instance，31）**：接收已初始化对局与配置后创建的独立运行对象，持有当前状态，提供只读快照、规则查询、玩家下令预判、派发与变更订阅；内部以纯函数推进规则。
+- **只读快照（Readonly Snapshot，31）**：对局某一时刻的完整深只读状态；允许直接读取存储字段，规则派生与合法选项由实例查询提供，修改只经命令派发。
+- **通知队列 / 反馈队列（Feedback Queue）**：非对局状态、不持久化的瞬态结构化反馈集合，包含下令确认、结果事件或失败原因并提供消费能力；由客户端管理，SDK 不保存待消费队列。
+- **UI 文案映射（Message Mapping）**：`src/ui/` 的本地化模块把下令确认、`OutcomeEvent` 与 `ReasonCode` 映射为中文人物报告与系统消息，并负责多变体选择与玩家可见性过滤；SDK 的反馈保持零中文。
 - **主流程 UI（Main Flow UI）**：`21-main-flow-ui` 起的完整界面，移动端横屏优先，串起「选剧本 → 选君主 → 大地图经营 → 战斗地图」四段；用 Tailwind + shadcn/ui 重建，所有美术处先用语义色块/网格占位（图片后补），只做 UI 层、不改 store/core 规则。
 - **大地图视图（World Map View）**：经营主视图。图片底图铺满页面，城池与路线作为 UI 图层叠加；城池按 `City.x/y` 的 `12×9` 世界网格投影到视觉地图上，相邻城之间画邻接连线，点选城进入该城经营。我方、敌方、空城可用不同图标/名牌展示，纯 UI 概念、不入 core。
 - **势力色（Faction Color）**：UI 给每位君主按其 id 自动分配的 HSL 色相，用于地图与战斗中区分归属；玩家势力统一高亮、空城为灰。纯展示概念，不入 core。

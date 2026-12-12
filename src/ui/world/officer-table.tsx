@@ -1,11 +1,6 @@
+import { useGameInstance } from '../game-context'
 import { Check } from 'lucide-react'
-import type { GameState, Officer, OfficerId } from '../../store/selectors'
-import {
-  effectiveOfficer,
-  effectiveTroopType,
-  officerLoyalty,
-  itemsOfOfficer,
-} from '../../store/selectors'
+import type { GameState, Officer, OfficerId } from '../../core'
 import { TROOP_LABEL, itemEffectText } from '../labels'
 import { officerPortrait } from '../assets/registry'
 
@@ -24,6 +19,7 @@ export type OfficerTableProps = SingleProps | MultiProps | (Common & { readonly 
 
 /** 一将一行；指令列表仅呈现通过校验的候选，详情名册只读。 */
 export function OfficerTable(props: OfficerTableProps) {
+  const { query } = useGameInstance()
   const { game, officers } = props
   if (!officers.length) return <p className="shanhe-empty">{props.emptyText ?? '暂无可选武将。'}</p>
   return (
@@ -54,8 +50,8 @@ export function OfficerTable(props: OfficerTableProps) {
         </thead>
         <tbody>
           {officers.map((o) => {
-            const eff = effectiveOfficer(game, o.id)
-            const items = itemsOfOfficer(game, o.id)
+            const eff = query.effectiveOfficer(o.id)
+            const items = query.itemsOfOfficer(o.id)
             const portrait = officerPortrait(o.id)
             const selected = props.mode === 'multi' && props.selectedIds.includes(o.id)
             const selectable = props.mode !== 'readonly'
@@ -108,8 +104,8 @@ export function OfficerTable(props: OfficerTableProps) {
                 <td>{eff.force}</td>
                 <td>{eff.intelligence}</td>
                 <td>{o.stamina}</td>
-                <td>{TROOP_LABEL[effectiveTroopType(game, o.id)]}</td>
-                <td>{officerLoyalty(game, o.id)}</td>
+                <td>{TROOP_LABEL[query.effectiveTroopType(o.id)]}</td>
+                <td>{query.officerLoyalty(o.id)}</td>
                 <td>{o.troops.toLocaleString()}</td>
                 <td
                   title={

@@ -13,11 +13,13 @@
 - 语言：TypeScript（严格模式）
 - 框架/构建：React + Vite；地图与场景表现采用 Phaser 4
 - 样式/组件：Tailwind CSS + shadcn/ui
-- 状态管理：Zustand
+- 状态管理：无框架依赖的对局 SDK；React 使用 Context + useSyncExternalStore
 - 持久化：localStorage（本地存档）
 - 测试：Vitest（核心逻辑单测）
 
 ## 架构原则
+
+对局 SDK 边界由 `31-game-sdk` 确定，替代此前 Zustand store 的必经接入约定。
 
 React 负责文字、菜单、名册、输入框与弹层；Phaser 4 负责地图、城池、镜头与场景动效。引擎仅属于渲染层，不承载规则或第二份游戏状态。此决定替代原先禁止游戏引擎的约定（见 `22-shanhe-ui-prototype`）；经营页经 `23-shanhe-world-migration` 正式接入，开局三页经 `24-shanhe-opening-flow` 迁移，战斗界面经 `25-shanhe-battle` 全面迁移为 Phaser（含菜单、详情、提示与演出），React 仅挂载；此处是 React 控件分工的战斗专属例外。君主页只读预览以 Canvas 在透明绘图上叠加真实城池，时期页采用绘制的势力示意位图：
 
@@ -27,10 +29,11 @@ React 负责文字、菜单、名册、输入框与弹层；Phaser 4 负责地�
   - 所有规则归此层：经营产出、兵力增长、战斗结算、AI 决策、胜负判定。
   - 随机性通过可注入的 seed/RNG，保证可复现、可测。
   - 战斗只读选项与守军推荐由 core 提供，UI 仅表达交互意图。派生计算允许按不可变实体引用使用 WeakMap 缓存，缓存不进 GameState、不持久化，不暴露可修改的内部数组。
-- **状态层 `src/store/`**：Zustand store 持有 core 状态、派发 action、对接 localStorage 存档。**不写游戏规则**。Zustand store 即"应用服务层"，不再额外引入应用层。
-- **渲染层 `src/ui/`**：React + shadcn/ui 控件、Phaser 场景；仅经 store 读状态与派发 action。**不写游戏规则**。
+- **对局 SDK（core 公共边界）**：工厂函数创建实例，持有已初始化的对局与配置，提供深只读快照、按游戏概念组织的规则查询、预判、玩家命令派发和订阅。玩家归属由 SDK 入口统一校验，底层纯规则执行器仍 actor-agnostic；AI 沿用内部路径。只读快照和查询在相关数据未变化时保持稳定引用。SDK 不管理消息消费队列、不加载具体剧本、不操作浏览器存储，不引入实体 class 或额外应用分层。
+- **渲染层 `src/ui/`**：React + shadcn/ui 控件、Phaser 场景；只依赖 SDK 公共入口，禁止导入 core 内部模块。React 通过 Context 传递实例、useSyncExternalStore 订阅，Phaser 使用同一实例。**不写游戏规则**。消息、台词、演出和交互状态由客户端管理，结果所需历史身份由 SDK 固定；战斗结束后由客户端显式请求续跑月末。
+- **移除统一 store**：取消 GameStore 和 Zustand，不创建镜像对局状态。剧本装配与存档读写属于外部接入，存档功能不在 31 范围内。
 
-依赖方向严格单向：对局推进为 `ui → store → core`；开局数据为 `store → data/scenarios → core`。core 不反向依赖任何上层或具体剧本。
+依赖方向严格单向：对局推进为 `ui → core 公共 SDK → 内部纯规则`；开局由外部装配调用 `data/scenarios`，将初始化状态交给 SDK。core 不反向依赖任何上层或具体剧本。
 
 ## core 内部组织：DDD-lite（函数式）
 
@@ -59,13 +62,15 @@ src/
       movement.ts
     turn/                # 上下文：回合调度
     ai/                  # AI 决策（经营 + 战斗）
+    index.ts             # SDK 唯一公共入口
+    session.ts           # 工厂、实例持有与玩家派发
+    queries.ts           # 实例绑定的规则查询
     game-state.ts        # 根状态 GameState（聚合各上下文状态）
     game.ts              # apply(state, action) 总入口，编排各上下文
     *.test.ts            # 与被测文件同级
   data/
     scenarios/           # 运行时剧本目录与初始 GameState 装配（向下依赖 core）
       generated/         # 生成产物，禁止手改
-  store/                 # Zustand store + 存档
   ui/
     components/ui/        # shadcn 生成的基础组件
     ...                  # 业务组件（地图、城池面板、战棋界面等）

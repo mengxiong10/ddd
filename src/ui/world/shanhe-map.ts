@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import type { CityId, GameState } from '../../store/selectors'
+import type { CityId, GameState } from '../../core'
 import type { MenuPoint } from './city-menu-layout'
 import { SHANHE_ART } from '../assets/registry'
 import {

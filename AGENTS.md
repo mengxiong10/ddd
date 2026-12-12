@@ -5,31 +5,33 @@
 
 ## 架构红线
 
-- 依赖方向单向：对局推进为 `ui → store → core`；开局数据为 `store → data/scenarios → core`。core 只推进已初始化的 `GameState`，不持有、枚举或加载具体剧本。
+- **对局 SDK（`31-game-sdk`）**：core 公共入口为 `src/core/index.ts`，工厂 `createGame` 创建无框架实例，公开深只读快照、稳定规则查询、玩家预判/dispatch 和 subscribe。UI 禁止导入 core 内部模块；不向 UI 暴露纯规则执行器。React 使用 Context + useSyncExternalStore，Phaser 共用实例；无统一 GameStore、Zustand 或镜像对局状态。SDK 固定历史反馈身份，客户端管理消息消费、中文和演出，战斗结束后显式续月末。剧本装配与存储读写在 SDK 外部。
+
+- 依赖方向单向：对局推进为 `ui → core 公共 SDK → 内部纯规则`；外部开局装配调用 `data/scenarios` 后向 SDK 注入初始状态。core 只推进已初始化的 `GameState`，不持有、枚举或加载具体剧本。
 - `src/core/` 为纯 TS，禁止 import React / Zustand / 任何 UI。
-- 游戏规则只写在 `core`；`store` 只做状态/存档；`ui` 只渲染与派发 action。
+- 游戏规则只写在 `core`；SDK 实例持有对局与配置；`ui` 只渲染、管理表现状态与派发 action，存储读写在外部。
 - `core` 内部按限界上下文组织（world / economy / military / turn / ai / shared），采用 **DDD-lite（函数式）**：聚合=数据类型+纯函数、值对象、领域服务、统一语言。
 - 不引入仓储/应用层/事件总线/实体 class；YAGNI，出现真实需求前不提前抽象。
 - 跨上下文协调只走 `core/game.ts` 的 `apply` 总入口委派；上下文之间不互相深耦合。
 - **统一命令入口（`29-config-driven-refactor`）**：经营命令不再导出 `canX` 或重复的校验/扣费下令包装。`economy/index.ts` 的 `SPECS` 同条声明有序 `checks`、纯 `effect`、`pending` 与可选月末 `run`；`economy/command.ts` 统一构造上下文、预判和执行。`canApply/canDispatch` 仅读同一检查表，真实执行只检查一次，失败保留 state 原引用与空事件；不得通过执行后回滚实现预判。
-- **命令配置与成本（`29-config-driven-refactor`）**：`SPECS` 的 key 即 action type，检查按顺序返回首个 `ReasonCode`；通过后统一固定扣费 → 领域效果 → 入队。固定成本为 `GameConfig.costs[命令] = readonly [gold, stamina]`，免费命令默认零成本；征兵/交易/输送/随军粮草的变量资源由领域公式处理，与固定费用各扣一次。动态上限使用扣除固定成本后的预算，UI 只读取 store selectors。`economyMonthRun` 从同表收集 run，未声明 run 的即时占人命令月末为空操作。Action/PendingCommand 保留判别式形状，不存重复 commandType。
+- **命令配置与成本（`29-config-driven-refactor`）**：`SPECS` 的 key 即 action type，检查按顺序返回首个 `ReasonCode`；通过后统一固定扣费 → 领域效果 → 入队。固定成本为 `GameConfig.costs[命令] = readonly [gold, stamina]`，免费命令默认零成本；征兵/交易/输送/随军粮草的变量资源由领域公式处理，与固定费用各扣一次。动态上限使用扣除固定成本后的预算，UI 只读取 SDK 实例查询。`economyMonthRun` 从同表收集 run，未声明 run 的即时占人命令月末为空操作。Action/PendingCommand 保留判别式形状，不存重复 commandType。
 - 占人指令只传 `officerId`（不传 `cityId`）：作用城 = `officer.cityId`（单一真相源）。`scout` 例外，额外带真输入 `targetCityId`（被侦察的敌城）。
-- 归属（只能指挥自己的将）不在 `core` 校验：`apply` 保持极简、actor-agnostic。行动方身份属入口的环境约束——玩家走 `store` 派发口（注入 `playerLordId`，校验 `officer.lordId === state.playerLordId`），AI 只对自己麾下武将造 action。`lordId` 不作为 Action 字段（单机无信任边界，传了也可伪造）。
+- 归属（只能指挥自己的将）在 SDK 的玩家入口统一校验；底层 `apply` 保持极简、actor-agnostic。`canDispatch/dispatch` 共用 SDK 归属检查，普通执行人按 `officer.lordId===state.playerLordId`，出征逐名校验；现存敌将优先返回 `not-player-officer`，缺失实体仍由原规则返回原因。AI 保留内部路径，只对自己麾下武将造 action。`lordId` 不作为 Action 字段。
 - **所有占人指令均入队** `GameState.pendingCommands`（带 `type` 的判别式并集），由 `turn` 层经 `economy/registry` 的 `economyMonthRun` 表按 `type` 分派执行（与 `game.apply` 经同表 `can/call` 分派同构）：有月末效果者执行其 `run`（掠夺/移动/输送/搜寻/招降/外交）；**即时生效指令**（开垦/招商/出巡/治理/交易/侦察/征兵）效果已于下令时结算，无 `run`、月末为空操作、仅作占用标记。**占用中为派生**（`world/queries.isBusy` = 被某条 pending command 引用），不存 `Officer.busy`——**占人=入队、释放=出队**（详见下方"占用为派生"红线）。月末顺序固定：`pendingCommands → settle（收粮/收税）→ 体力恢复 → 月份+1`（队列在月末清空即所有派生占用归零，无独立"回城"置位步骤）。`pendingCommands` 内部两趟执行：先所有非 `campaign`（掠夺/即时类等）按入队序，再所有 `campaign`（出征）按入队序。
 - **俘虏为派生状态、不存字段**：`officer.lordId !== 所在城.lordId` 即俘虏（`world/queries.isCaptive`）。"在任武将"（`officersInCity(onlyAvailable)`）排除俘虏；占领只改 `city.lordId`，守军原地自动成俘虏。**占人例外（武将月末改变位置）**：出征——胜方进驻目标城、败方按战后命运被俘/逃跑/战死（`cityId` 由 `military/aftermath.resolveCampaignOutcome` 改写）；移动——月末落到目标己方城（`cityId` 由 `executeMove` 改写）。两者位置均由月末执行改写、turn 层无特例。`pendingCommands` 非 campaign 趟含掠夺/移动/输送，campaign 趟含出征。
 - **城邻接拓扑放 `GameState.adjacency`**（值对象，fixture 播种）：非全局常量、不进 config，使 `apply/canApply` 签名不变、可注入测试、随存档序列化。
 - **道具加成只经 `queries.effectiveOfficer` 收敛**：道具对武力/智力的加成是派生，不写回 `Officer` 存储字段。所有用到武力/智力的公式（带兵量、开垦/招商增量、掠夺产出、重选君主智力比较）输入一律取 `effectiveOfficer(state, officerId)`，`troopCapacity(o)` 等纯公式签名不变。新增此类公式时同样吃有效值。
 - **武将忠诚派生君主恒 100**：`Officer.loyalty` 为存储字段，但对外读取走 `queries.officerLoyalty`——君主（`officer.lordId===officer.id`）恒返回 100（即便经重选君主换人也成立），赏赐/没收对君主跳过写入。
-- **即时·不占人指令**：赏赐/没收（及分配）效果在下令瞬间结算，**不入 `pendingCommands`（故 `isBusy` 派生为假、不占用）、不耗 RNG**，且**不校验占用**（君主对武将下令，武将本月仍可被其他指令占用）。归属（己方）校验同样不在 `core`，留 store 派发口。
+- **即时·不占人指令**：赏赐/没收（及分配）效果在下令瞬间结算，**不入 `pendingCommands`（故 `isBusy` 派生为假、不占用）、不耗 RNG**，且**不校验占用**（君主对武将下令，武将本月仍可被其他指令占用）。归属（己方）由 SDK 玩家入口校验，底层规则不重复校验。
 - **登场/在野/未发现（`06-debut-search`，`20-original-scenarios` 统一模型）**：本剧本的现存与未来武将/道具从开局起均在 `GameState.officers/items`，不设独立待登场池。未登场由位置为空派生：`Officer.cityId=null`、独立待登场道具 `Item.holder=null`；二者必带 `appearanceConditions={birth,recruiterId,cityId}`。`world/debut.runDebuts` 在月末「月份+1」后按武将数字 id 升序、再按独立道具数字 id 升序处理，武将判 `year≥birth+16`、道具判 `year≥birth`，指定城为空时随机选城并消费 RNG。`Officer.lordId=null` 仍表示无主；只有已登场且位于城市的无主武将才是在野候选。未登场实体不参与城市、指令、战斗或搜寻。
 - **未登场武将装备直接持有（`20-original-scenarios`）**：装备从开局起进入 `GameState.items`，holder 直接指向未登场武将并保留 `equipSeq`、`discovered=true`；道具随持有者不可操作，武将登场只填 `cityId`，装备自然生效，不做二次物化。
 - **性格单值双表解读**：`Officer.personality`（`0..4`）单存一处；君主表（和平/大义/奸诈/狂人/冒进）/普通武将表（忠义/大志/贪财/怕死/卤莽）由 `lordId===id` 派生切换、不另存第二份；重选君主后新君主自动改用君主表解读其原值。文字标签属 UI，不入 core。
-- **无己方执行人的处置类指令归属口径**：处斩/流放（目标可能是敌方俘虏，无己方执行人）按**作用城归属**（`city.lordId===playerLordId`）在 store 派发口校验，区别于占人指令按执行人归属（`officer.lordId===playerLordId`）；`core` 仍 actor-agnostic、不校验归属。
+- **无己方执行人的处置类指令归属口径**：处斩/流放（目标可能是敌方俘虏，无己方执行人）按**作用城归属**（`city.lordId===playerLordId`）在 SDK 玩家派发口校验，区别于占人指令按执行人归属（`officer.lordId===playerLordId`）；底层规则执行器仍 actor-agnostic、不校验归属。
 - **下令 vs 战斗结算分上下文**：所有指令的**下令阶段**（`checks`/`effect`：校验、扣本城资源、占人、入队）归 `economy/`，形态一致、与指令面板对应；**战斗的战中/战后结算**（`military/battle` + `military/aftermath`：战斗、占领、败军命运、君主遭劫）归 `military/`。两半经 `game.apply`、`turn/pending` 两个既有分派点接线，互不 import。经营领域的月末执行（掠夺破坏本城、收粮收税）仍就近留 `economy/`。
 - **城状态自治月末事件归 `world/`（`09-city-disaster`）**：灾害破坏/生成/恢复**不挂在任何玩家指令上**、只读写 `City` 的状态/防灾值/资源字段，故归 `world/disaster.runDisasters`，区别于「挂在指令延后效果上的月末执行（掠夺破坏/收粮收税）就近留 `economy/`」。判据：月末某段逻辑是否是某条玩家指令的延后效果——是→economy，否（城状态自治）→world。`City.status`（`'normal'|'famine'|'drought'|'flood'|'riot'`）与 `disasterPrevention` 为不可派生的城自治真相、必存；破坏的逐字段变换（`applyDisasterDamage`）与 `ravage` 同位收敛在 `world/city.ts`，`disaster.ts` 只管 RNG 判定与按城（id 升序）遍历编排。月末固定顺序**纯追加**为 `pendingCommands → settle → 体力恢复 → 月份+1 → 登场 → 灾害（runDisasters）`，不挪动既有步骤、不改 6/10 收粮与 3/6/9/12 收税日历。治理指令的下令阶段照旧归 `economy/govern`。
 - **外交指令归经营·月末（`10-diplomacy`）**：招揽/离间/策反/劝降四条 `占人 ✓ · 效果=月末`，下令阶段与月末执行（含 territorial `lordId`/`cityId` 改写）就近收敛于 `economy/diplomacy.ts`，沿用招降在 economy 改归属的先例，**不**触 `military`/`world/succession`。目标用 `targetOfficerId`（敌方武将/太守/君主），`PendingCommand`/`Action` 四分支同形。招揽/离间/策反共用三关（智力差→忠诚→性格，内部 `runThreeGates` 去重）、劝降另套关（城池压制+智力差+君主性格、无忠诚关）。
 - **太守为派生（`world/queries.governorOf`，`10-diplomacy`）**：某城太守 = 君主正驻该城则为君主、否则本城在任武将中有效智力最高者（平局取 id 最小）；零存储字段。策反目标须为**非君主太守** → 君主即太守时不可策反 → 分裂城永不含原君主 → **策反不触发重选君主**（结构上免除接 succession）。
-- **core actor-agnostic 的显式例外（`10-diplomacy`）**：劝降「玩家君主免疫」是**游戏规则**（非归属校验），`executeInduce` 显式读 `state.playerLordId`、目标为玩家君主即失败（防 AI 劝降玩家君主）。除此唯一例外外，`core` 不读 `playerLordId`、不校验归属。
+- **core actor-agnostic 的显式例外（`10-diplomacy`）**：劝降「玩家君主免疫」是**游戏规则**（非归属校验），`executeInduce` 显式读 `state.playerLordId`、目标为玩家君主即失败（防 AI 劝降玩家君主）。此为底层规则的显式例外；SDK 入口另按 31 校验玩家归属，AI 仍按自身策略读取玩家身份。
 - **兵种=基础存储 + 有效派生（`11-troop-types`，`20-original-scenarios` 扩展）**：`Officer.troopType` 只存**基础兵种**（fixture 可信播种、不跑 >105 门槛）；**有效兵种**与**移动力**经 `queries.effectiveTroopType`/`officerMovement` 派生、**不写回 Officer**，与 `effectiveOfficer`（有效武力/智力）同构。有效兵种 = 基础兵种被所持「改兵种」道具按装备先后依次覆盖（后者覆盖前者）、门槛（玄兵智力>105/极兵武力>105）取 `effectiveOfficer` 的有效值实时判定（故没收道具会回退）。改兵种字段 `0..6`：`0` 不改、`1` 水军、`2` 玄兵、`3` 极兵、`4` 骑兵、`5` 步兵、`6` 弓兵；仅玄/极有属性门槛。兵种规则收敛在纯模块 `world/troop-type.ts`（移动力表/门槛常量/`resolveOverride`）。下游（战斗）需要时**临场读** `effectiveTroopType`，不预埋。
 - **原版剧本稳定数字身份与共享目录（`20-original-scenarios`）**：原版快照只由 `scripts/scenarios/generate-original.mjs` 解释；生成产物拆为共享 `cities/officers/items/adjacency` 与四份时期状态，放在 `src/data/scenarios/generated/` 并由 `src/data/scenarios/index.ts` 合并、创建初始 `GameState`。core 不枚举或加载具体剧本。生成 JSON 禁止手改，源数据或转换规则变化后必须重跑并通过 `--check`。`CityId/OfficerId/ItemId` 均为从 1 开始的普通 number、各自独立编号空间；城/道具沿用原版编号，武将跨时期使用首次出现分配的稳定目录 ID。姓名校订只在生成器显式执行，当前为 `荀或→荀彧`、`李决→李傕`、`博士仁→傅士仁`、`张合→张郃`，不得改动既有数字 ID。所有按 id 的遍历、RNG 消费与平局规则采用数字升序。单剧本同一道具至多一件：生成器按 `goods_queue`、再按武将原始编号/装备槽扫描，只派发首个引用。
 - **原版共享地图数据（`20-original-scenarios` 扩展）**：`City.x/y` 是跨剧本固定的 `12×9` 世界网格坐标，只服务布局与开战时派生攻击方向，不派生邻接；出征可达性仍唯一读取 `GameState.adjacency`。`City.battleMapId` 引用稳定数字 `BattleMapId 1..7`，同城跨剧本固定。仓库只保留裁剪后的七张 `32×32` 原版纯地形输入（不含 tile/图片/资源号），生成期 `hill→mountain` 后与其它产物一同写入 `src/data/scenarios/generated/`，由 `createScenarioState` 构造 `GameState.battleMaps` 注入 core；core 不 import 具体地图。`BattleMap` 只存地形，唯一 `city` 格直接作为胜负点；攻方出生点按出发城相对目标城的八方向、守方出生点按城池格，在开战时依原版 `dFgtIntPos` 动态计算；禁止 `plains` 生产占位或未知 id 静默回退。
@@ -46,11 +48,11 @@
 - **占用为派生、不存字段**：武将"本月被占用"由 `world/queries.isBusy(state, officerId)` 派生——即"被某条 `pendingCommands` 引用"（`campaign` 看 `officerIds` 成员、其余看 `officerId`），**不存 `Officer.busy`**。**原因**：占人指令一律入队后，"占用中"与"被某条 pending command 引用"是同一事实，独立存储 `busy` 会与队列形成双写、易失同步（守军判定即因此出过 bug）。据此：**占人=入队**（指令只 push command、不写占用位）、**释放=出队**（`runNonCampaignPending` 过滤非 campaign、`dropFirstCampaign` 移除 campaign、月末 `settle` 清空队列三处天然归零，不写任何"置占用为假"、不做尾段全量清空）。即时生效指令（开垦/招商/出巡/治理/交易/侦察/征兵）入各自 `type`、月末分支为空操作，仅作占用标记。命令 `checks` 与 `officersInCity(onlyAvailable)` 一律读 `isBusy`；守军 `defendingOfficers` 因此收敛为 `officersInCity(onlyAvailable)`。与俘虏/太守/君主忠诚同属"派生不存字段"族。
 - **命令反馈零中文（`18-command-feedback`，`29-config-driven-refactor` 统一入口）**：失败为 `ReasonCode`，成功/月末/系统结果为 `OutcomeEvent`；中文与多变体台词仅在 UI。事件与 state 并列返回 `WithEvents<GameState>`，不进 GameState/存档、不消费对局 RNG。统一下令结果为 `CommandResult = CommandCheck & WithEvents<GameState>`；经营命令由统一执行器构造 commandOk/commandFail，`applyWithEvents` 直接转发，`apply` 只取 state。阶段动作由领域执行器自报告 CommandResult，game 直接转发；预判独立、真实执行只校验一次（30）。仅为携数据/决结果分支产事件，不产纯确认 command-issued；AI 月末结果同样产事件，玩家可见性在 UI 过滤。继位暂停与成功事件继续由原发生点产出，不加入战斗逐单位明细。
 
-- **上层接入红线（`19-store-ui`）**：依赖链收成严格两段 `ui → store → core`——**UI 只 import `store`、绝不直接 import `core`**；`src/store/selectors.ts` 是 UI↔core 的唯一通道（再导出 core 查询与类型，store→core 向下合法）。**store 零规则、零中文运行时串**：只持 `GameState`+`GameConfig`+**瞬态反馈队列**（带自增 id 的 `FeedbackItem`，非 `GameState`、不持久化），`dispatch` 走 `applyWithEvents`（经营/阶段反馈入队；battle 只更新 game 并返回演出事件，由场景直接消费，不入经营队列；恒返回 `CommandResult`），`canDispatch=canApply`。**中文文案唯一落点 = UI 映射模块**（`OutcomeEvent`/`ReasonCode`→中文 + 多变体台词随机 + **可见性过滤**：非玩家相关事件不展示），对照 `docs/business-command-rules.md`。store 用 zustand vanilla `createStore`（无头、node 可单测）+ `useGameStore` 钩子。
+- **上层接入红线（`31-game-sdk` 替代 19 的 store 必经约定）**：UI 通过 SDK 公共入口读取类型与常量、经实例读快照/查询/派发。公共 dispatch 返回 `DispatchResult`（ok/reason/events/可选历史身份），最新状态经 getSnapshot 读取；内部 `CommandResult` 仍含 state。消息 Provider 只持客户端反馈队列和自增 id，不持第二份对局；非 battle 的确认/失败/月末结果由客户端包装入队，battle 演出直接消费结果，不能先入经营队列再删除。中文、台词随机和可见性过滤只在 UI，SDK 不挑台词、不额外耗 RNG。
 
 ## 流程
 
-- **水墨山河渲染（`23-shanhe-world-migration`）**：正式经营页使用 React 控件 + Phaser 4 地图，统一消费正式 store；城池两级级联菜单就近展开并按空间翻转，参数与详情用卷宗浮层。App 统一管理战斗入场、反馈和暂停流程。
+- **水墨山河渲染（`23-shanhe-world-migration`）**：正式经营页使用 React 控件 + Phaser 4 地图，统一消费正式 SDK 实例；城池两级级联菜单就近展开并按空间翻转，参数与详情用卷宗浮层。App 统一管理战斗入场、反馈和暂停流程。
 
 spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ spec-build（实现）→ spec-refactor（重构）
 
@@ -91,6 +93,7 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 | 配置驱动重构 config-driven-refactor | specs/29-config-driven-refactor/prd.md | specs/29-config-driven-refactor/dev.md | done |
 
 | Core/store/UI 接口收敛 | specs/30-core-store-ui-refactor/prd.md | specs/30-core-store-ui-refactor/dev.md | done |
+| 对局 SDK game-sdk | specs/31-game-sdk/prd.md | specs/31-game-sdk/dev.md | ready |
 
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
 
@@ -99,6 +102,6 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 ## 30 接口与查询收敛
 
 - 战斗事件随 dispatch 返回，由 Phaser 单路消费；不得先入经营队列再逐条删除。resumeMonth 等月末动作的经营/系统报告仍正常入队。
-- 守军推荐与人数上限由 military/battle 提供，UI 经 selectors 调用；显式空选表示弃守，选中子集不自动补人。
+- 守军推荐与人数上限由 military/battle 提供，UI 经 SDK 实例查询调用；显式空选表示弃守，选中子集不自动补人。
 - 战斗技能可用性、失败原因与合法目标统一经 core battleOptions 查询；范围展示仍与合法目标分开，UI 不拼装候选动作循环验证规则。
 - 反馈身份只采集本批引用，before 优先、after 补充，台词随机时机仍由 UI 管理。装备派生只按不可变 Officer/items 引用复用；缓存为 WeakMap，不进 GameState，返回装备数组不暴露内部缓存。

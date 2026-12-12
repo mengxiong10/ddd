@@ -11,8 +11,9 @@ import {
   Users,
   Wheat,
 } from 'lucide-react'
-import { useCurrentGame, useGameStore } from '../../store/game-store'
-import { playerCities, type Action, type CityId } from '../../store/selectors'
+import { useCurrentGame, useGameInstance } from '../game-context'
+import { useFeedback } from '../feedback/provider'
+import { type Action, type CityId } from '../../core'
 import { COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
 import { officerPortrait, SHANHE_ART } from '../assets/registry'
 import { reasonText } from '../feedback/messages'
@@ -41,12 +42,12 @@ import { WorldLoading } from './world-loading'
 import './shanhe-world.css'
 
 const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
-/** 正式经营页：唯一游戏状态来自 store，地图只负责表现。 */
+/** 正式经营页：唯一游戏状态来自 SDK 实例，地图只负责表现。 */
 export function WorldScreen() {
   const game = useCurrentGame()
   const portrait = officerPortrait(game.playerLordId)
-  const dispatch = useGameStore((state) => state.dispatch)
-  const canDispatch = useGameStore((state) => state.canDispatch)
+  const { dispatch } = useFeedback()
+  const { canDispatch, query } = useGameInstance()
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<ReturnType<typeof createShanheMap> | null>(null)
   const [viewport, setViewport] = useState<MenuViewport>({
@@ -56,7 +57,7 @@ export function WorldScreen() {
   const [selectedCityId, setSelectedCityId] = useState<CityId | null>(
     () =>
       Object.values(game.officers).find((officer) => officer.id === game.playerLordId)?.cityId ??
-      playerCities(game)[0]?.id ??
+      query.playerCities()[0]?.id ??
       null
   )
   const [anchor, setAnchor] = useState<MenuPoint>({ x: 160, y: 160 })
@@ -374,7 +375,7 @@ export function WorldScreen() {
           <div>
             <small>主公</small>
             <strong>{game.officers[game.playerLordId]?.name ?? '势力已灭亡'}</strong>
-            <span>治下 {playerCities(game).length} 城</span>
+            <span>治下 {query.playerCities().length} 城</span>
           </div>
         </div>
         <div className="shanhe-map-caption" aria-hidden>

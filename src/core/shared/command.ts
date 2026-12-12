@@ -5,6 +5,8 @@
 export type ReasonCode =
   // —— 通用前置 ——
   | 'officer-not-found'
+  | 'not-player-officer'
+  | 'not-player-city'
   | 'officer-busy'
   | 'officer-not-available'
   | 'is-captive'

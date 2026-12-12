@@ -1,20 +1,14 @@
-import { governorOf } from '../../store/selectors'
 import { ORIGINAL_TEXT as T, ORIGINAL_DIALOGS as D } from './original-messages'
-import type { FeedbackItem } from '../../store/game-store'
-import type {
-  Action,
-  CityId,
-  GameState,
-  ItemId,
-  OfficerId,
-  ReasonCode,
-} from '../../store/selectors'
+import type { FeedbackItem } from './queue'
+import type { Action, CityId, Game, ItemId, OfficerId, ReasonCode } from '../../core'
 
 /** 中文反馈与可见性只在 UI 映射；完整原版文字集中于 original-messages.ts。
  * 台词选择只使用表现随机，不读取或消耗 GameState.rng。 */
 
 /** 失败原因码 → 中文（穷举 Record 保证不漏码）。 */
 const REASON_TEXT: Record<ReasonCode, string> = {
+  'not-player-officer': '不能指挥非己方武将',
+  'not-player-city': '只能处置己方城中的武将',
   'officer-not-found': T.STR_NOPERSON,
   'officer-busy': '该将本月已有任务',
   'officer-not-available': T.STR_NOPERSON,
@@ -116,7 +110,8 @@ const INDUCE_FAIL_LINES = [T.P_SAY_STR32, T.P_SAY_STR33, T.P_SAY_STR34, T.P_SAY_
 /** 原版普通消息框（GamMsgBox / ShowConstStrMsg）：居中、无头像。 */
 const notice = (text: string): FeedbackMessage => ({ text, speaker: null, duration: 2000 })
 
-export function feedbackMessages(item: FeedbackItem, game: GameState): readonly FeedbackMessage[] {
+export function feedbackMessages(item: FeedbackItem, instance: Game): readonly FeedbackMessage[] {
+  const game = instance.getSnapshot()
   const context = item.context
   const player = context?.playerLordId ?? game.playerLordId
   // 玩家继位会改 playerLordId；同次续月末中的新旧身份仍代表同一玩家。
@@ -270,7 +265,7 @@ export function feedbackMessages(item: FeedbackItem, game: GameState): readonly 
       const reporterId =
         event.reporterId !== undefined
           ? event.reporterId
-          : (governorOf(game, event.cityId)?.id ?? null)
+          : (instance.query.governorOf(event.cityId)?.id ?? null)
       return reporterId === null
         ? []
         : [

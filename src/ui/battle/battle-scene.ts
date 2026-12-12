@@ -1,22 +1,17 @@
 import Phaser from 'phaser'
-import type { StoreApi } from 'zustand/vanilla'
-import type { GameStore } from '../../store/game-store'
 import {
-  attackableTiles,
-  effectiveTroopType,
-  movementPath,
-  reachableTiles,
-  skillTargetTiles,
   SKILL_DEFS,
-  unitAt,
   type BattleAction,
+  type Game,
+  type Action,
+  type DispatchResult,
   type BattleDayEvent,
   type BattleState,
   type BattleStepEvent,
   type GameState,
   type OfficerId,
   type Position,
-} from '../../store/selectors'
+} from '../../core'
 import { BATTLE_ART, officerPortrait } from '../assets/registry'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
@@ -52,10 +47,11 @@ function readSettings(): BattleSettings {
   }
 }
 
-/** 场景只持交互和演出快照。每次规则变化唯一走正式 store.dispatch。 */
+/** 场景只持交互和演出快照。每次规则变化只经 SDK dispatch，非战斗结果交客户端消息流程。 */
 export function createBattleScene(
   host: HTMLElement,
-  store: StoreApi<GameStore>,
+  sdk: Game,
+  dispatch: (action: Action) => DispatchResult,
   onError: () => void
 ) {
   const mount = document.createElement('div')
@@ -66,7 +62,7 @@ export function createBattleScene(
   let handling = false
 
   class BattleScene extends Phaser.Scene {
-    private state: GameState = store.getState().game!
+    private state: GameState = sdk.getSnapshot()
     private battle: BattleState = this.state.activeBattle!
     private world!: Phaser.GameObjects.Container
     private highlights!: Phaser.GameObjects.Graphics
@@ -142,10 +138,11 @@ export function createBattleScene(
       )
       this.input.keyboard?.on('keydown-ESC', () => this.command('back'))
       this.scale.on('resize', () => this.layout(false))
-      this.unsubscribe = store.subscribe((next, previous) => {
-        if (!handling && next.game !== previous.game && next.game?.activeBattle && !this.busy) {
-          this.state = next.game
-          this.battle = next.game.activeBattle
+      this.unsubscribe = sdk.subscribe(() => {
+        const next = sdk.getSnapshot()
+        if (!handling && next.activeBattle && !this.busy) {
+          this.state = next
+          this.battle = next.activeBattle
           this.render()
         }
       })
@@ -279,9 +276,9 @@ export function createBattleScene(
         if (action) void this.execute(action)
         return
       }
-      const u = unitAt(this.battle, p)
+      const u = sdk.query.unitAt(this.battle, p)
       if (this.draft.kind === 'unit' && !this.menu) {
-        const reach = reachableTiles(this.state, this.battle, this.draft.officerId)
+        const reach = sdk.query.reachableTiles(this.battle, this.draft.officerId)
         if (reach.some((q) => same(q, p))) {
           void this.previewMove(p)
           return
@@ -289,7 +286,7 @@ export function createBattleScene(
       }
       if (u) {
         this.selected = u.officerId
-        const check = selectableReason(this.state, this.battle, u.officerId)
+        const check = selectableReason(sdk, this.battle, u.officerId)
         if (check.ok) {
           this.preview = null
           this.draft = { kind: 'unit', officerId: u.officerId }
@@ -307,7 +304,7 @@ export function createBattleScene(
     private async previewMove(to: Position) {
       if (this.draft.kind === 'idle') return
       const id = this.draft.officerId
-      const path = movementPath(this.state, this.battle, id, to)
+      const path = sdk.query.movementPath(this.battle, id, to)
       this.busy = true
       this.skip = false
       this.renderHud()
@@ -343,7 +340,7 @@ export function createBattleScene(
       }
       if (this.busy) return
       if (this.battle.outcome) {
-        if (c === 'resume') store.getState().dispatch({ type: 'resumeMonth' })
+        if (c === 'resume') dispatch({ type: 'resumeMonth' })
         return
       }
       switch (c) {
@@ -399,7 +396,7 @@ export function createBattleScene(
           break
         case 'endDay': {
           const remaining = Object.values(this.battle.units).some(
-            (u) => u.side === 'player' && selectableReason(this.state, this.battle, u.officerId).ok
+            (u) => u.side === 'player' && selectableReason(sdk, this.battle, u.officerId).ok
           )
           if (remaining) this.modal = 'end-day'
           else void this.execute({ type: 'endDay' })
@@ -426,7 +423,7 @@ export function createBattleScene(
     }
     private async execute(action: BattleAction) {
       handling = true
-      const result = store.getState().dispatch({ type: 'battle', action })
+      const result = dispatch({ type: 'battle', action })
       handling = false
       if (!result.ok) {
         this.tell(reasonText(result.reason!))
@@ -438,7 +435,7 @@ export function createBattleScene(
       this.modal = null
       this.menu = false
       this.notice = ''
-      this.state = result.state
+      this.state = sdk.getSnapshot()
       const records = result.events.filter(
         (e): e is BattleStepEvent | BattleDayEvent =>
           e.kind === 'battle-step' || e.kind === 'battle-day'
@@ -456,7 +453,7 @@ export function createBattleScene(
         else await this.playDay(record)
       }
       if (disposed) return
-      this.battle = result.state.activeBattle!
+      this.battle = this.state.activeBattle!
       this.busy = false
       this.skip = false
       if (action.type === 'endDay') this.home()
@@ -495,7 +492,7 @@ export function createBattleScene(
           await this.strike(
             from,
             target,
-            effectiveTroopType(this.state, actor.officerId) === 'archer'
+            sdk.query.effectiveTroopType(actor.officerId) === 'archer'
           )
       }
       if (disposed) return
@@ -722,16 +719,16 @@ export function createBattleScene(
       if (d.kind === 'idle') return
       const map = this.state.battleMaps[this.battle.mapId]!
       const from = d.moveTo ?? this.battle.units[d.officerId]!.pos
-      let tiles: Position[] = [],
+      let tiles: readonly Position[] = [],
         color = BLUE
       if (d.kind === 'unit' && !this.menu)
-        tiles = reachableTiles(this.state, this.battle, d.officerId)
+        tiles = sdk.query.reachableTiles(this.battle, d.officerId)
       if (d.kind === 'attack') {
-        tiles = attackableTiles(map, from, effectiveTroopType(this.state, d.officerId))
+        tiles = sdk.query.attackableTiles(map, from, sdk.query.effectiveTroopType(d.officerId))
         color = RED
       }
       if (d.kind === 'cast') {
-        tiles = skillTargetTiles(map, from, d.skillId)
+        tiles = sdk.query.skillTargetTiles(map, from, d.skillId)
         color = 0x9b8750
       }
       for (const p of tiles) {
@@ -739,11 +736,11 @@ export function createBattleScene(
         g.lineStyle(1.4, color, 0.7).strokeRect(p.x * TILE + 1, p.y * TILE + 1, TILE - 2, TILE - 2)
       }
       if (d.kind === 'attack' || d.kind === 'cast') {
-        for (const p of validTargets(this.state, this.battle, d))
+        for (const p of validTargets(sdk, this.battle, d))
           g.lineStyle(3, RED, 0.9).strokeCircle((p.x + 0.5) * TILE, (p.y + 0.5) * TILE, 27)
       }
       if (d.moveTo) {
-        const path = movementPath(this.state, this.battle, d.officerId, d.moveTo)
+        const path = sdk.query.movementPath(this.battle, d.officerId, d.moveTo)
         g.lineStyle(2.5, 0xf9f1d8, 0.95)
         if (path.length) {
           g.beginPath()
@@ -771,7 +768,7 @@ export function createBattleScene(
         const figure = this.add.container(c.x, c.y)
         figure.add(this.add.ellipse(0, 18, 40, 15, color, 0.26))
         const sprite = this.add
-          .image(0, -5, 'battle-units', SPRITE[effectiveTroopType(this.state, u.officerId)])
+          .image(0, -5, 'battle-units', SPRITE[sdk.query.effectiveTroopType(u.officerId)])
           .setDisplaySize(77, 77)
           .setFlipX(this.facings.get(u.officerId) ?? u.side === 'opponent')
         figure.add(sprite)
@@ -826,6 +823,7 @@ export function createBattleScene(
               ? `选择「${SKILL_DEFS[d.skillId]!.name}」目标`
               : ''
       this.hud.render({
+        sdk,
         game: this.state,
         battle: this.battle,
         draft: d,

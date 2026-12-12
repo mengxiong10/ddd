@@ -1,24 +1,26 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { createGameStore } from '../../store/game-store'
-import {
-  SCENARIOS,
-  lordsForScenario,
-  type BattleState,
-  type BattleUnit,
-} from '../../store/selectors'
-import { backDraft, skillChoices, validTargets } from './battle-presentation'
+import { createGame, type GameState, type BattleState, type BattleUnit } from '../../core'
+import { createScenarioState, SCENARIOS, lordsForScenario } from '../../data/scenarios'
+import { backDraft, skillChoices as choices, validTargets as targets } from './battle-presentation'
 import { riverNeighbors } from './battle-terrain'
 
+const skillChoices = (
+  state: GameState,
+  ...args: Parameters<typeof choices> extends [unknown, ...infer A] ? A : never
+) => choices(createGame(state), ...args)
+const validTargets = (
+  state: GameState,
+  ...args: Parameters<typeof targets> extends [unknown, ...infer A] ? A : never
+) => targets(createGame(state), ...args)
+
 function encounter() {
-  const store = createGameStore()
   const scenario = SCENARIOS[0]!
-  store.getState().newGame({
+  const source = createScenarioState({
     scenarioId: scenario.id,
     playerLordId: lordsForScenario(scenario.id)[0]!.id,
     seed: 1,
   })
-  const source = store.getState().game!
   const map = {
     ...source.battleMaps[1]!,
     tiles: Array.from({ length: 1024 }, () => 'plain' as const),

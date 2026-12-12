@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { createGameStore } from '../../store/game-store'
-import { SCENARIOS, lordsForScenario, governorOf } from '../../store/selectors'
+import { createGame, type GameState } from '../../core'
+import { SCENARIOS, lordsForScenario, createScenarioState } from '../../data/scenarios'
 import {
   COMMAND_GROUPS,
   startCommand,
@@ -9,9 +9,17 @@ import {
   isAwaitingTargetCity,
   validTargetCityIds,
   stepBack,
-  canSelectExecutor,
-  isSelectableDiplomacyTarget,
 } from './command-draft'
+
+const canSelectExecutor = (state: GameState, command: string, id: number) =>
+  createGame(state).query.canSelectExecutor(command, id)
+const isSelectableDiplomacyTarget = (
+  state: GameState,
+  command: string,
+  executor: number,
+  target: number
+) => createGame(state).query.isSelectableDiplomacyTarget(command, executor, target)
+const governorOf = (state: GameState, cityId: number) => createGame(state).query.governorOf(cityId)
 
 describe('command-draft', () => {
   it('指令按内政、军备、人事、外交顺序分组且不重不漏', () => {
@@ -145,16 +153,14 @@ describe('水墨地图多阶段目标选择', () => {
 
 describe('武将列表只按占用、俘虏和外交身份筛选', () => {
   function fixture() {
-    const store = createGameStore()
     const scenarioId = SCENARIOS[0]!.id
     const playerLordId = lordsForScenario(scenarioId).find((o) => o.name === '曹操')!.id
-    store.getState().newGame({ scenarioId, playerLordId, seed: 31 })
-    const game = store.getState().game!
-    return { store, game, officerId: playerLordId, cityId: game.officers[playerLordId]!.cityId! }
+    const game = createScenarioState({ scenarioId, playerLordId, seed: 31 })
+    return { game, officerId: playerLordId, cityId: game.officers[playerLordId]!.cityId! }
   }
 
   it('占用者从普通指令中隐藏，赏赐和没收保留；俘虏不能作为执行人', () => {
-    const { store, game, officerId, cityId } = fixture()
+    const { game, officerId, cityId } = fixture()
     const next = { ...game, pendingCommands: [{ type: 'reclaim' as const, officerId }] }
     const snapshot = JSON.stringify(next)
     for (const command of [
@@ -176,18 +182,18 @@ describe('武将列表只按占用、俘虏和外交身份筛选', () => {
     }
     expect(canSelectExecutor(captured, 'reward', officerId)).toBe(false)
     expect(JSON.stringify(next)).toBe(snapshot)
-    expect(store.getState().feedback).toEqual([])
   })
 
   it('金粮、体力为零或没有后续目标也不隐藏执行人，真实点击仍由下令入口拒绝', () => {
-    const { store, game, officerId, cityId } = fixture()
+    const { game, officerId, cityId } = fixture()
     const next = {
       ...game,
       cities: { [cityId]: { ...game.cities[cityId]!, gold: 0, food: 0 } },
       officers: { [officerId]: { ...game.officers[officerId]!, stamina: 0 } },
       items: {},
     }
-    store.setState({ game: next })
+    const instance = createGame(next)
+    const before = instance.getSnapshot()
     for (const command of [
       'reclaim',
       'recruit',
@@ -200,11 +206,10 @@ describe('武将列表只按占用、俘虏和外交身份筛选', () => {
     ] as const) {
       expect(canSelectExecutor(next, command, officerId)).toBe(true)
     }
-    const result = store.getState().dispatch({ type: 'reclaim', officerId })
+    const result = instance.dispatch({ type: 'reclaim', officerId })
     expect(result.ok).toBe(false)
     expect(result.reason).toBe('gold-insufficient')
-    expect(store.getState().game).toBe(next)
-    expect(store.getState().feedback).toHaveLength(1)
+    expect(instance.getSnapshot()).toBe(before)
   })
 
   it('外交目标身份不受执行人的资源、体力和城池压制条件掩盖', () => {

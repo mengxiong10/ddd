@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCENARIOS, lordsForScenario } from '../../store/selectors'
+import { SCENARIOS, lordsForScenario } from '../../data/scenarios'
 import { openingFlowReducer, type OpeningFlow } from './opening-flow'
 
 const initial: OpeningFlow = { step: 'cover', scenarioId: null, lordId: null }

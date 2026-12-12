@@ -1,4 +1,4 @@
-import type { Adjacency, City, CityId } from '../../store/selectors'
+import type { Adjacency, City, CityId } from '../../core'
 import type { MenuPoint } from './city-menu-layout'
 
 export const WORLD_WIDTH = 2400

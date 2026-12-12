@@ -1,16 +1,8 @@
 import { useState } from 'react'
 import { Crown, Swords, Sparkles, ShieldAlert } from 'lucide-react'
-import { useCurrentGame, useGameStore } from '../store/game-store'
-import {
-  successionCandidates,
-  effectiveOfficer,
-  defendingOfficers,
-  recommendedDefenderIds,
-  MAX_BATTLE_UNITS,
-  governorOf,
-  type CityId,
-  type OfficerId,
-} from '../store/selectors'
+import { useCurrentGame, useGameInstance } from './game-context'
+import { useFeedback } from './feedback/provider'
+import { MAX_BATTLE_UNITS, type CityId, type OfficerId } from '../core'
 import {
   Dialog,
   DialogContent,
@@ -25,8 +17,9 @@ import { Badge } from './components/ui/badge'
 /** 玩家君主遭劫 → 拥立新君（强制模态、必选其一、无取消）。 */
 function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
   const game = useCurrentGame()
-  const dispatch = useGameStore((s) => s.dispatch)
-  const candidates = successionCandidates(game, lordId)
+  const { dispatch } = useFeedback()
+  const { query } = useGameInstance()
+  const candidates = query.successionCandidates(lordId)
   return (
     <Dialog open>
       <DialogContent
@@ -48,8 +41,8 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
         </p>
         <div className="shanhe-council-list">
           {candidates.map((o) => {
-            const eff = effectiveOfficer(game, o.id)
-            const isGov = governorOf(game, o.cityId ?? -1)?.id === o.id
+            const eff = query.effectiveOfficer(o.id)
+            const isGov = query.governorOf(o.cityId ?? -1)?.id === o.id
             return (
               <button
                 type="button"
@@ -84,11 +77,12 @@ function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
 /** AI 进攻我方城 → 选守军（默认勾选推荐守军，可增删；出战 / 弃守）。 */
 function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
   const game = useCurrentGame()
-  const dispatch = useGameStore((s) => s.dispatch)
-  const candidates = defendingOfficers(game, targetCityId)
-  const gov = governorOf(game, targetCityId)
+  const { dispatch } = useFeedback()
+  const { query } = useGameInstance()
+  const candidates = query.defendingOfficers(targetCityId)
+  const gov = query.governorOf(targetCityId)
   const [picked, setPicked] = useState<readonly OfficerId[]>(() =>
-    recommendedDefenderIds(game, targetCityId)
+    query.recommendedDefenderIds(targetCityId)
   )
   const toggle = (id: OfficerId) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
@@ -154,10 +148,11 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
   )
 }
 
-/** 暂停态总入口：按 store 暴露的暂停态择一渲染（强制模态，叠在大地图屏上）。 */
+/** 暂停态总入口：按 SDK 快照暴露的暂停态择一渲染（强制模态，叠在大地图屏上）。 */
 export function PauseDialogs() {
   const game = useCurrentGame()
-  const feedbackPending = useGameStore((s) => s.feedback.length > 0)
+  const { feedback } = useFeedback()
+  const feedbackPending = feedback.length > 0
   if (feedbackPending) return null
   if (game.pendingSuccession) return <SuccessionDialog lordId={game.pendingSuccession.lordId} />
   if (game.pendingDefense) return <DefenseDialog targetCityId={game.pendingDefense.targetCityId} />

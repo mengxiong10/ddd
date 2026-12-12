@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import type { BattleMap, Position, Terrain } from '../../store/selectors'
+import type { BattleMap, Position, Terrain } from '../../core'
 
 export const TILE = 72
 const FRAME: Record<Terrain, number> = {

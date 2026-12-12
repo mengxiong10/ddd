@@ -1,14 +1,12 @@
 import Phaser from 'phaser'
 import {
-  effectiveOfficer,
-  effectiveTroopType,
-  officerMovement,
   SKILL_DEFS,
   type BattleState,
   type GameState,
+  type Game,
   type OfficerId,
   type Position,
-} from '../../store/selectors'
+} from '../../core'
 import { BATTLE_STATUS_LABEL, TERRAIN_LABEL, TROOP_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { type ActDraft } from './act-draft'
@@ -23,6 +21,7 @@ export interface BattleSettings {
   watchEnemy: boolean
 }
 export interface HudModel {
+  sdk: Game
   game: GameState
   battle: BattleState
   draft: ActDraft
@@ -142,7 +141,7 @@ export class BattleHud {
     const unit = m.selected !== null ? b.units[m.selected] : undefined
     if (unit) {
       const officer = m.game.officers[unit.officerId]!
-      const eff = effectiveOfficer(m.game, officer.id)
+      const eff = m.sdk.query.effectiveOfficer(officer.id)
       const side = unit.side === 'player' ? '我军' : '敌军'
       const portraitKey = `portrait-${officer.id}`
       const hasPortrait = this.scene.textures.exists(portraitKey)
@@ -156,7 +155,7 @@ export class BattleHud {
       this.text(
         left,
         h - this.footer + 8,
-        `${officer.name}  ${side} · ${TROOP_LABEL[effectiveTroopType(m.game, officer.id)]} · Lv.${unit.level}`,
+        `${officer.name}  ${side} · ${TROOP_LABEL[m.sdk.query.effectiveTroopType(officer.id)]} · Lv.${unit.level}`,
         compact ? 15 : 19,
         unit.side === 'player' ? BLUE : RED
       )
@@ -170,7 +169,7 @@ export class BattleHud {
         this.text(
           w * 0.45,
           h - this.footer + 12,
-          `武力 ${eff.force}    智力 ${eff.intelligence}    移动 ${officerMovement(m.game, officer.id)}`,
+          `武力 ${eff.force}    智力 ${eff.intelligence}    移动 ${m.sdk.query.officerMovement(officer.id)}`,
           16
         )
     } else if (m.tile) {
@@ -237,7 +236,7 @@ export class BattleHud {
     const draft = m.draft
     if (draft.kind === 'idle') return
     if (draft.kind === 'cast-pick-skill') {
-      const choices = skillChoices(m.game, m.battle, draft)
+      const choices = skillChoices(m.sdk, m.battle, draft)
       const rows = Math.max(2, Math.min(6, Math.floor((bottom - this.header - 100) / 42)))
       const pages = Math.max(1, Math.ceil(choices.length / rows))
       const page = Math.min(m.skillPage, pages - 1)
@@ -370,7 +369,7 @@ export class BattleHud {
     } else if (m.modal === 'detail' && m.selected !== null) {
       const u = b.units[m.selected]!,
         o = m.game.officers[m.selected]!,
-        eff = effectiveOfficer(m.game, o.id)
+        eff = m.sdk.query.effectiveOfficer(o.id)
       const map = m.game.battleMaps[b.mapId]!
       if (!compact && this.scene.textures.exists(`portrait-${o.id}`))
         this.root.add(
@@ -379,13 +378,13 @@ export class BattleHud {
       this.text(
         x + 24,
         y + 70,
-        `${o.name}  ·  ${TROOP_LABEL[effectiveTroopType(m.game, o.id)]}  ·  ${u.side === 'player' ? '我军' : '敌军'}`,
+        `${o.name}  ·  ${TROOP_LABEL[m.sdk.query.effectiveTroopType(o.id)]}  ·  ${u.side === 'player' ? '我军' : '敌军'}`,
         22
       )
       this.text(
         x + 24,
         y + 115,
-        `等级 ${u.level}     兵力 ${u.troops}     MP ${u.mp}/${u.maxMp}\n武力 ${eff.force}     智力 ${eff.intelligence}     移动 ${officerMovement(m.game, o.id)}\n状态 ${BATTLE_STATUS_LABEL[u.status]}     ${u.acted ? '本日已行动' : '尚未行动'}\n所在地形：${TERRAIN_LABEL[map.tiles[u.pos.y * map.width + u.pos.x]!]}`,
+        `等级 ${u.level}     兵力 ${u.troops}     MP ${u.mp}/${u.maxMp}\n武力 ${eff.force}     智力 ${eff.intelligence}     移动 ${m.sdk.query.officerMovement(o.id)}\n状态 ${BATTLE_STATUS_LABEL[u.status]}     ${u.acted ? '本日已行动' : '尚未行动'}\n所在地形：${TERRAIN_LABEL[map.tiles[u.pos.y * map.width + u.pos.x]!]}`,
         compact ? 14 : 18
       )
     } else if (m.modal === 'overview') {

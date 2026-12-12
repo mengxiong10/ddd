@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import type { OfficerId, ScenarioPreview } from '../../store/selectors'
+import type { OfficerId } from '../../core'
+import type { ScenarioPreview } from '../../data/scenarios'
 import { OPENING_ART } from '../assets/registry'
 import { WORLD_WIDTH, WORLD_HEIGHT, worldCityPosition } from '../world/shanhe-map-view'
 
