@@ -22,7 +22,10 @@ export function runNonCampaignPending(state: GameState, config: GameConfig): Wit
     acc = step(acc, (next) => {
       // 延后效果命令查表执行其 run 阶段；即时类无 run、月末空操作（出队即释放派生占用）。
       const run = economyMonthRun[cmd.type]
-      return run ? run(next, cmd, config) : withEvents(next)
+      if (!run) return withEvents(next)
+      const result = run(next, cmd, config)
+      const actorLordId = next.officers[cmd.officerId]?.lordId ?? null
+      return { ...result, events: result.events.map((event) => ({ ...event, actorLordId })) }
     })
   }
   return {

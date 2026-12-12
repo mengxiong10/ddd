@@ -386,31 +386,142 @@
 .shanhe-council-footer button {
   min-height: 44px;
 }
-[data-sonner-toast].shanhe-message-host {
-  width: 100%;
+.shanhe-message-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
 }
 .shanhe-message {
-  pointer-events: auto;
-  width: 100%;
-  min-width: 256px;
-  max-width: min(80vw, 560px);
-  padding: 13px 20px;
-  border: 1px solid #a58a56;
-  border-left: 4px solid #a58a56;
-  background: linear-gradient(110deg, #eedfbd, #e5cea0);
+  --message-edge: #8f7c59;
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--message-edge);
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse at 12% 10%, #fff8e466, transparent 65%),
+    linear-gradient(105deg, #f0e5cc, #e9d9b6);
   box-shadow:
-    0 5px 18px #17271f55,
-    inset 0 0 0 3px #f5e6c344;
-  font-size: 14px;
-  line-height: 1.65;
-  cursor: pointer;
+    0 6px 24px #17271f40,
+    inset 0 0 0 1px #fff4dc99;
+  color: #343a2e;
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.8;
+}
+.shanhe-message::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #ab96704d;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.shanhe-message.is-report {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.1vw, 30px);
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  min-height: 132px;
+  padding: 14px 28px 14px 18px;
+}
+.shanhe-message-speaker {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 114px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding-right: 18px;
+}
+.shanhe-message-speaker::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 0;
+  width: 1px;
+  background: linear-gradient(transparent, #a58f685e 25%, #a58f685e 75%, transparent);
+}
+.shanhe-message-speaker img,
+.shanhe-message-monogram {
+  width: 76px;
+  height: 76px;
+  border-radius: 1px;
+  object-fit: cover;
+  object-position: center 20%;
+  background: #cfbf99;
+  box-shadow: 0 0 0 1px #a5936e70;
+}
+.shanhe-message-monogram {
+  display: grid;
+  place-items: center;
+  font-size: 34px;
+  font-family: var(--font-display);
+  color: #405446;
+}
+.shanhe-message-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  color: #354f43;
+}
+.shanhe-message-text {
+  position: relative;
+  margin: 0;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.shanhe-message.is-report .shanhe-message-text {
+  flex: 1;
+}
+.shanhe-message.is-notice {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  min-width: min(240px, calc(100% - 24px));
+  max-width: min(560px, calc(100% - 24px));
+  padding: 18px 32px;
+  text-align: center;
 }
 .shanhe-message.is-failure {
-  border-left-color: #953d2b;
-  color: #813523;
+  --message-edge: #9a7661;
+  color: #7d3f2f;
 }
-.shanhe-message.is-issued {
-  border-left-color: #354f43;
+@media (max-height: 500px) {
+  .shanhe-message.is-report {
+    min-height: 106px;
+    padding: 10px 20px 10px 14px;
+    gap: 18px;
+  }
+  .shanhe-message-speaker {
+    flex-basis: 86px;
+    gap: 5px;
+    padding-right: 14px;
+  }
+  .shanhe-message-speaker img,
+  .shanhe-message-monogram {
+    width: 60px;
+    height: 60px;
+  }
+  .shanhe-message-name {
+    font-size: 14px;
+  }
+  .shanhe-message.is-notice {
+    padding: 14px 28px;
+  }
 }
 @media (max-height: 500px) {
   .shanhe-city-identity {

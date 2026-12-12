@@ -172,6 +172,8 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
 /** 暂停态总入口：按 store 暴露的暂停态择一渲染（强制模态，叠在大地图屏上）。 */
 export function PauseDialogs() {
   const game = useCurrentGame()
+  const feedbackPending = useGameStore((s) => s.feedback.length > 0)
+  if (feedbackPending) return null
   if (game.pendingSuccession) return <SuccessionDialog lordId={game.pendingSuccession.lordId} />
   if (game.pendingDefense) return <DefenseDialog targetCityId={game.pendingDefense.targetCityId} />
   return null

@@ -1,76 +1,103 @@
-import { useEffect, useRef } from 'react'
-import { Toaster as SonnerToaster, toast } from 'sonner'
-import { useGameStore } from '../../store/game-store'
-import { feedbackText } from './messages'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useGameStore, type FeedbackItem } from '../../store/game-store'
+import type { GameState } from '../../store/selectors'
+import { officerPortrait } from '../assets/registry'
+import { feedbackMessages } from './messages'
 import '../world/shanhe-dialogs.css'
 
-/** toast 默认存活时长（ms）；到时或被点击即出队、自动推下一条。 */
-const TOAST_TTL_MS = 3500
-
-/**
- * Sonner 宿主 + 串行单条驱动（`21-main-flow-ui`）：把 store.feedback 当严格队列，一次只显队首一条。
- * 队首 feedbackText 为 null（非玩家相关事件）即时 dismiss 跳过、不占显示；否则 toast 队首，
- * 点击或超时回调 store.dismiss(id) → 队首前移 → effect 自动推下一条。月末多条事件由此逐条出现。
- */
-export function Toaster() {
-  const feedback = useGameStore((s) => s.feedback)
-  const game = useGameStore((s) => s.game)
+/** 每个队首单独挂载：台词与报告人只生成一次；多段报告全部结束才消费队列项。 */
+function QueuedMessage({ item, game }: { item: FeedbackItem; game: GameState }) {
   const dismiss = useGameStore((s) => s.dismiss)
-  const showingId = useRef<number | null>(null)
+  const [messages] = useState(() => feedbackMessages(item, game))
+  const [index, setIndex] = useState(0)
+  const cursor = useRef(0)
+  const finished = useRef(false)
+  const message = messages[index]
+  const advance = useCallback(() => {
+    // 旧段的计时回调或同一帧点击不得推进新段、重复消费。
+    if (finished.current || cursor.current !== index) return
+    if (index + 1 >= messages.length) {
+      finished.current = true
+      dismiss(item.id)
+    } else {
+      cursor.current = index + 1
+      setIndex(index + 1)
+    }
+  }, [dismiss, index, item.id, messages.length])
 
-  // 把 toast 当暂停态：当前队首正在展示时，点击文档任意处即消费它、推下一条。
-  // 监听在 effect（渲染提交后）才挂载，触发展示的那次点击已派发完毕，不会被自身误消费。
-  const head = feedback[0]
   useEffect(() => {
-    if (!head || !game || feedbackText(head, game) === null) return
-    const onDocClick = () => dismiss(head.id)
-    document.addEventListener('click', onDocClick)
-    return () => document.removeEventListener('click', onDocClick)
-  }, [head, game, dismiss])
+    if (!message) {
+      dismiss(item.id)
+      return
+    }
+    const timer = window.setTimeout(advance, message.duration)
+    const block = (event: Event) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    const click = (event: MouseEvent) => {
+      block(event)
+      advance()
+    }
+    const key = (event: KeyboardEvent) => {
+      block(event)
+      if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) advance()
+    }
+    // 在 window 捕获阶段阻断 Phaser、菜单、表单及强制弹窗的底层输入。
+    window.addEventListener('pointerdown', block, true)
+    window.addEventListener('pointerup', block, true)
+    window.addEventListener('click', click, true)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('keyup', block, true)
+    window.addEventListener('wheel', block, { capture: true, passive: false })
+    window.addEventListener('touchmove', block, { capture: true, passive: false })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', block, true)
+      window.removeEventListener('pointerup', block, true)
+      window.removeEventListener('click', click, true)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('keyup', block, true)
+      window.removeEventListener('wheel', block, true)
+      window.removeEventListener('touchmove', block, true)
+    }
+  }, [advance, dismiss, item.id, message])
 
-  useEffect(() => {
-    const head = feedback[0]
-    if (!head) {
-      showingId.current = null
-      return
-    }
-    if (showingId.current === head.id) return // 队首已在展示，等其消失
-    if (!game) {
-      dismiss(head.id)
-      return
-    }
-    const text = feedbackText(head, game)
-    if (text === null) {
-      dismiss(head.id) // 非玩家相关事件：即时跳过、不占显示
-      return
-    }
-    showingId.current = head.id
-    const kind = head.payload.kind
-    const close = () => dismiss(head.id)
-    // 三类色调：失败=朱砂红；下令确认=竹青左缘；结算/战报=赭金左缘。
-    const tone = kind === 'failure' ? 'is-failure' : kind === 'issued' ? 'is-issued' : 'is-result'
-    toast.custom(
-      () => (
-        <div
-          role="status"
-          onClick={() => toast.dismiss(head.id)}
-          className={`shanhe-message ${tone}`}
-        >
-          {text}
-        </div>
-      ),
-      { id: head.id, duration: TOAST_TTL_MS, onAutoClose: close, onDismiss: close }
-    )
-  }, [feedback, game, dismiss])
-
-  return (
-    <SonnerToaster
-      position="top-center"
-      toastOptions={{ className: 'shanhe-message-host' }}
-      offset={80}
-      mobileOffset={70}
-      gap={8}
-      visibleToasts={1}
-    />
+  if (!message) return null
+  const speaker = message.speaker
+  const portrait = speaker && officerPortrait(speaker.id)
+  return createPortal(
+    <div className="shanhe-message-layer" aria-label="消息提示">
+      <section
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className={`shanhe-message ${speaker ? 'is-report' : 'is-notice'}${item.payload.kind === 'failure' ? ' is-failure' : ''}`}
+      >
+        {speaker && (
+          <div className="shanhe-message-speaker">
+            {portrait ? (
+              <img src={portrait} alt={speaker.name} draggable={false} />
+            ) : (
+              <div className="shanhe-message-monogram" aria-label={speaker.name}>
+                {speaker.name[0]}
+              </div>
+            )}
+            <span className="shanhe-message-name">{speaker.name}</span>
+          </div>
+        )}
+        <p className="shanhe-message-text">{message.text}</p>
+      </section>
+    </div>,
+    document.body
   )
+}
+
+/** 经营消息宿主；战斗中的提示继续由 Phaser 负责。 */
+export function Toaster({ enabled = true }: { enabled?: boolean }) {
+  const head = useGameStore((s) => s.feedback[0])
+  const game = useGameStore((s) => s.game)
+  if (!enabled || !head || !game) return null
+  return <QueuedMessage key={head.id} item={head} game={game} />
 }

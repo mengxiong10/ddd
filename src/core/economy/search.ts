@@ -134,7 +134,15 @@ function discoverOfficer(
   const recruited = (s: GameState): WithEvents<GameState> =>
     withEvents(s, [{ kind: 'search-recruited', officerId, cityId, targetId: target.id }])
   const notRecruited = (s: GameState): WithEvents<GameState> =>
-    withEvents(s, [{ kind: 'search-found-not-recruited', officerId, cityId, targetId: target.id }])
+    withEvents(s, [
+      {
+        kind: 'search-found-not-recruited',
+        officerId,
+        cityId,
+        targetId: target.id,
+        encounter: target.appearanceConditions.recruiterId === null ? 'refused' : 'heard',
+      },
+    ])
 
   if (target.appearanceConditions.recruiterId === officerId)
     return recruited(recruit(state, target.id, executorLord, rngP)) // 伯乐本人必中

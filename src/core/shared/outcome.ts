@@ -24,7 +24,10 @@ export type BattleDayEvent = {
   readonly after: BattleState
 }
 
-export type OutcomeEvent =
+/** actorLordId 为月末执行当时的行动势力；仅瞬态事实，不参与规则。 */
+export type OutcomeEvent = OutcomePayload & { readonly actorLordId?: OfficerId | null }
+
+type OutcomePayload =
   | BattleStepEvent
   | BattleDayEvent
   // —— 即时经营（apply 下令时产出）——
@@ -63,6 +66,8 @@ export type OutcomeEvent =
       readonly officerId: OfficerId
       readonly cityId: CityId
       readonly targetId: OfficerId
+      /** heard=指定伯乐不是执行人；refused=已见面但招募失败。 */
+      readonly encounter?: 'heard' | 'refused'
     }
   | {
       readonly kind: 'search-item'
@@ -110,6 +115,7 @@ export type OutcomeEvent =
       readonly officerId: OfficerId
       readonly targetOfficerId: OfficerId
       readonly success: boolean
+      readonly targetLoyalty?: number
     }
   // —— 战斗逐次反馈（每次普攻产出；UI 按攻击方归属过滤）——
   | {
@@ -140,6 +146,8 @@ export type OutcomeEvent =
       readonly kind: 'city-disaster'
       readonly cityId: CityId
       readonly status: 'famine' | 'drought' | 'flood' | 'riot'
+      readonly reporterId?: OfficerId | null
+      readonly cityLordId?: OfficerId | null
     }
   | { readonly kind: 'city-recovered'; readonly cityId: CityId }
   | { readonly kind: 'lord-stricken'; readonly lordId: OfficerId }

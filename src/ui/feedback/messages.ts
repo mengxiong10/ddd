@@ -1,3 +1,5 @@
+import { governorOf } from '../../store/selectors'
+import { ORIGINAL_TEXT as T, ORIGINAL_DIALOGS as D } from './original-messages'
 import type { FeedbackItem } from '../../store/game-store'
 import type {
   Action,
@@ -5,51 +7,47 @@ import type {
   GameState,
   ItemId,
   OfficerId,
-  OutcomeEvent,
   ReasonCode,
 } from '../../store/selectors'
 
-/**
- * 反馈 → 中文（`19-store-ui`）：core/store 零中文，本模块是中文运行时文案的**唯一**落点。
- * 多变体台词在此 Math.random 随机挑选（非 core RNG）；可见性过滤亦在此（非玩家相关事件返回 null）。
- * 对照 docs/business-command-rules.md。
- */
+/** 中文反馈与可见性只在 UI 映射；完整原版文字集中于 original-messages.ts。
+ * 台词选择只使用表现随机，不读取或消耗 GameState.rng。 */
 
 /** 失败原因码 → 中文（穷举 Record 保证不漏码）。 */
 const REASON_TEXT: Record<ReasonCode, string> = {
-  'officer-not-found': '城中无空闲武将',
+  'officer-not-found': T.STR_NOPERSON,
   'officer-busy': '该将本月已有任务',
-  'officer-not-available': '城中无空闲武将',
+  'officer-not-available': T.STR_NOPERSON,
   'is-captive': '该将为俘虏，无法执行',
   'city-not-found': '城池不存在',
-  'gold-insufficient': '无足够金钱',
-  'stamina-insufficient': '该将体力不足',
-  'food-insufficient': '粮食不足',
+  'gold-insufficient': T.NOTE_STR8,
+  'stamina-insufficient': T.NOTE_STR9,
+  'food-insufficient': '粮草不足', // 原版 citycmdd.c 出征校验内嵌文案
   'reserve-troops-insufficient': '后备兵不足',
   'target-city-not-found': '目标城池不存在',
-  'target-is-self-city': '我方城池',
-  'target-not-friendly-city': '需选择我方城池',
-  'target-not-enemy-city': '需选择敌方城池',
-  'target-is-friendly-city': '我方城池',
-  'target-not-adjacent': '无法到达',
+  'target-is-self-city': T.NOTE_STR7,
+  'target-not-friendly-city': T.NOTE_STR3,
+  'target-not-enemy-city': T.NOTE_STR7,
+  'target-is-friendly-city': T.NOTE_STR7,
+  'target-not-adjacent': T.NOTE_STR4,
   'invalid-amount': '数量不合法',
-  'exceeds-allocatable': '无兵可分配',
+  'exceeds-allocatable': T.NOTE_STR6,
   'exceeds-recruitable': '超出可征兵上限',
   'invalid-provisions': '随军粮草不合法',
-  'agriculture-capped': '已达农业上限',
-  'commerce-capped': '已达商业上限',
-  'prevention-capped': '防灾已达上限',
-  'invalid-campaign-size': '无可出征武将',
+  'agriculture-capped': T.NOTE_STR1,
+  'commerce-capped': T.NOTE_STR2,
+  'prevention-capped': T.NOTE_STR10,
+  'invalid-campaign-size': T.STR_NOFIGHTER,
   'duplicate-officers': '出征名单重复',
   'officers-not-same-city': '出征武将须同城',
-  'captive-not-found': '城中无俘虏',
-  'captive-not-in-city': '城中无俘虏',
+  'captive-not-found': T.STR_NOCAPTIVES,
+  'captive-not-in-city': T.STR_NOCAPTIVES,
   'target-not-captive': '目标非俘虏',
-  'item-not-found': '城中无道具',
-  'item-not-in-city': '城中无道具',
+  'item-not-found': T.STR_CNOGOODS,
+  'item-not-in-city': T.STR_CNOGOODS,
   'item-undiscovered': '该道具尚未发现',
-  'officer-items-full': '该将道具已满',
-  'item-not-held-by-officer': '该将无此道具',
+  'officer-items-full': T.STR_FULLGOODS,
+  'item-not-held-by-officer': T.STR_NOGOODS,
   'target-not-found': '目标不存在',
   'target-not-enemy-officer': '需选择敌方武将',
   'target-not-enemy-governor': '需选择敌方太守',
@@ -96,229 +94,215 @@ export function reasonText(reason: ReasonCode): string {
 const pick = (variants: readonly string[]): string =>
   variants[Math.floor(Math.random() * variants.length)]!
 
-const officerName = (game: GameState, id: OfficerId): string =>
-  game.officers[id]?.name ?? String(id)
-const cityName = (game: GameState, id: CityId): string => game.cities[id]?.name ?? String(id)
-const itemName = (game: GameState, id: ItemId): string => game.items[id]?.name ?? String(id)
-
-const STATUS_TEXT: Record<'famine' | 'drought' | 'flood' | 'riot', string> = {
-  famine: '饥荒',
-  drought: '旱灾',
-  flood: '水灾',
-  riot: '暴动',
+/** 一条反馈可展开为多段原版报告；每段独立计时，实际说话者与正文分离。 */
+export interface FeedbackMessage {
+  readonly text: string
+  readonly speaker: { readonly id: OfficerId; readonly name: string } | null
+  readonly duration: number
 }
 
-const RECRUIT_LINES = [
-  '某愿效死忠。',
-  '在下不才，蒙明公不弃，愿效犬马之劳。',
-  '某虽不才，愿为主公效劳。',
-  '请主公期待我的表现吧。',
-]
-const SUBORN_FAIL_LINES = [
-  '哼！我岂是贪生怕死之徒！',
-  '你还是少费唇舌，我是不会背信弃义的！',
-  '就凭你要我归降，笑话！',
-]
-const ENTICE_SUCCESS_LINES = [
-  '良禽择木而栖，贤臣择主而仕。',
-  '闻君贤名久矣，愿为君牵马坠镫！',
-  '赴汤蹈火，在所不辞！',
-]
-const ENTICE_FAIL_LINES = ['燕雀安知鸿鹄之志哉！', '无能之辈，焉敢如此！', '忠臣不仕二主！']
-const INDUCE_SUCCESS_LINES = [
-  '事到如今，也只好降了……',
-  '此乃天命，请明公善待我的部属和百姓。',
-  '我乃竭诚投降，请明公勿疑！',
-]
-const INDUCE_FAIL_LINES = [
-  '此事不必再说，战场上分高低！',
-  '笑话，该投降的是你们吧！',
-  '大胆！竟敢小看我，滚回去喜好脖子！',
-]
-// —— 下令成功确认台词（纯 UI，core 不产；多数命令无台词 → null）——
-const SEARCH_LORD_LINES = [
-  '我去城中访贤，各位费心留守了。',
-  '好的人才，要亲自去找才行。',
-  '为了今后大业，城中看看也非坏事。',
-]
-const SEARCH_OFFICER_LINES = [
-  '此事便交给我，有利的消息我都会带回来。',
-  '属下这就动身，主公就静待佳音吧。',
-  '属下会留心各种消息，以期有所得。',
-]
-const REWARD_LINES = [
-  '我决不会辜负主公对我的期望！',
-  '请期待我日后的表现！',
-  '臣定鞠躬尽瘁，以报答主公之恩！',
-]
-const CONFISCATE_LINES = [
-  '一片忠诚，竟遭此待遇……',
-  '长此以往，人心难留……',
-  '主公此举自有道理，我却无法理解……',
-]
-const BEHEAD_LINES = [
-  '哈……，来吧，十八年后又是一条好汉！',
-  '死，我岂会恐惧？',
-  '天命吾身踏黄泉，定起万军夺阴巢！',
-]
+const STATUS_TEXT = { famine: '饥荒', drought: '旱灾', flood: '水灾', riot: '暴动' } as const
+const RECRUIT_LINES = [T.P_SAY_STR13, T.P_SAY_STR14, T.P_SAY_STR15, T.P_SAY_STR16]
+const REFUSE_LINES = [T.P_SAY_STR17, T.P_SAY_STR18, T.P_SAY_STR19, T.P_SAY_STR20]
+const SUBORN_FAIL_LINES = [T.P_SAY_STR1, T.P_SAY_STR2, T.P_SAY_STR3]
+const SEARCH_LORD_LINES = [T.P_SAY_STR24, T.P_SAY_STR25, T.P_SAY_STR26]
+const SEARCH_OFFICER_LINES = [T.P_SAY_STR21, T.P_SAY_STR22, T.P_SAY_STR23]
+const REWARD_LINES = [T.P_SAY_STR10, T.P_SAY_STR11, T.P_SAY_STR12]
+const CONFISCATE_LINES = [T.P_SAY_STR7, T.P_SAY_STR8, T.P_SAY_STR9]
+const BEHEAD_LINES = [T.P_SAY_STR4, T.P_SAY_STR5, T.P_SAY_STR6]
+const INDUCE_SUCCESS_LINES = [T.P_SAY_STR36, T.P_SAY_STR37, T.P_SAY_STR38, T.P_SAY_STR39]
+const INDUCE_FAIL_LINES = [T.P_SAY_STR32, T.P_SAY_STR33, T.P_SAY_STR34, T.P_SAY_STR35]
 
-/** 下令成功的确认台词；无专门台词的命令（开垦/招商/治理/出巡/征兵/交易/分配/侦察/外交等）返回 null。 */
-function issuedText(action: Action, game: GameState): string | null {
-  switch (action.type) {
-    case 'search':
-      return action.officerId === game.playerLordId
-        ? pick(SEARCH_LORD_LINES)
-        : pick(SEARCH_OFFICER_LINES)
-    case 'move':
-    case 'transport':
-      return '马上出发。'
-    case 'plunder':
-      return '我虽不愿如此，但也是不得已。'
-    case 'campaign':
-      return '部队已出发。'
-    case 'suborn':
-      return '凭我的三寸不烂之舌，定让他回心转意。'
-    case 'reward':
-      return pick(REWARD_LINES)
-    case 'confiscate':
-      return pick(CONFISCATE_LINES)
-    case 'banquet':
-      return '主公恩情，永铭于心……'
-    case 'behead':
-      return pick(BEHEAD_LINES)
-    default:
-      return null
+/** 原版普通消息框（GamMsgBox / ShowConstStrMsg）：居中、无头像。 */
+const notice = (text: string): FeedbackMessage => ({ text, speaker: null, duration: 2000 })
+
+export function feedbackMessages(item: FeedbackItem, game: GameState): readonly FeedbackMessage[] {
+  const context = item.context
+  const player = context?.playerLordId ?? game.playerLordId
+  // 玩家继位会改 playerLordId；同次续月末中的新旧身份仍代表同一玩家。
+  const isPlayerLord = (id: OfficerId | null | undefined) =>
+    id === player || id === game.playerLordId
+  const officerName = (id: OfficerId) =>
+    context?.officers[id]?.name ?? game.officers[id]?.name ?? String(id)
+  const cityName = (id: CityId) => context?.cityNames[id] ?? game.cities[id]?.name ?? String(id)
+  const itemName = (id: ItemId) => context?.itemNames[id] ?? game.items[id]?.name ?? String(id)
+  const ownedBy = (id: OfficerId) =>
+    isPlayerLord(context?.officers[id] ? context.officers[id].lordId : game.officers[id]?.lordId)
+  const report = (id: OfficerId, text: string): FeedbackMessage => ({
+    text,
+    speaker: { id, name: officerName(id) },
+    duration: 3000,
+  })
+  const payload = item.payload
+  if (payload.kind === 'failure') {
+    const command = payload.command
+    if (payload.reason === 'target-not-friendly-city' && command && 'targetCityId' in command) {
+      const lord = context
+        ? context.cityLords[command.targetCityId]
+        : game.cities[command.targetCityId]?.lordId
+      return [notice(lord === null ? T.NOTE_STR5 : T.NOTE_STR3)]
+    }
+    return [notice(reasonText(payload.reason))]
   }
-}
+  if (payload.kind === 'issued') {
+    const action: Action = payload.action
+    switch (action.type) {
+      case 'search':
+        return [
+          report(
+            action.officerId,
+            pick(action.officerId === player ? SEARCH_LORD_LINES : SEARCH_OFFICER_LINES)
+          ),
+        ]
+      case 'move':
+      case 'transport':
+        return [report(action.officerId, T.P_SAY_STR31)]
+      case 'plunder':
+        return [report(action.officerId, T.P_SAY_STR27)]
+      case 'campaign':
+        return [notice(T.STR_ARMOUT)]
+      case 'suborn':
+        return [report(action.officerId, T.P_SAY_STR41)]
+      case 'reward':
+        return action.officerId === player ? [] : [report(action.officerId, pick(REWARD_LINES))]
+      case 'confiscate':
+        return action.officerId === player ? [] : [report(action.officerId, pick(CONFISCATE_LINES))]
+      case 'banquet':
+        return action.officerId === player ? [] : [report(action.officerId, T.P_SAY_STR40)]
+      case 'behead':
+        return [report(action.captiveId, pick(BEHEAD_LINES))]
+      default:
+        return []
+    }
+  }
 
-/** 事件是否与玩家相关（决定是否弹 toast）。系统级重大事件恒可见。 */
-function isPlayerRelevant(event: OutcomeEvent, game: GameState): boolean {
-  const player = game.playerLordId
-  const ownedBy = (officerId: OfficerId) => game.officers[officerId]?.lordId === player
+  const event = payload.event
+  // 月末命令使用执行当时势力；后续易主/被俘不会反向隐藏此前的报告。
+  const actorIsPlayer = (id: OfficerId) =>
+    event.actorLordId !== undefined ? isPlayerLord(event.actorLordId) : ownedBy(id)
+  if ('officerId' in event && event.kind !== 'lord-instigated' && !actorIsPlayer(event.officerId))
+    return []
   switch (event.kind) {
     case 'develop-done':
+      return [
+        report(
+          event.officerId,
+          `${event.attr === 'agriculture' ? T.STR_RP3 : T.STR_RP6}${event.newValue}${T.STR_RP4}${event.delta}${T.STR_RP5}`
+        ),
+      ]
     case 'govern-done':
+      return [
+        report(
+          event.officerId,
+          `${T.STR_RP8}${event.newPrevention}${T.STR_RP4}${event.delta}${T.STR_RP5}`
+        ),
+      ]
     case 'patrol-done':
+      return [
+        report(
+          event.officerId,
+          `${T.STR_RP7}${event.newLoyalty}${T.STR_RP4}${event.loyaltyDelta}${T.STR_RP5}`
+        ),
+      ]
     case 'search-none':
+      return [report(event.officerId, T.STR_GETNOTHING)]
     case 'search-recruited':
+      return [
+        report(event.officerId, T.STR_GETGOODS + officerName(event.targetId)),
+        report(event.targetId, pick(RECRUIT_LINES)),
+      ]
     case 'search-found-not-recruited':
+      return event.encounter === 'refused'
+        ? [
+            report(event.officerId, T.STR_GETGOODS + officerName(event.targetId)),
+            report(event.targetId, pick(REFUSE_LINES)),
+          ]
+        : [report(event.officerId, T.STR_HEARPERSON)]
     case 'search-item':
+      return [report(event.officerId, T.STR_GETGOODS + itemName(event.itemId))]
     case 'search-resource':
+      return [
+        report(
+          event.officerId,
+          (event.resource === 'gold' ? T.STR_GETSOME1 : T.STR_GETSOME2) + event.amount
+        ),
+      ]
     case 'plunder-done':
+      return [
+        report(
+          event.officerId,
+          `${T.P_SAY_STR28}${event.goldGained}${T.P_SAY_STR29}${event.foodGained}${T.P_SAY_STR30}`
+        ),
+      ]
     case 'transport-delivered':
+      return [report(event.officerId, T.STR_RP9)]
     case 'transport-robbed':
-      return ownedBy(event.officerId)
+      return [report(event.officerId, T.STR_RP10)]
     case 'suborn-result':
-      return ownedBy(event.officerId)
-    case 'diplomacy-result':
-      return ownedBy(event.officerId) || ownedBy(event.targetOfficerId)
+      return [report(event.captiveId, event.success ? T.STR_WONP : pick(SUBORN_FAIL_LINES))]
+    case 'diplomacy-result': {
+      let text: string
+      switch (event.command) {
+        case 'entice':
+          text = pick(event.success ? D.enticeSuccess : D.enticeFailure)
+          break
+        case 'alienate': {
+          const loyalty = event.targetLoyalty ?? game.officers[event.targetOfficerId]?.loyalty ?? 0
+          const index = loyalty > 80 ? 0 : loyalty > 60 ? 1 : loyalty > 40 ? 2 : 3
+          text = event.success ? D.alienateSuccess[index]! : D.alienateFailure[Math.min(index, 2)]!
+          break
+        }
+        case 'instigate':
+          text = pick(event.success ? D.instigateSuccess : D.instigateFailure)
+          break
+        case 'induce':
+          text = pick(event.success ? INDUCE_SUCCESS_LINES : INDUCE_FAIL_LINES)
+          break
+      }
+      return [report(event.targetOfficerId, text)]
+    }
+    case 'city-disaster': {
+      const lord =
+        event.cityLordId !== undefined
+          ? event.cityLordId
+          : (context?.cityLords[event.cityId] ?? game.cities[event.cityId]?.lordId)
+      if (!isPlayerLord(lord)) return []
+      const reporterId =
+        event.reporterId !== undefined
+          ? event.reporterId
+          : (governorOf(game, event.cityId)?.id ?? null)
+      return reporterId === null
+        ? []
+        : [
+            report(
+              reporterId,
+              `${cityName(event.cityId)}${T.STR_RP1}${STATUS_TEXT[event.status]}${T.STR_RP2}`
+            ),
+          ]
+    }
+    case 'lord-surrendered':
+      // 玩家劝降已由目标君主回应；原版仅 AI 劝降成功时另出势力公告。
+      return isPlayerLord(event.toLordId)
+        ? []
+        : [
+            notice(
+              `${officerName(event.fromLordId)}${T.STR_INDUCENOTE}${officerName(event.toLordId)}`
+            ),
+          ]
+    case 'lord-instigated':
+      return [notice(officerName(event.officerId) + T.STR_BEKINGED)]
+    case 'lord-stricken':
+      return [notice(T.STR_KING + officerName(event.lordId) + T.STR_DEAD)]
+    case 'succession-pending':
+      return [notice(T.STR_MAKENEWKING)]
+    case 'lord-succeeded':
+      return [notice(officerName(event.newLordId) + T.STR_BEKING)]
+    case 'lord-eliminated':
+      return [notice(officerName(event.lordId) + T.STR_OVER)]
     case 'battle-step':
     case 'battle-day':
-      return false
     case 'battle-attack':
-      return ownedBy(event.attackerId)
-    case 'city-disaster':
-      return game.cities[event.cityId]?.lordId === player
     case 'city-recovered':
-      return false // 恢复正常本身不独立提示（见 business-rules）
-    // 系统级重大事件：恒可见
-    case 'lord-surrendered':
-    case 'lord-instigated':
-    case 'lord-stricken':
-    case 'succession-pending':
-    case 'lord-succeeded':
-    case 'lord-eliminated':
-      return true
+      return []
   }
-}
-
-function eventText(event: OutcomeEvent, game: GameState): string {
-  switch (event.kind) {
-    case 'battle-step':
-    case 'battle-day':
-      return ''
-    case 'develop-done': {
-      const label = event.attr === 'agriculture' ? '农业' : '商业'
-      return `${label}开发度变为 ${event.newValue} (+${event.delta})。`
-    }
-    case 'govern-done':
-      return `城市状态正常，防灾变为 ${event.newPrevention} (+${event.delta})。`
-    case 'patrol-done':
-      return `民忠变为 ${event.newLoyalty} (+${event.loyaltyDelta})。`
-    case 'search-none':
-      return '什么也没找到……'
-    case 'search-recruited':
-      return `城中找到 ${officerName(game, event.targetId)}。${pick(RECRUIT_LINES)}`
-    case 'search-found-not-recruited':
-      return '听说城中有位贤者，可惜臣未能访到。'
-    case 'search-item':
-      return `城中找到 ${itemName(game, event.itemId)}。`
-    case 'search-resource':
-      return event.resource === 'gold'
-        ? `城中找到金钱 ${event.amount}。`
-        : `城中找到粮食 ${event.amount}。`
-    case 'plunder-done':
-      return `掠得金钱 ${event.goldGained}；夺得粮食 ${event.foodGained}。`
-    case 'transport-delivered':
-      return '物资运送完毕。'
-    case 'transport-robbed':
-      return '途中遇到山贼，所输送物质被抢劫一空！'
-    case 'suborn-result':
-      return event.success
-        ? `${officerName(game, event.captiveId)} 我愿加入，为主公效力！`
-        : pick(SUBORN_FAIL_LINES)
-    case 'diplomacy-result':
-      return diplomacyText(event, game)
-    case 'battle-attack': {
-      const atk = officerName(game, event.attackerId)
-      const def = officerName(game, event.defenderId)
-      const parts = [`敌军损失 ${event.troopLoss} 兵`, `获得经验 ${event.expGain}`]
-      if (event.routed) parts.push('将其击溃')
-      const head = `${atk} 攻击 ${def}：${parts.join('，')}。`
-      return event.leveledTo !== null ? `${head} ${atk} 升至 ${event.leveledTo} 级！` : head
-    }
-    case 'lord-surrendered':
-      return `${officerName(game, event.fromLordId)} 势力归降 ${officerName(game, event.toLordId)}。`
-    case 'lord-instigated':
-      return `${officerName(game, event.officerId)} 被策反成为君主。`
-    case 'city-disaster':
-      return `${cityName(game, event.cityId)} 出现 ${STATUS_TEXT[event.status]}，须尽快治理。`
-    case 'city-recovered':
-      return '' // 不展示（isPlayerRelevant 已过滤）
-    case 'lord-stricken':
-      return `君主 ${officerName(game, event.lordId)} 遭劫。`
-    case 'succession-pending':
-      return '请拥立新君。'
-    case 'lord-succeeded':
-      return `${officerName(game, event.newLordId)} 成为君主。`
-    case 'lord-eliminated':
-      return `${officerName(game, event.lordId)} 势力灭亡。`
-  }
-}
-
-function diplomacyText(
-  event: Extract<OutcomeEvent, { kind: 'diplomacy-result' }>,
-  game: GameState
-): string {
-  const target = officerName(game, event.targetOfficerId)
-  switch (event.command) {
-    case 'entice':
-      return event.success ? `${target} ${pick(ENTICE_SUCCESS_LINES)}` : pick(ENTICE_FAIL_LINES)
-    case 'alienate':
-      return event.success ? `${target} 离间奏效，忠诚动摇。` : `${target} 离间未能得逞。`
-    case 'instigate':
-      return event.success ? `${target} 被策反，自立门户。` : `${target} 不为所动。`
-    case 'induce':
-      return event.success ? pick(INDUCE_SUCCESS_LINES) : pick(INDUCE_FAIL_LINES)
-  }
-}
-
-/**
- * 反馈项 → toast 文案。失败恒展示（玩家自己的命令）；事件经可见性过滤，非玩家相关返回 null。
- */
-export function feedbackText(item: FeedbackItem, game: GameState): string | null {
-  if (item.payload.kind === 'failure') return reasonText(item.payload.reason)
-  if (item.payload.kind === 'issued') return issuedText(item.payload.action, game)
-  if (!isPlayerRelevant(item.payload.event, game)) return null
-  return eventText(item.payload.event, game)
 }

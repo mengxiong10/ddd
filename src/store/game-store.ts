@@ -10,15 +10,43 @@ import type { CommandCheck, ReasonCode } from '../core/shared/command'
 import type { OutcomeEvent } from '../core/shared/outcome'
 import { createScenarioState, type CreateScenarioRequest } from '../data/scenarios'
 
-/**
- * 瞬态反馈项（`19-store-ui`）：core 结构化反馈 + 自增 id（UI keying + 定时出队）。
- * 成功的 OutcomeEvent 逐条、失败的 ReasonCode 单条。**不进 GameState、不持久化**。
- */
+/** 反馈的身份快照，供历史消息读取；同次派发的队列项共享，不持久化。 */
+export interface FeedbackContext {
+  readonly playerLordId: GameState['playerLordId']
+  readonly officers: Readonly<
+    Record<number, { readonly name: string; readonly lordId: number | null }>
+  >
+  readonly cityNames: Readonly<Record<number, string>>
+  readonly cityLords: Readonly<Record<number, number | null>>
+  readonly itemNames: Readonly<Record<number, string>>
+}
+
+function feedbackContext(before: GameState, after: GameState): FeedbackContext {
+  const officers = Object.values({ ...after.officers, ...before.officers })
+  const cities = Object.values({ ...after.cities, ...before.cities })
+  return {
+    playerLordId: before.playerLordId,
+    officers: Object.fromEntries(officers.map((o) => [o.id, { name: o.name, lordId: o.lordId }])),
+    cityNames: Object.fromEntries(cities.map((c) => [c.id, c.name])),
+    cityLords: Object.fromEntries(cities.map((c) => [c.id, c.lordId])),
+    itemNames: Object.fromEntries(
+      Object.values({ ...after.items, ...before.items }).map((i) => [i.id, i.name])
+    ),
+  }
+}
+
+/** 瞬态结构化反馈队列项，不进 GameState、不持久化。 */
 export interface FeedbackItem {
+  readonly context?: FeedbackContext
   readonly id: number
   readonly payload:
     | { readonly kind: 'event'; readonly event: OutcomeEvent }
-    | { readonly kind: 'failure'; readonly action: Action['type']; readonly reason: ReasonCode }
+    | {
+        readonly kind: 'failure'
+        readonly action: Action['type']
+        readonly reason: ReasonCode
+        readonly command?: Action
+      }
     // 下令成功确认（纯 UI 台词，core 不产；带完整 action 供按执行人/模式选台词，多数命令 UI 映射为 null 不弹）。
     | { readonly kind: 'issued'; readonly action: Action }
 }
@@ -62,9 +90,9 @@ export function createGameStore(options: CreateGameStoreOptions = {}): StoreApi<
     id: nextId++,
     payload: { kind: 'event', event },
   })
-  const failureItem = (action: Action['type'], reason: ReasonCode): FeedbackItem => ({
+  const failureItem = (action: Action, reason: ReasonCode): FeedbackItem => ({
     id: nextId++,
-    payload: { kind: 'failure', action, reason },
+    payload: { kind: 'failure', action: action.type, command: action, reason },
   })
   const issuedItem = (action: Action): FeedbackItem => ({
     id: nextId++,
@@ -77,14 +105,22 @@ export function createGameStore(options: CreateGameStoreOptions = {}): StoreApi<
     feedback: [],
     dispatch(action) {
       const { game, config, feedback } = get()
-      const result = applyWithEvents(requireGame(game), action, config)
+      const before = requireGame(game)
+      const result = applyWithEvents(before, action, config)
+      const context = feedbackContext(before, result.state)
       if (result.ok) {
         set({
           game: result.state,
-          feedback: [...feedback, issuedItem(action), ...result.events.map(eventItem)],
+          feedback: [
+            ...feedback,
+            ...[issuedItem(action), ...result.events.map(eventItem)].map((item) => ({
+              ...item,
+              context,
+            })),
+          ],
         })
       } else {
-        set({ feedback: [...feedback, failureItem(action.type, result.reason!)] })
+        set({ feedback: [...feedback, { ...failureItem(action, result.reason!), context }] })
       }
       return result
     },

@@ -19,6 +19,18 @@ function findEvent(
 }
 
 describe('game-store', () => {
+  it('处斩后的瞬态反馈保留下令前人物姓名，且不写入对局', () => {
+    const game = createInitialState(1)
+    const captive = { ...game.officers[7]!, cityId: 1 }
+    const store = createGameStore({
+      initialGame: { ...game, officers: { ...game.officers, 7: captive } },
+    })
+    expect(store.getState().dispatch({ type: 'behead', captiveId: 7 }).ok).toBe(true)
+    expect(store.getState().game!.officers[7]).toBeUndefined()
+    expect(store.getState().feedback[0]?.context?.officers[7]?.name).toBe('荀彧')
+    expect(store.getState().game).not.toHaveProperty('context')
+  })
+
   it('React 控件读取最近的对局 Provider，默认仍使用正常单例', () => {
     function CurrentLord() {
       return createElement('span', null, useCurrentGame().playerLordId)

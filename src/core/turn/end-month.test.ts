@@ -40,6 +40,7 @@ describe('endMonth 月末编排', () => {
     const { state, events } = endMonthWithEvents(queued, cfg)
     expect(events).toContainEqual({
       kind: 'plunder-done',
+      actorLordId: 1,
       officerId: 2,
       cityId: 1,
       goldGained: 300,

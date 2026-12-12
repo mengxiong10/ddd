@@ -86,6 +86,8 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 | 水墨战斗 shanhe-battle | specs/25-shanhe-battle/prd.md | specs/25-shanhe-battle/dev.md | done |
 | 水墨经营卷宗 shanhe-world-dialogs | specs/26-shanhe-world-dialogs/prd.md | specs/26-shanhe-world-dialogs/dev.md | done |
 
+| 经营页原版消息 world-messages | specs/27-world-messages/prd.md | specs/27-world-messages/dev.md | done |
+
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
 
 战斗专属渲染约定（25）：战场及全部战斗控件、提示由 Phaser 绘制，React 仅挂载。表现事件与 state 并列，禁止写入存档或额外消费对局 RNG。

@@ -237,7 +237,14 @@ export function executeAlienate(
     return withEvents(state)
   const result = (s: GameState, success: boolean): WithEvents<GameState> =>
     withEvents(s, [
-      { kind: 'diplomacy-result', command: 'alienate', officerId, targetOfficerId, success },
+      {
+        kind: 'diplomacy-result',
+        command: 'alienate',
+        officerId,
+        targetOfficerId,
+        success,
+        targetLoyalty: s.officers[targetOfficerId]!.loyalty,
+      },
     ])
 
   const [passed, rng] = runThreeGates(

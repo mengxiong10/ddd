@@ -3,6 +3,7 @@ import { withEvents, type WithEvents, type OutcomeEvent } from '../shared/outcom
 import type { Rng } from '../shared/rng'
 import { randInt } from '../shared/rng'
 import type { City } from './city'
+import { governorOf } from './queries'
 import type { CityId } from '../shared/ids'
 import { applyDisasterDamage, setStatus } from './city'
 
@@ -84,7 +85,13 @@ export function runDisasters(state: GameState): WithEvents<GameState> {
       cities[id] = next
       // 正常→异常：新发灾害事件（status 取四灾之一）。
       if (next.status !== 'normal')
-        events.push({ kind: 'city-disaster', cityId: id, status: next.status })
+        events.push({
+          kind: 'city-disaster',
+          cityId: id,
+          status: next.status,
+          reporterId: governorOf(state, id)?.id ?? null,
+          cityLordId: city.lordId,
+        })
     } else {
       const damaged = applyDisasterDamage(city, city.status)
       const [next, r] = recover(damaged, rng)

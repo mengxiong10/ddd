@@ -143,7 +143,7 @@
 - **applyWithEvents / apply**：`applyWithEvents(state,action,config)→CommandResult` 为富入口，一次调用返回 `ok/reason/state/events`；`apply=applyWithEvents(...).state` 是丢弃反馈的退化包装。store 派发使用 `applyWithEvents`，两者都不把事件写入 `GameState`。
 - **store 层（Store）**：`src/store/` 的 Zustand store 持有当前 `GameState`，`dispatch(action)` 走 `applyWithEvents`，`canDispatch(action)` 走 `canApply`，`newGame({scenarioId,playerLordId,seed})` 从剧本创建对局；store 不写游戏规则或中文运行时文案。
 - **通知队列 / 反馈队列（Feedback Queue）**：store 自身持有、非 `GameState` 且不持久化的瞬态结构化反馈集合；成功时加入下令确认与全部 `OutcomeEvent`，失败时加入 `ReasonCode`，并提供消费/出队接口。
-- **UI 文案映射（Message Mapping）**：`src/ui/` 的本地化模块把下令确认、`OutcomeEvent` 与 `ReasonCode` 映射为中文 toast，并负责多变体选择与玩家可见性过滤；core/store 保持零中文。
+- **UI 文案映射（Message Mapping）**：`src/ui/` 的本地化模块把下令确认、`OutcomeEvent` 与 `ReasonCode` 映射为中文人物报告与系统消息，并负责多变体选择与玩家可见性过滤；core/store 保持零中文。
 - **主流程 UI（Main Flow UI）**：`21-main-flow-ui` 起的完整界面，移动端横屏优先，串起「选剧本 → 选君主 → 大地图经营 → 战斗地图」四段；用 Tailwind + shadcn/ui 重建，所有美术处先用语义色块/网格占位（图片后补），只做 UI 层、不改 store/core 规则。
 - **大地图视图（World Map View）**：经营主视图。图片底图铺满页面，城池与路线作为 UI 图层叠加；城池按 `City.x/y` 的 `12×9` 世界网格投影到视觉地图上，相邻城之间画邻接连线，点选城进入该城经营。我方、敌方、空城可用不同图标/名牌展示，纯 UI 概念、不入 core。
 - **势力色（Faction Color）**：UI 给每位君主按其 id 自动分配的 HSL 色相，用于地图与战斗中区分归属；玩家势力统一高亮、空城为灰。纯展示概念，不入 core。
@@ -152,3 +152,5 @@
 
 - **战斗演出记录**：与对局 state 并列的瞬态结构化事件，用于顺序播放真实结算结果，不持久化、不改变 RNG。
 - **战斗瓦片**：可组合的水墨方格地形表现；河岸衔接和装饰变体属于 UI，移动与战斗规则仍只读核心地形。
+
+- **人物报告**：底部消息框，左侧显示实际报告人的头像与姓名，右侧显示正文；同一事件可由不同人物依次报告。区别于无头像的居中系统消息。

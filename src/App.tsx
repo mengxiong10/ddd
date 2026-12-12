@@ -13,16 +13,15 @@ const WorldScreen = lazy(() =>
 
 /**
  * 组合根（`21-main-flow-ui`）：按 store 状态派生当前屏——无 game→开局向导、activeBattle→战斗屏、
- * 否则→大地图屏。ForceLandscape 包裹当前屏 + 全局 Toaster；暂停态/战果 dialog 由对应屏自带。
+ * 否则→大地图屏。ForceLandscape 包裹当前屏 + 经营消息宿主；暂停态/战果 dialog 由对应屏自带。
  *
  * 战斗入场闸门：activeBattle 就位后并不立刻切到战斗屏，而是先把大地图当作背景、暂停推进——
- * 让月末非战斗 toast 逐条排空（暂停态），排空后挂载 Phaser，由场景绘制对阵提示并接受入场操作，
+ * 让月末非战斗报告逐条排空（暂停态），排空后挂载 Phaser，由场景绘制对阵提示并接受入场操作，
  * 避免战场地图无过渡突现。enteredSig 记录已入场的战斗签名（含年月），与当前战斗签名不符即重新提示。
  */
 export function App() {
   const game = useGameStore((s) => s.game)
   const feedback = useGameStore((s) => s.feedback)
-  const dismiss = useGameStore((s) => s.dismiss)
   const [enteredSig, setEnteredSig] = useState<string | null>(null)
 
   const battle = game?.activeBattle ?? null
@@ -36,11 +35,6 @@ export function App() {
   // 闸门期只覆盖首次入场；已进入战斗后的反馈不得卸载战斗屏。
   const inBattleGate = shouldGateBattle(battle !== null, needIntro && feedbackPending)
   const entered = useCallback(() => setEnteredSig(battleSig), [battleSig])
-
-  const dismissHead = () => {
-    const head = feedback[0]
-    if (head) dismiss(head.id)
-  }
 
   const screen = (): { key: string; node: ReactNode } => {
     if (!game)
@@ -70,17 +64,7 @@ export function App() {
         <div key={key} className="animate-screen h-full w-full">
           {node}
         </div>
-        {/* 反馈排空期：透明遮罩暂停当前屏交互，点击任意处消费下一条 toast。 */}
-        {inBattleGate && feedbackPending && (
-          <div
-            className="fixed inset-0 z-40"
-            onClick={(e) => {
-              e.stopPropagation()
-              dismissHead()
-            }}
-          />
-        )}
-        <Toaster />
+        <Toaster enabled={key === 'world'} />
       </div>
     </ForceLandscape>
   )
