@@ -373,7 +373,7 @@
   padding: 22px 26px;
   border: 18px solid transparent;
   border-width: 20px 12px;
-  border-image: url('/art/shanhe/scroll.png') 110 90 110 90 fill stretch;
+  border-image: var(--shanhe-scroll-image) 110 90 110 90 fill stretch;
   border-radius: 0;
   background: transparent;
   box-shadow: 0 14px 50px #101c2266;

@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
-import type { CityId, GameState } from '../../core'
+import type { City, CityId, GameState } from '../../core'
 import type { MenuPoint } from './city-menu-layout'
-import { SHANHE_ART } from '../assets/registry'
+import { SHANHE_ART, decodedWorldImage } from '../assets/registry'
+import cityFrames from '../assets/city-frames.json'
 import {
   WORLD_WIDTH as WIDTH,
   WORLD_HEIGHT as HEIGHT,
@@ -12,16 +13,48 @@ import {
 } from './shanhe-map-view'
 
 export interface ShanheMapModel {
-  readonly game: GameState
+  readonly game: {
+    readonly cities: Readonly<Record<CityId, Pick<City, 'id' | 'name' | 'x' | 'y' | 'lordId'>>>
+    readonly officers: Readonly<Record<number, { readonly name: string }>>
+    readonly adjacency: GameState['adjacency']
+    readonly playerLordId: number
+  }
   readonly selectedCityId: CityId | null
   readonly targetCityIds: readonly CityId[] | null
 }
 
-interface MapCallbacks {
+export interface MapCallbacks {
   select(cityId: CityId, anchor: MenuPoint): void
   dismiss(): void
-  ready(): void
   error(): void
+}
+
+const sameIds = (a: readonly number[] | null, b: readonly number[] | null) =>
+  a === b || (a !== null && b !== null && a.length === b.length && a.every((id, i) => id === b[i]))
+
+/** 预热摘要与 SDK 快照可画出同一帧；接用实例时不重建城池、旗帜与文字。 */
+function sameDrawing(a: ShanheMapModel, b: ShanheMapModel): boolean {
+  if (
+    a.selectedCityId !== b.selectedCityId ||
+    !sameIds(a.targetCityIds, b.targetCityIds) ||
+    a.game.playerLordId !== b.game.playerLordId
+  )
+    return false
+  const cities = Object.values(a.game.cities)
+  if (cities.length !== Object.keys(b.game.cities).length) return false
+  return cities.every((city) => {
+    const next = b.game.cities[city.id]
+    return (
+      next !== undefined &&
+      city.name === next.name &&
+      city.x === next.x &&
+      city.y === next.y &&
+      city.lordId === next.lordId &&
+      (city.lordId === null ||
+        a.game.officers[city.lordId]?.name === b.game.officers[city.lordId]?.name) &&
+      sameIds(a.game.adjacency[city.id] ?? [], b.game.adjacency[city.id] ?? [])
+    )
+  })
 }
 
 const polygon = (points: readonly MenuPoint[]) =>
@@ -36,31 +69,13 @@ const CITY_COLORS = {
 
 /** 各图按建筑透明边界归一化，避免生成素材的画布留白影响世界尺寸与中心。 */
 function prepareCityTextures(scene: Phaser.Scene) {
-  const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')!
-  for (const kind of ['player', 'enemy', 'empty']) {
+  for (const kind of ['player', 'enemy', 'empty'] as const) {
     const image = scene.textures.get(`castle-${kind}`).getSourceImage() as HTMLImageElement
-    canvas.width = image.width
-    canvas.height = image.height
-    context.drawImage(image, 0, 0)
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-    let left = canvas.width,
-      top = canvas.height,
-      right = 0,
-      bottom = 0
-    for (let y = 0; y < canvas.height; y++) {
-      for (let x = 0; x < canvas.width; x++) {
-        if ((pixels[(y * canvas.width + x) * 4 + 3] ?? 0) < 80) continue
-        left = Math.min(left, x)
-        top = Math.min(top, y)
-        right = Math.max(right, x)
-        bottom = Math.max(bottom, y)
-      }
-    }
+    const frame = cityFrames[kind]
     const texture = scene.textures.createCanvas(`city-${kind}`, 320, 240)!
     texture.context.imageSmoothingEnabled = true
     texture.context.imageSmoothingQuality = 'high'
-    texture.context.drawImage(image, left, top, right - left + 1, bottom - top + 1, 0, 0, 320, 240)
+    texture.context.drawImage(image, frame.x, frame.y, frame.width, frame.height, 0, 0, 320, 240)
     texture.refresh()
   }
 }
@@ -72,11 +87,21 @@ export function createShanheMap(
 ) {
   // StrictMode 会立即销毁再挂载；独立绝对定位容器避免待销毁 canvas 改变新实例的输入边界。
   const mount = document.createElement('div')
-  Object.assign(mount.style, { position: 'absolute', inset: '0' })
+  // GPU 画布在完整首帧前保持隐藏，由同镜头的 CSS 底图承接初始化。
+  Object.assign(mount.style, { position: 'absolute', inset: '0', visibility: 'hidden' })
   host.appendChild(mount)
   let model = initial
   let ready = false
   let destroyed = false
+  let failed = false
+  let active = true
+  let dirty = false
+  let renderedModel: ShanheMapModel | null = null
+  const waiting = new Set<(ok: boolean) => void>()
+  function complete(ok: boolean) {
+    for (const resolve of waiting) resolve(ok)
+    waiting.clear()
+  }
 
   class ShanheScene extends Phaser.Scene {
     private roads!: Phaser.GameObjects.Graphics
@@ -88,20 +113,31 @@ export function createShanheMap(
     private selectionPulse: Phaser.Tweens.Tween | null = null
 
     preload() {
-      this.load.image('shanhe-map', SHANHE_ART.landscape)
-      this.load.image('castle-player', SHANHE_ART.cityPlayer)
-      this.load.image('castle-enemy', SHANHE_ART.cityEnemy)
-      this.load.image('castle-empty', SHANHE_ART.cityEmpty)
-      this.load.on('loaderror', () => callbacks.error())
+      for (const [key, url] of [
+        ['shanhe-map', SHANHE_ART.landscape],
+        ['castle-player', SHANHE_ART.cityPlayer],
+        ['castle-enemy', SHANHE_ART.cityEnemy],
+        ['castle-empty', SHANHE_ART.cityEmpty],
+      ] as const) {
+        const image = decodedWorldImage(url)
+        if (image) this.textures.addImage(key, image)
+        else this.load.image(key, url)
+      }
+      this.load.on('loaderror', () => {
+        failed = true
+        complete(false)
+        callbacks.error()
+      })
     }
 
     create() {
-      if (destroyed) return
+      if (destroyed || failed) return
       prepareCityTextures(this)
       this.add.image(0, 0, 'shanhe-map').setOrigin(0).setDisplaySize(WIDTH, HEIGHT)
       this.roads = this.add.graphics()
       this.cities = this.add.container(0, 0)
       this.input.addPointer(1)
+      this.input.enabled = active
       this.input.mouse?.disableContextMenu()
       this.resetView(true)
       this.scale.on('resize', this.resize, this)
@@ -128,7 +164,6 @@ export function createShanheMap(
       )
       ready = true
       this.paint()
-      callbacks.ready()
     }
 
     private resize() {
@@ -240,6 +275,7 @@ export function createShanheMap(
 
     paint() {
       if (!ready) return
+      dirty = false
       this.selectionPulse?.remove()
       this.roads.clear()
       this.cities.removeAll(true)
@@ -378,13 +414,64 @@ export function createShanheMap(
     callbacks: {
       postBoot: (instance) => {
         instance.canvas.setAttribute('aria-label', '水墨山河经营地图，可拖动缩放，点击城池下令')
+        instance.events.on(Phaser.Core.Events.POST_RENDER, () => {
+          if (!ready || destroyed) return
+          mount.style.visibility = 'visible'
+          renderedModel = model
+          complete(true)
+          if (!active) instance.loop.sleep()
+        })
       },
     },
   })
+  const syncSize = () => {
+    const width = mount.clientWidth
+    const height = mount.clientHeight
+    if (width && height && (width !== game.scale.width || height !== game.scale.height)) {
+      game.scale.resize(width, height)
+    }
+    game.scale.updateBounds()
+  }
   return {
     update(next: ShanheMapModel) {
+      if (model === next) return
+      const redraw = !sameDrawing(model, next)
       model = next
-      if (ready) scene.paint()
+      if (!redraw) return
+      dirty = true
+      if (ready && active) scene.paint()
+    },
+    /** 等最新模型完整绘制后才允许切页；预热时只绘一帧，随后休眠。 */
+    prepare(next: ShanheMapModel): Promise<boolean> {
+      if (destroyed || failed) return Promise.resolve(false)
+      if (renderedModel === next && !dirty) return Promise.resolve(true)
+      this.update(next)
+      const rendered = new Promise<boolean>((resolve) => waiting.add(resolve))
+      if (ready) {
+        if (dirty) scene.paint()
+        game.loop.wake()
+      }
+      return rendered
+    },
+    attach(nextHost: HTMLElement, nextCallbacks: MapCallbacks) {
+      callbacks = nextCallbacks
+      if (mount.parentElement === nextHost) return
+      mount.style.visibility = 'hidden'
+      nextHost.appendChild(mount)
+      if (ready) syncSize()
+    },
+    setActive(next: boolean) {
+      active = next
+      if (!ready || destroyed) return
+      scene.input.enabled = active
+      if (active) {
+        // wake 会同步 tick；休眠期间变更的模型在浏览器显示画布前刷新。
+        if (dirty) scene.paint()
+        syncSize()
+        game.loop.wake()
+      } else {
+        game.loop.sleep()
+      }
     },
     resetView() {
       if (ready) {
@@ -400,9 +487,12 @@ export function createShanheMap(
     },
     destroy() {
       destroyed = true
+      complete(false)
       ready = false
       mount.remove()
+      // Phaser 延至下一帧执行 destroy；休眠实例需唤醒才能真正释放 WebGL。
       game.destroy(true)
+      if (game.isBooted && !game.loop.running) game.loop.wake()
     },
   }
 }

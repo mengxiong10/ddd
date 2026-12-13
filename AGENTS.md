@@ -96,6 +96,9 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 | 对局 SDK game-sdk | specs/31-game-sdk/prd.md | specs/31-game-sdk/dev.md | ready |
 | src 无用代码与测试清理 src-cleanup | specs/32-src-cleanup/prd.md | specs/32-src-cleanup/dev.md | done |
 
+| PWA 与版本发布 pwa-release | specs/34-pwa-release/prd.md | specs/34-pwa-release/dev.md | done |
+| 手动存档 manual-saves | specs/35-manual-saves/prd.md | specs/35-manual-saves/dev.md | done |
+
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
 
 战斗专属渲染约定（25）：战场及全部战斗控件、提示由 Phaser 绘制，React 仅挂载。表现事件与 state 并列，禁止写入存档或额外消费对局 RNG。

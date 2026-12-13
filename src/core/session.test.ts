@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { createGame } from './session'
 import { createInitialState } from './world/fixture'
+import { DEFAULT_CONFIG } from './shared/config'
+
+it('公开稳定且隔离输入的只读配置，用于外部存档', () => {
+  const config = structuredClone(DEFAULT_CONFIG)
+  const game = createGame(createInitialState(1), config)
+  const saved = game.getConfig()
+  expect(saved).toEqual(config)
+  expect(game.getConfig()).toBe(saved)
+  Object.assign(config, { staminaRecoveryPerMonth: 99 })
+  expect(saved.staminaRecoveryPerMonth).toBe(DEFAULT_CONFIG.staminaRecoveryPerMonth)
+  expect(() => Object.assign(saved.costs.reclaim, { 0: 0 })).toThrow()
+})
 
 describe('Game SDK', () => {
   it('独立持有输入，失败不改快照，成功先提交再通知，可取消订阅', () => {

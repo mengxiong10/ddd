@@ -27,6 +27,7 @@ interface ScenarioSummary {
 interface ScenarioLordSummary {
   readonly id: OfficerId
   readonly name: string
+  readonly cityId: CityId | null
   readonly cityCount: number
   /** 已登场且归属该势力的武将人数，包含君主本人。 */
   readonly officerCount: number
@@ -160,6 +161,7 @@ export function lordsForScenario(scenarioId: ScenarioId): readonly ScenarioLordS
       return {
         id,
         name: officer.name,
+        cityId: officer.cityId,
         cityCount,
         officerCount: data.officers.filter(
           (candidate) => candidate.lordId === id && candidate.cityId !== null

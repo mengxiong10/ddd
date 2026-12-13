@@ -15,6 +15,7 @@ export interface DispatchResult extends CommandCheck {
 export interface Game {
   readonly query: GameQueries
   getSnapshot(): ReadonlyGameState
+  getConfig(): DeepReadonly<GameConfig>
   canDispatch(action: Action): CommandCheck
   dispatch(action: Action): DispatchResult
   subscribe(listener: () => void): () => void
@@ -45,6 +46,7 @@ export function createGame(initialState: GameState, config: GameConfig = DEFAULT
   return {
     query: Object.freeze(createQueries(() => state, settings)),
     getSnapshot: () => state,
+    getConfig: () => settings,
     canDispatch(action) {
       const reason = ownership(state, action)
       return reason ? { ok: false, reason } : canApply(state, action, settings)

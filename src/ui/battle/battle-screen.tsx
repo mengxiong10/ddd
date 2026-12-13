@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameInstance } from '../game-context'
 import { useFeedback } from '../feedback/provider'
+import { createBattleScene } from './battle-scene'
 
 /** React 只挂载 Phaser；全部战斗显示、输入与提示均在场景内。 */
 export function BattleScreen({ onEntered }: { readonly onEntered: () => void }) {
@@ -10,19 +11,13 @@ export function BattleScreen({ onEntered }: { readonly onEntered: () => void }) 
   const [failed, setFailed] = useState(false)
   useEffect(onEntered, [onEntered])
   useEffect(() => {
-    let disposed = false
-    let view: { destroy(): void } | undefined
-    void import('./battle-scene')
-      .then(({ createBattleScene }) => {
-        if (disposed || !host.current) return
-        view = createBattleScene(host.current, game, dispatch, () => setFailed(true))
-      })
-      .catch(() => {
-        if (!disposed) setFailed(true)
-      })
-    return () => {
-      disposed = true
-      view?.destroy()
+    if (!host.current) return
+    try {
+      const view = createBattleScene(host.current, game, dispatch, () => setFailed(true))
+      return () => view.destroy()
+    } catch {
+      const timer = window.setTimeout(() => setFailed(true), 0)
+      return () => window.clearTimeout(timer)
     }
   }, [game, dispatch])
   return (

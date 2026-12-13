@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import {
   Castle,
   ChevronLeft,
@@ -18,7 +26,8 @@ import { COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
 import { officerPortrait, SHANHE_ART } from '../assets/registry'
 import { reasonText } from '../feedback/messages'
 import { PauseDialogs } from '../pause-dialogs'
-import { createShanheMap, type ShanheMapModel } from './shanhe-map'
+import { type createShanheMap, type ShanheMapModel } from './shanhe-map'
+import { useWorldMap } from './world-map-provider'
 import {
   cityMenuLayout,
   cityPanelLayout,
@@ -38,16 +47,21 @@ import {
   type CommandKind,
 } from './command-draft'
 import { CommandForm, CityDetails } from './command-form'
-import { WorldLoading } from './world-loading'
+import { canSaveGame } from '../../saves'
+import { EndGameDialog, SaveDialog } from '../save-dialog'
 import './shanhe-world.css'
 
 const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
 /** 正式经营页：唯一游戏状态来自 SDK 实例，地图只负责表现。 */
-export function WorldScreen() {
+export function WorldScreen({ active = true }: { readonly active?: boolean }) {
+  const worldMap = useWorldMap()
   const game = useCurrentGame()
   const portrait = officerPortrait(game.playerLordId)
-  const { dispatch } = useFeedback()
-  const { canDispatch, query } = useGameInstance()
+  const { dispatch, feedback } = useFeedback()
+  const sdk = useGameInstance()
+  const { canDispatch, query } = sdk
+  const [sessionDialog, setSessionDialog] = useState<'save' | 'end' | null>(null)
+  const saveReady = canSaveGame(game, feedback.length > 0)
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<ReturnType<typeof createShanheMap> | null>(null)
   const [viewport, setViewport] = useState<MenuViewport>({
@@ -66,7 +80,6 @@ export function WorldScreen() {
   const [details, setDetails] = useState(false)
   const [draft, setDraft] = useState<CommandDraft>({ kind: 'idle' })
   const [scoutedCityId, setScoutedCityId] = useState<CityId | null>(null)
-  const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const city = selectedCityId === null ? null : (game.cities[selectedCityId] ?? null)
   const mine = city?.lordId === game.playerLordId
@@ -139,6 +152,7 @@ export function WorldScreen() {
     }
   }
   function select(id: CityId, point: MenuPoint) {
+    if (!active || sessionDialog) return
     setScoutedCityId(null)
     if (awaitingTarget) {
       if (!targets?.includes(id)) return
@@ -157,37 +171,40 @@ export function WorldScreen() {
   }
   // Phaser 只持稳定回调；每次 React 提交后更新当前 model/handlers，避免重建场景。
   const latest = useRef({ model, select, dismiss: dismissMap, dismissAll: cancel })
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = { model, select, dismiss: dismissMap, dismissAll: cancel }
     map.current?.update(model)
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = host.current!
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setViewport({ width: entry.contentRect.width, height: entry.contentRect.height })
     })
     observer.observe(element)
-    const instance = createShanheMap(element, latest.current.model, {
+    const instance = worldMap.attach(element, latest.current.model, {
       select: (id, point) => latest.current.select(id, point),
       dismiss: () => latest.current.dismiss(),
-      ready: () => setLoaded(true),
       error: () => setLoadFailed(true),
     })
     map.current = instance
     return () => {
       observer.disconnect()
-      instance.destroy()
+      worldMap.release(instance)
       map.current = null
     }
-  }, [])
+  }, [worldMap])
+  useLayoutEffect(() => {
+    map.current?.setActive(active)
+  }, [active])
   useEffect(() => {
+    if (!active) return
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       latest.current.dismissAll()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [])
+  }, [active])
 
   function begin(command: CommandKind) {
     closeOverlays()
@@ -209,7 +226,12 @@ export function WorldScreen() {
   return (
     <main
       className="shanhe-world-screen"
-      style={{ '--shanhe-scroll': `url('${SHANHE_ART.scroll}')` } as CSSProperties}
+      style={
+        {
+          '--shanhe-scroll': `url('${SHANHE_ART.scroll}')`,
+          '--shanhe-landscape': `url('${SHANHE_ART.landscape}')`,
+        } as CSSProperties
+      }
     >
       <header className="shanhe-header">
         <div className="shanhe-title">
@@ -223,10 +245,33 @@ export function WorldScreen() {
         >
           {game.year} 年 <b>{game.month} 月</b>
         </time>
+        <div className="shanhe-session-actions">
+          <button
+            className="save-button"
+            disabled={!saveReady || sessionDialog !== null}
+            title={!saveReady ? '请在正常经营且消息播放完毕后保存' : undefined}
+            onClick={() => {
+              cancel()
+              setSessionDialog('save')
+            }}
+          >
+            保存游戏
+          </button>
+          <button
+            className="save-button"
+            disabled={!saveReady || sessionDialog !== null}
+            onClick={() => {
+              cancel()
+              setSessionDialog('end')
+            }}
+          >
+            结束游戏
+          </button>
+        </div>
         <button
           className="shanhe-month"
           aria-label="结束本月"
-          disabled={!endCheck.ok}
+          disabled={!endCheck.ok || sessionDialog !== null}
           title={endCheck.reason ? reasonText(endCheck.reason) : undefined}
           onClick={() => {
             cancel()
@@ -238,7 +283,14 @@ export function WorldScreen() {
       </header>
       <section className="shanhe-world" aria-label="经营地图与城池操作">
         <div className="shanhe-canvas" ref={host} />
-        {!loaded && <WorldLoading failed={loadFailed} />}
+        {loadFailed && (
+          <div
+            className="fixed inset-0 z-50 grid place-items-center bg-[#ded6b6] px-6 text-center font-display text-xl text-[#354f43]"
+            role="alert"
+          >
+            地图素材加载失败，请刷新重试。
+          </div>
+        )}
         {(details || scoutedCityId !== null || (draft.kind === 'collect' && !awaitingTarget)) && (
           <div className="shanhe-paper-backdrop" onClick={dismissPaper} />
         )}
@@ -428,7 +480,18 @@ export function WorldScreen() {
           <span>山河入卷 · 志在天下</span>
         </div>
       </section>
-      <PauseDialogs />
+      {active && <PauseDialogs />}
+      {active && sessionDialog === 'save' && (
+        <SaveDialog
+          mode="save"
+          game={sdk}
+          feedbackPending={feedback.length > 0}
+          onClose={() => setSessionDialog(null)}
+        />
+      )}
+      {active && sessionDialog === 'end' && (
+        <EndGameDialog onClose={() => setSessionDialog(null)} />
+      )}
     </main>
   )
 }

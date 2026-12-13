@@ -13,45 +13,85 @@ import type { OfficerId } from '../../core'
 // 已完成的头像 ID 区间；保留缺图空洞，新增文件不会自动改变注册名单。
 const PORTRAIT_RANGES = [[1, 295]] as const
 
+/** 原图对比仅在本地开发开放；发布包只包含选定的压缩图。 */
+const USE_ORIGINAL_ART =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('art') === 'original'
+const selectedArtBase = `${import.meta.env.BASE_URL}${import.meta.env.DEV && !USE_ORIGINAL_ART ? 'art-compressed' : 'art'}/`
+const largeArtExtension = USE_ORIGINAL_ART ? 'png' : 'webp'
+
 /** 正式水墨经营页的分层素材。 */
 export const SHANHE_ART = {
-  landscape: '/art/shanhe/china-map-detailed.png',
-  scroll: '/art/shanhe/scroll.png',
-  cityPlayer: '/art/shanhe/city-castle-player.png',
-  cityEnemy: '/art/shanhe/city-castle-enemy.png',
-  cityEmpty: '/art/shanhe/city-castle-empty.png',
+  landscape: `${selectedArtBase}shanhe/china-map-detailed.${largeArtExtension}`,
+  scroll: `${selectedArtBase}shanhe/scroll.${largeArtExtension}`,
+  cityPlayer: `${selectedArtBase}shanhe/city-castle-player.${largeArtExtension}`,
+  cityEnemy: `${selectedArtBase}shanhe/city-castle-enemy.${largeArtExtension}`,
+  cityEmpty: `${selectedArtBase}shanhe/city-castle-empty.${largeArtExtension}`,
 } as const
+
+// 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。
+const worldImages = new Map<string, HTMLImageElement>()
+const warmingWorldImages = new Map<string, Promise<void>>()
+
+export function decodedWorldImage(url: string): HTMLImageElement | undefined {
+  return worldImages.get(url)
+}
+
+/** 预加载不阻塞开局；失败留给场景正常加载并显示现有错误提示。 */
+export function preloadWorldImages(): void {
+  for (const url of [
+    SHANHE_ART.landscape,
+    SHANHE_ART.cityPlayer,
+    SHANHE_ART.cityEnemy,
+    SHANHE_ART.cityEmpty,
+  ]) {
+    if (worldImages.has(url) || warmingWorldImages.has(url)) continue
+    const image = new Image()
+    image.src = url
+    const loading = image
+      .decode()
+      .then(() => {
+        worldImages.set(url, image)
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        warmingWorldImages.delete(url)
+      })
+    warmingWorldImages.set(url, loading)
+  }
+}
 
 /** 开局三页的分层美术；文字、控件和势力归属均由 UI 实时绘制。 */
 export const OPENING_ART = {
-  cover: '/art/opening/cover.webp',
-  background: '/art/opening/selection-background.webp',
-  scroll: '/art/opening/scroll.webp',
-  silhouette: '/art/opening/lord-silhouette.webp',
-  lordMap: '/art/opening/lord-map.webp',
+  cover: `${selectedArtBase}opening/cover.webp`,
+  background: `${selectedArtBase}opening/selection-background.webp`,
+  scroll: `${selectedArtBase}opening/scroll.webp`,
+  silhouette: `${selectedArtBase}opening/lord-silhouette.webp`,
+  lordMap: `${selectedArtBase}opening/lord-map.webp`,
   periods: {
-    'period-1': '/art/opening/period-1.webp',
-    'period-2': '/art/opening/period-2.webp',
-    'period-3': '/art/opening/period-3.webp',
-    'period-4': '/art/opening/period-4.webp',
+    'period-1': `${selectedArtBase}opening/period-1.webp`,
+    'period-2': `${selectedArtBase}opening/period-2.webp`,
+    'period-3': `${selectedArtBase}opening/period-3.webp`,
+    'period-4': `${selectedArtBase}opening/period-4.webp`,
   },
   territories: {
-    'period-1': '/art/opening/territory-1.webp',
-    'period-2': '/art/opening/territory-2.webp',
-    'period-3': '/art/opening/territory-3.webp',
-    'period-4': '/art/opening/territory-4.webp',
+    'period-1': `${selectedArtBase}opening/territory-1.webp`,
+    'period-2': `${selectedArtBase}opening/territory-2.webp`,
+    'period-3': `${selectedArtBase}opening/territory-3.webp`,
+    'period-4': `${selectedArtBase}opening/territory-4.webp`,
   },
 } as const
 
 /** 武将立绘/头像；缺图返回 null（调用方回退首字头像）。 */
 export function officerPortrait(id: OfficerId): string | null {
   return Number.isInteger(id) && PORTRAIT_RANGES.some(([first, last]) => id >= first && id <= last)
-    ? `/art/officers/${id}.webp`
+    ? `${selectedArtBase}officers/${id}.webp`
     : null
 }
 
 /** 25：A「淡墨宣纸」战斗瓦片及六类兵种图集。 */
 export const BATTLE_ART = {
-  terrain: '/art/battle/terrain.webp',
-  units: '/art/battle/units.webp',
+  terrain: `${import.meta.env.BASE_URL}art/battle/terrain.webp`,
+  units: `${import.meta.env.BASE_URL}art/battle/units.webp`,
 } as const

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useState } from 'react'
 import type { Game } from './core'
 import { GameProvider, useGameSnapshot } from './ui/game-context'
 import { useFeedback } from './ui/feedback/provider'
@@ -7,11 +7,8 @@ import { Toaster } from './ui/feedback/toaster'
 import { NewGameScreen } from './ui/screens/new-game-screen'
 import { BattleScreen } from './ui/battle/battle-screen'
 import { shouldGateBattle } from './app-routing'
-import { WorldLoading } from './ui/world/world-loading'
-
-const WorldScreen = lazy(() =>
-  import('./ui/world/shanhe-world').then((module) => ({ default: module.WorldScreen }))
-)
+import { WorldScreen } from './ui/world/shanhe-world'
+import { WorldMapProvider } from './ui/world/world-map-provider'
 
 /**
  * 组合根（`21-main-flow-ui`）：按 SDK 快照派生当前屏——无 game→开局向导、activeBattle→战斗屏、
@@ -23,9 +20,11 @@ const WorldScreen = lazy(() =>
  */
 export function App({ initialGame = null }: { initialGame?: Game | null }) {
   return (
-    <GameProvider initialGame={initialGame}>
-      <GameApp />
-    </GameProvider>
+    <WorldMapProvider>
+      <GameProvider initialGame={initialGame}>
+        <GameApp />
+      </GameProvider>
+    </WorldMapProvider>
   )
 }
 
@@ -46,35 +45,36 @@ function GameApp() {
   const inBattleGate = shouldGateBattle(battle !== null, needIntro && feedbackPending)
   const entered = useCallback(() => setEnteredSig(battleSig), [battleSig])
 
-  const screen = (): { key: string; node: ReactNode } => {
-    if (!game)
-      return {
-        key: 'new-game',
-        node: (
-          <NewGameScreen onStarted={() => undefined} canCancel={false} onCancel={() => undefined} />
-        ),
-      }
-    if (battle && !inBattleGate)
-      return { key: `battle-${battleSig}`, node: <BattleScreen onEntered={entered} /> }
-    return {
-      key: 'world',
-      node: (
-        <Suspense fallback={<WorldLoading />}>
-          <WorldScreen />
-        </Suspense>
-      ),
-    }
-  }
-
-  const { key, node } = screen()
+  const inBattle = battle !== null && !inBattleGate
 
   return (
     <ForceLandscape>
-      <div className="h-full w-full">
-        <div key={key} className="animate-screen h-full w-full">
-          {node}
-        </div>
-        <Toaster enabled={key === 'world'} />
+      <div className="relative h-full w-full">
+        {!game && (
+          <div className="animate-screen h-full w-full">
+            <NewGameScreen
+              onStarted={() => undefined}
+              canCancel={false}
+              onCancel={() => undefined}
+            />
+          </div>
+        )}
+        {game && (
+          <div
+            className="absolute inset-0"
+            style={{ visibility: inBattle ? 'hidden' : 'visible', opacity: inBattle ? 0 : 1 }}
+            aria-hidden={inBattle}
+            inert={inBattle}
+          >
+            <WorldScreen active={!inBattle} />
+          </div>
+        )}
+        {inBattle && (
+          <div key={battleSig} className="animate-screen absolute inset-0">
+            <BattleScreen onEntered={entered} />
+          </div>
+        )}
+        <Toaster enabled={game !== null && !inBattle} />
       </div>
     </ForceLandscape>
   )

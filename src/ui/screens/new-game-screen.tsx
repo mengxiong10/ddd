@@ -1,13 +1,25 @@
-import { useMemo, useReducer, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react'
 import { useNewGame } from '../game-context'
 import { SCENARIOS, lordsForScenario, scenarioPreview } from '../../data/scenarios'
 import type { OfficerId } from '../../core'
 import { Button } from '../components/ui/button'
-import { OPENING_ART, officerPortrait } from '../assets/registry'
+import { OPENING_ART, officerPortrait, preloadWorldImages } from '../assets/registry'
 import { lordSurname } from '../world/shanhe-map-view'
 import { ScenarioPreviewMap } from './scenario-preview-map'
 import { openingFlowReducer } from './opening-flow'
+import type { OpeningFlow } from './opening-flow'
+import type { ShanheMapModel } from '../world/shanhe-map'
+import { useWorldMap } from '../world/world-map-provider'
+import { SaveDialog } from '../save-dialog'
 import './new-game-screen.css'
 
 function LordEmblem({ id, name }: { readonly id: OfficerId; readonly name: string }) {
@@ -32,12 +44,27 @@ export function NewGameScreen({
   readonly onCancel: () => void
 }) {
   const newGame = useNewGame()
+  const worldMap = useWorldMap()
+  useEffect(() => {
+    worldMap.reset()
+    preloadWorldImages()
+  }, [worldMap])
+  const [restoring, setRestoring] = useState(false)
   const [flow, send] = useReducer(openingFlowReducer, {
     step: canCancel ? 'scenario' : 'cover',
     scenarioId: null,
     lordId: null,
   })
   const { step, scenarioId, lordId } = flow
+  const currentFlow = useRef<OpeningFlow | null>(flow)
+  const starting = useRef<OpeningFlow | null>(null)
+  const [startFailed, setStartFailed] = useState(false)
+  useLayoutEffect(() => {
+    currentFlow.current = flow
+    return () => {
+      currentFlow.current = null
+    }
+  }, [flow])
   const lords = useMemo(() => (scenarioId ? lordsForScenario(scenarioId) : []), [scenarioId])
   const preview = useMemo(() => (scenarioId ? scenarioPreview(scenarioId) : null), [scenarioId])
   const periods = useMemo(
@@ -51,6 +78,45 @@ export function NewGameScreen({
   const scenario = SCENARIOS.find((s) => s.id === scenarioId)
   const lord = lords.find((candidate) => candidate.id === lordId)
   const portrait = lord ? officerPortrait(lord.id) : null
+  const mapModel = useMemo<ShanheMapModel | null>(() => {
+    if (!preview || !lord) return null
+    return {
+      game: {
+        cities: Object.fromEntries(preview.cities.map((city) => [city.id, city])),
+        officers: Object.fromEntries(
+          lords.map((candidate) => [candidate.id, { name: candidate.name }])
+        ),
+        adjacency: Object.fromEntries(
+          preview.cities.map((city) => [
+            city.id,
+            preview.adjacency.flatMap(([a, b]) => (a === city.id ? [b] : b === city.id ? [a] : [])),
+          ])
+        ),
+        playerLordId: lord.id,
+      },
+      selectedCityId: lord.cityId,
+      targetCityIds: null,
+    }
+  }, [preview, lord, lords])
+  useEffect(() => {
+    if (mapModel) void worldMap.prepare(mapModel)
+  }, [mapModel, worldMap])
+
+  async function start() {
+    if (!scenarioId || !lord || !mapModel || starting.current === flow) return
+    starting.current = flow
+    setStartFailed(false)
+    const ready = await worldMap.prepare(mapModel)
+    if (currentFlow.current !== flow || starting.current !== flow) return
+    starting.current = null
+    if (!ready) {
+      setStartFailed(true)
+      return
+    }
+    currentFlow.current = null
+    newGame({ scenarioId, playerLordId: lord.id, seed: Date.now() >>> 0 })
+    onStarted()
+  }
 
   return (
     <main
@@ -78,6 +144,9 @@ export function NewGameScreen({
             <p>一卷山河 · 万里征途</p>
             <Button size="lg" onClick={() => send({ type: 'open' })}>
               开局征途 <ChevronRight aria-hidden="true" />
+            </Button>
+            <Button size="lg" className="opening-restore" onClick={() => setRestoring(true)}>
+              恢复游戏 <ChevronRight aria-hidden="true" />
             </Button>
           </div>
         </section>
@@ -190,9 +259,7 @@ export function NewGameScreen({
                           send({ type: 'lord', lordId: candidate.id })
                           return
                         }
-                        if (!scenarioId) return
-                        newGame({ scenarioId, playerLordId: candidate.id, seed: Date.now() >>> 0 })
-                        onStarted()
+                        void start()
                       }}
                     >
                       <LordEmblem id={candidate.id} name={candidate.name} />
@@ -206,6 +273,7 @@ export function NewGameScreen({
                   ))}
                 </div>
                 <p id="lord-selection-hint" className="opening-lord-hint">
+                  {startFailed && <span role="alert">地图素材加载失败，请刷新重试。</span>}
                   再点已选君主，即可启程
                 </p>
               </nav>
@@ -268,6 +336,7 @@ export function NewGameScreen({
           )}
         </>
       )}
+      {restoring && <SaveDialog mode="load" onClose={() => setRestoring(false)} />}
     </main>
   )
 }

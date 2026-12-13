@@ -8,7 +8,7 @@
   height: 100%;
   overflow: hidden;
   color: var(--shanhe-ink);
-  background: #455b42;
+  background: #c8c6a4;
   font-family: var(--font-display);
 }
 .shanhe-world-screen button,
@@ -139,6 +139,7 @@
   inset: 0;
   overflow: hidden;
   margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  background: #c8c6a4 var(--shanhe-landscape) center / cover no-repeat;
 }
 .shanhe-canvas {
   position: absolute;

@@ -1,0 +1,23 @@
+{
+  "player": {
+    "sourceFingerprint": "85e282655d0c24a00911eae202384062349f7eb254cd68ab24d812ce44d5d1b7",
+    "x": 139,
+    "y": 278,
+    "width": 1054,
+    "height": 793
+  },
+  "enemy": {
+    "sourceFingerprint": "c2b7e63c1e0b6d6f66ccfe334c936569a3e02354c4822b3d15b1747211ae2960",
+    "x": 141,
+    "y": 280,
+    "width": 1051,
+    "height": 789
+  },
+  "empty": {
+    "sourceFingerprint": "ac174ef2737922015220d09aeeb584758363cd81070b5131221e05ac814f8bb6",
+    "x": 140,
+    "y": 279,
+    "width": 1051,
+    "height": 790
+  }
+}

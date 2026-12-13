@@ -15,6 +15,10 @@ const GameContext = createContext<Game | null>(null)
 const StartContext = createContext<
   ((request: CreateScenarioRequest, config?: GameConfig) => void) | null
 >(null)
+const LifecycleContext = createContext<{
+  loadGame(game: Game): void
+  endGame(): void
+} | null>(null)
 const emptySnapshot = () => null
 const emptySubscribe = () => () => {}
 
@@ -27,17 +31,27 @@ export function GameProvider({
   children: ReactNode
 }) {
   const [session, setSession] = useState({ game: initialGame, generation: 0 })
-  const newGame = useCallback((request: CreateScenarioRequest, config?: GameConfig) => {
-    const game = createGame(createScenarioState(request), config)
+  const replaceGame = useCallback((game: Game | null) => {
     setSession((previous) => ({ game, generation: previous.generation + 1 }))
   }, [])
+  const newGame = useCallback(
+    (request: CreateScenarioRequest, config?: GameConfig) => {
+      const game = createGame(createScenarioState(request), config)
+      replaceGame(game)
+    },
+    [replaceGame]
+  )
   return createElement(
     StartContext.Provider,
     { value: newGame },
     createElement(
-      GameContext.Provider,
-      { value: session.game },
-      createElement(FeedbackProvider, { key: session.generation, game: session.game, children })
+      LifecycleContext.Provider,
+      { value: { loadGame: replaceGame, endGame: () => replaceGame(null) } },
+      createElement(
+        GameContext.Provider,
+        { value: session.game },
+        createElement(FeedbackProvider, { key: session.generation, game: session.game, children })
+      )
     )
   )
 }
@@ -65,4 +79,10 @@ export function useNewGame() {
   const start = useContext(StartContext)
   if (!start) throw new Error('game provider is missing')
   return start
+}
+
+export function useGameLifecycle() {
+  const value = useContext(LifecycleContext)
+  if (!value) throw new Error('game provider is missing')
+  return value
 }
