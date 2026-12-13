@@ -13,21 +13,15 @@ import type { OfficerId } from '../../core'
 // 已完成的头像 ID 区间；保留缺图空洞，新增文件不会自动改变注册名单。
 const PORTRAIT_RANGES = [[1, 295]] as const
 
-/** 原图对比仅在本地开发开放；发布包只包含选定的压缩图。 */
-const USE_ORIGINAL_ART =
-  import.meta.env.DEV &&
-  typeof window !== 'undefined' &&
-  new URLSearchParams(window.location.search).get('art') === 'original'
-const selectedArtBase = `${import.meta.env.BASE_URL}${import.meta.env.DEV && !USE_ORIGINAL_ART ? 'art-compressed' : 'art'}/`
-const largeArtExtension = USE_ORIGINAL_ART ? 'png' : 'webp'
+const selectedArtBase = `${import.meta.env.BASE_URL}art/`
 
 /** 正式水墨经营页的分层素材。 */
 export const SHANHE_ART = {
-  landscape: `${selectedArtBase}shanhe/china-map-detailed.${largeArtExtension}`,
-  scroll: `${selectedArtBase}shanhe/scroll.${largeArtExtension}`,
-  cityPlayer: `${selectedArtBase}shanhe/city-castle-player.${largeArtExtension}`,
-  cityEnemy: `${selectedArtBase}shanhe/city-castle-enemy.${largeArtExtension}`,
-  cityEmpty: `${selectedArtBase}shanhe/city-castle-empty.${largeArtExtension}`,
+  landscape: `${selectedArtBase}shanhe/china-map-detailed.webp`,
+  scroll: `${selectedArtBase}shanhe/scroll.webp`,
+  cityPlayer: `${selectedArtBase}shanhe/city-castle-player.webp`,
+  cityEnemy: `${selectedArtBase}shanhe/city-castle-enemy.webp`,
+  cityEmpty: `${selectedArtBase}shanhe/city-castle-empty.webp`,
 } as const
 
 // 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。
