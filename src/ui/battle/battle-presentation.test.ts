@@ -1,18 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, type GameState, type BattleState, type BattleUnit } from '../../core'
 import { createScenarioState, SCENARIOS, lordsForScenario } from '../../data/scenarios'
-import { backDraft, skillChoices as choices, validTargets as targets } from './battle-presentation'
-import { riverNeighbors } from './battle-terrain'
+import riverIndex from '../../../public/art/battle/river-tileset-47.json'
+import { backDraft, skillChoices as choices } from './battle-presentation'
+import { riverFrame } from './battle-terrain'
 
 const skillChoices = (
   state: GameState,
   ...args: Parameters<typeof choices> extends [unknown, ...infer A] ? A : never
 ) => choices(createGame(state), ...args)
-const validTargets = (
-  state: GameState,
-  ...args: Parameters<typeof targets> extends [unknown, ...infer A] ? A : never
-) => targets(createGame(state), ...args)
-
 function encounter() {
   const scenario = SCENARIOS[0]!
   const source = createScenarioState({
@@ -63,9 +59,11 @@ describe('Phaser 战斗交互查询', () => {
   it('从预览落点判断攻击目标，排除友军，不提前改对局', () => {
     const { game, battle } = encounter()
     const before = JSON.stringify(game)
-    const draft = { kind: 'attack', officerId: 4, moveTo: { x: 4, y: 3 } } as const
-    expect(validTargets(game, battle, draft)).toEqual([{ x: 5, y: 3 }])
-    expect(validTargets(game, battle, { kind: 'attack', officerId: 4 })).toEqual([])
+    const { query } = createGame(game)
+    expect(
+      query.battleOptions(battle, { officerId: 4, moveTo: { x: 4, y: 3 } }, 'attack').targets
+    ).toEqual([{ x: 5, y: 3 }])
+    expect(query.battleOptions(battle, { officerId: 4 }, 'attack').targets).toEqual([])
     expect(JSON.stringify(game)).toBe(before)
   })
   it('技能目标→技能列表→行动菜单→取消，保留预览直到取消', () => {
@@ -98,7 +96,7 @@ describe('Phaser 战斗交互查询', () => {
 })
 
 describe('可组合水岸', () => {
-  it('辨认转角两侧水域，并在世界边缘延续水面', () => {
+  it('按对角是否接水选凹角，忽略与岸相邻的对角', () => {
     const map = {
       id: 1,
       width: 3,
@@ -115,7 +113,35 @@ describe('可组合水岸', () => {
         'plain',
       ] as const,
     }
-    expect(riverNeighbors(map, { x: 1, y: 1 })).toEqual({ n: true, e: true, s: false, w: false })
-    expect(riverNeighbors(map, { x: 1, y: 0 }).n).toBe(true)
+    expect(riverFrame(map, 1, 1, riverIndex)).toBe(3)
+    const filledCorner = {
+      ...map,
+      tiles: map.tiles.map((tile, i) => (i === 2 ? 'river' : tile)),
+    } as const
+    expect(riverFrame(filledCorner, 1, 1, riverIndex)).toBe(16)
+    const missingSide = {
+      ...filledCorner,
+      tiles: filledCorner.tiles.map((tile, i) => (i === 5 ? 'plain' : tile)),
+    } as const
+    expect(riverFrame(missingSide, 1, 1, riverIndex)).toBe(1)
+  })
+
+  it('在地图外续水，并覆盖七张剧本战场的全部河格', () => {
+    const edge = { id: 1, width: 1, height: 1, tiles: ['river'] } as const
+    expect(riverFrame(edge, 0, 0, riverIndex)).toBe(46)
+    const scenario = SCENARIOS[0]!
+    const state = createScenarioState({
+      scenarioId: scenario.id,
+      playerLordId: lordsForScenario(scenario.id)[0]!.id,
+      seed: 1,
+    })
+    for (const map of Object.values(state.battleMaps)) {
+      for (const [i, terrain] of map.tiles.entries()) {
+        if (terrain !== 'river') continue
+        const frame = riverFrame(map, i % map.width, Math.floor(i / map.width), riverIndex)
+        expect(frame).toBeGreaterThanOrEqual(0)
+        expect(frame).toBeLessThan(47)
+      }
+    }
   })
 })

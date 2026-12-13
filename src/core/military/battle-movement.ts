@@ -109,6 +109,12 @@ export function reachableTiles(
   return searchMovement(state, battle, officerId).tiles
 }
 
+/** 可达落点及其路径前一格。原地行动没有前一格。 */
+export function movementDestinations(state: GameState, battle: BattleState, officerId: OfficerId) {
+  const { tiles, previous } = searchMovement(state, battle, officerId)
+  return tiles.map((position) => ({ position, previous: previous.get(key(position)) ?? null }))
+}
+
 /** 含起终点的合法最短路径；复用可达性搜索，不可达返回空。 */
 export function movementPath(
   state: GameState,

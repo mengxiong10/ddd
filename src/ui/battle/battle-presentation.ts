@@ -1,4 +1,4 @@
-import { type BattleState, type Game, type OfficerId, type Position } from '../../core'
+import { type BattleState, type Game, type OfficerId } from '../../core'
 import { type ActDraft } from './act-draft'
 
 export type BattleModal =
@@ -9,17 +9,6 @@ export type BattleModal =
   | 'end-day'
   | 'intro'
   | null
-
-/** 目标合法性完全委派核心；范围显示与可点目标分别呈现。 */
-export function validTargets(
-  game: Game,
-  battle: BattleState,
-  draft: ActDraft
-): readonly Position[] {
-  if (draft.kind !== 'attack' && draft.kind !== 'cast') return []
-  return game.query.battleOptions(battle, draft, draft.kind === 'attack' ? 'attack' : draft.skillId)
-    .targets
-}
 
 export function skillChoices(
   game: Game,

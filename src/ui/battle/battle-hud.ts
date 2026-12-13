@@ -43,8 +43,18 @@ interface HudCallbacks {
 /** 固定屏幕坐标的 Phaser 控件层；不随地图缩放。 */
 export class BattleHud {
   private root: Phaser.GameObjects.Container
-  readonly header = 64
-  footer = 94
+  private get compact() {
+    return this.scene.scale.width < 1000 || this.scene.scale.height < 550
+  }
+  private get stacked() {
+    return this.scene.scale.width < 700
+  }
+  get footer() {
+    return this.stacked ? 100 : this.compact ? 76 : 94
+  }
+  get mapBottom() {
+    return this.scene.scale.height - this.footer
+  }
   constructor(
     private scene: Phaser.Scene,
     private callbacks: HudCallbacks
@@ -109,108 +119,130 @@ export class BattleHud {
   render(m: HudModel) {
     this.root.removeAll(true)
     const { width: w, height: h } = this.scene.scale
-    const compact = w < 1000 || h < 550
-    this.footer = compact ? 76 : 94
+    const { compact, stacked, mapBottom: bottom } = this
     const b = m.battle
-    this.panel(0, 0, w, this.header)
-    this.text(18, 13, compact ? '山河 · 战阵' : '三国·山河  /  战阵', compact ? 19 : 23)
+    const buttons = compact
+      ? ([
+          ['战况', 'overview', 64],
+          ['军令', 'settings', 64],
+        ] as const)
+      : ([
+          ['战况', 'overview', 72],
+          ['军令', 'settings', 72],
+          ['结束当日', 'endDay', 100],
+          ['撤退', 'retreat', 72],
+        ] as const)
+    const controlsLeft = w - 16 - buttons.reduce((total, [, , width]) => total + width + 8, -8)
+    const contentTop = bottom + (stacked ? 24 : 0)
+    const row = compact ? 33 : 42
+    const buttonHeight = compact ? 30 : 36
+    this.panel(0, bottom, w, this.footer, 1)
+    let bx = controlsLeft
+    for (const [label, cmd, width] of buttons) {
+      this.button(bx, contentTop + 7, width, label, cmd, !m.busy, undefined, buttonHeight)
+      bx += width + 8
+    }
+    if (m.busy) {
+      this.button(
+        w - 152,
+        contentTop + 7 + row,
+        136,
+        '跳过当前演出',
+        'skip',
+        true,
+        undefined,
+        buttonHeight
+      )
+    } else if (m.selected !== null || m.tile) {
+      this.button(
+        w - 104,
+        contentTop + 7 + row,
+        88,
+        '情报',
+        'detail',
+        true,
+        undefined,
+        buttonHeight
+      )
+    }
+
+    const unit = m.selected !== null ? b.units[m.selected] : undefined
+    const infoX = stacked ? 16 : compact ? 272 : Math.round(w * 0.35)
+    const status = m.notice || m.hint || (m.tile && !unit ? '拖动画卷查看战场' : '')
     this.text(
-      compact ? 164 : 268,
-      17,
+      infoX,
+      bottom + (stacked ? 4 : 9),
       `第 ${b.day} 日 · ${WEATHER_LABEL[b.weather]}    粮 ${b.playerProvisions}`,
       compact ? 13 : 16
     )
-    const buttons = compact
-      ? [
-          ['战况', 'overview'],
-          ['军令', 'settings'],
-        ]
-      : [
-          ['战况', 'overview'],
-          ['军令', 'settings'],
-          ['结束当日', 'endDay'],
-          ['撤退', 'retreat'],
-        ]
-    let bx = w - (compact ? 174 : 360)
-    for (const [label, cmd] of buttons) {
-      const bw = cmd === 'endDay' ? 100 : 72
-      this.button(bx, 12, bw, label!, cmd!, !m.busy)
-      bx += bw + 8
+    if (status) {
+      const statusX = stacked ? 168 : infoX
+      const statusWidth = (stacked ? w - 16 : controlsLeft - 12) - statusX
+      this.text(
+        statusX,
+        bottom + (stacked ? 4 : row + 7),
+        status,
+        compact ? 12 : 15,
+        m.notice ? RED : INK
+      ).setWordWrapWidth(statusWidth, true)
     }
-    this.panel(0, h - this.footer, w, this.footer)
-    const unit = m.selected !== null ? b.units[m.selected] : undefined
+
     if (unit) {
       const officer = m.game.officers[unit.officerId]!
-      const eff = m.sdk.query.effectiveOfficer(officer.id)
       const side = unit.side === 'player' ? '我军' : '敌军'
       const portraitKey = `portrait-${officer.id}`
       const hasPortrait = this.scene.textures.exists(portraitKey)
-      const left = hasPortrait ? this.footer + 10 : 18
+      const portraitSize = compact ? 62 : 80
+      const left = hasPortrait ? portraitSize + 19 : 18
       if (hasPortrait)
         this.root.add(
           this.scene.add
-            .image(this.footer / 2, h - this.footer / 2, portraitKey)
-            .setDisplaySize(this.footer - 8, this.footer - 8)
+            .image(9 + portraitSize / 2, contentTop + (h - contentTop) / 2, portraitKey)
+            .setDisplaySize(portraitSize, portraitSize)
         )
       this.text(
         left,
-        h - this.footer + 8,
+        contentTop + 7,
         `${officer.name}  ${side} · ${TROOP_LABEL[m.sdk.query.effectiveTroopType(officer.id)]} · Lv.${unit.level}`,
         compact ? 15 : 19,
         unit.side === 'player' ? BLUE : RED
       )
       this.text(
         left,
-        h - this.footer + (compact ? 36 : 45),
+        contentTop + row + 3,
         `兵力 ${unit.troops}    MP ${unit.mp}/${unit.maxMp}    ${BATTLE_STATUS_LABEL[unit.status]}${unit.acted ? ' · 已行动' : ''}`,
         compact ? 12 : 15
       )
-      if (!compact)
+      if (!compact) {
+        const eff = m.sdk.query.effectiveOfficer(officer.id)
         this.text(
-          w * 0.45,
-          h - this.footer + 12,
+          infoX,
+          bottom + 67,
           `武力 ${eff.force}    智力 ${eff.intelligence}    移动 ${m.sdk.query.officerMovement(officer.id)}`,
-          16
+          14
         )
+      }
     } else if (m.tile) {
       const map = m.game.battleMaps[b.mapId]!
       this.text(
         18,
-        h - this.footer + 12,
+        contentTop + 9,
         `${TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]}  ·  (${m.tile.x + 1}, ${m.tile.y + 1})`,
         18
-      )
-      this.text(
-        18,
-        h - this.footer + 42,
-        '点选我军显示移动范围；拖动画卷查看战场',
-        compact ? 12 : 15
       )
     } else {
       this.text(
         18,
-        h - this.footer + 13,
+        contentTop + 9,
         `${m.game.cities[b.targetCityId]?.name ?? ''}之战  ·  ${b.mode === 'attack' ? '进攻' : '防守'}`,
         19
       )
-      this.text(18, h - this.footer + 43, '点选我军 → 选择落点 → 攻击或计谋', compact ? 12 : 15)
+      this.text(18, contentTop + row + 3, '点选我军，选择落点', compact ? 12 : 15)
     }
-    if ((m.selected !== null || m.tile) && !m.busy)
-      this.button(w - 104, h - this.footer + 18, 88, '情报', 'detail')
-    const status = m.notice || m.hint
-    if (status) {
-      const width = Math.min(w - 32, Math.max(250, status.length * (compact ? 13 : 16) + 32))
-      this.panel((w - width) / 2, this.header + 8, width, 37, 0.92)
-      this.text(w / 2, this.header + 25, status, compact ? 12 : 15, m.notice ? RED : INK).setOrigin(
-        0.5
-      )
-    }
-    const bottom = h - this.footer
     this.button(w - 62, bottom - 102, 44, '＋', 'zoomIn')
     this.button(w - 62, bottom - 56, 44, '－', 'zoomOut')
     this.button(14, bottom - 56, 74, '归阵', 'home')
     if (m.draft.kind !== 'idle' && !m.busy) this.button(96, bottom - 56, 74, '返回', 'back')
-    if (m.busy) this.button(w - 160, this.header + 53, 142, '跳过当前演出', 'skip')
     if (m.menu && m.draft.kind !== 'idle' && !m.busy) this.actionMenu(m, bottom)
     if (m.modal) this.modal(m, compact)
     if (b.outcome && !m.busy) {
@@ -237,13 +269,13 @@ export class BattleHud {
     if (draft.kind === 'idle') return
     if (draft.kind === 'cast-pick-skill') {
       const choices = skillChoices(m.sdk, m.battle, draft)
-      const rows = Math.max(2, Math.min(6, Math.floor((bottom - this.header - 100) / 42)))
+      const rows = Math.max(2, Math.min(6, Math.floor((bottom - 100) / 42)))
       const pages = Math.max(1, Math.ceil(choices.length / rows))
       const page = Math.min(m.skillPage, pages - 1)
       const ph = (rows + 1) * 42 + 35,
         pw = Math.min(310, w - 30)
       const x = Math.min(w - pw - 12, Math.max(12, m.anchor.x + 22)),
-        y = Math.max(this.header + 8, Math.min(bottom - ph - 8, m.anchor.y - 35))
+        y = Math.max(8, Math.min(bottom - ph - 8, m.anchor.y - 35))
       this.panel(x, y, pw, ph)
       this.text(x + 14, y + 6, `计谋  ${page + 1}/${pages}`, 16)
       choices.slice(page * rows, (page + 1) * rows).forEach((c, i) => {
@@ -273,10 +305,11 @@ export class BattleHud {
       return
     }
     if (draft.kind !== 'unit') return
-    const ph = 220,
+    const rowHeight = Math.min(42, Math.floor((bottom - 26) / 5))
+    const ph = rowHeight * 5 + 10,
       pw = 136
     const x = Math.min(w - pw - 12, Math.max(12, m.anchor.x + 25))
-    const y = Math.max(this.header + 7, Math.min(bottom - ph - 7, m.anchor.y - 55))
+    const y = Math.max(7, Math.min(bottom - ph - 7, m.anchor.y - 55))
     this.panel(x, y, pw, ph)
     const rows = [
       ['攻击', 'attack'],
@@ -286,7 +319,16 @@ export class BattleHud {
       ['取消', 'cancel'],
     ]
     rows.forEach(([label, command], i) =>
-      this.button(x + 7, y + 6 + i * 42, pw - 14, label!, command!)
+      this.button(
+        x + 7,
+        y + 6 + i * rowHeight,
+        pw - 14,
+        label!,
+        command!,
+        true,
+        undefined,
+        rowHeight - 2
+      )
     )
   }
   private scrim() {

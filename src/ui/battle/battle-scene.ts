@@ -23,7 +23,7 @@ import {
   toPickSkill,
   type ActDraft,
 } from './act-draft'
-import { backDraft, selectableReason, validTargets, type BattleModal } from './battle-presentation'
+import { backDraft, selectableReason, type BattleModal } from './battle-presentation'
 import { BattleHud, skillVisual, type BattleSettings } from './battle-hud'
 import { createTerrainTexture, TILE } from './battle-terrain'
 
@@ -65,7 +65,8 @@ export function createBattleScene(
     private state: GameState = sdk.getSnapshot()
     private battle: BattleState = this.state.activeBattle!
     private world!: Phaser.GameObjects.Container
-    private highlights!: Phaser.GameObjects.Graphics
+    private route!: Phaser.GameObjects.Graphics
+    private markers!: Phaser.GameObjects.Graphics
     private units!: Phaser.GameObjects.Container
     private effects!: Phaser.GameObjects.Container
     private figures = new Map<OfficerId, Phaser.GameObjects.Container>()
@@ -93,7 +94,11 @@ export function createBattleScene(
     private unsubscribe?: () => void
 
     preload() {
-      this.load.image('battle-terrain', BATTLE_ART.terrain)
+      for (const [terrain, path] of Object.entries(BATTLE_ART.terrain)) {
+        this.load.image(`battle-${terrain}`, path)
+      }
+      this.load.json('battle-river-index', BATTLE_ART.riverIndex)
+      this.load.json('battle-mountain-index', BATTLE_ART.mountainIndex)
       this.load.spritesheet('battle-units', BATTLE_ART.units, { frameWidth: 256, frameHeight: 256 })
       for (const u of Object.values(this.battle.units)) {
         const path = officerPortrait(u.officerId)
@@ -109,10 +114,11 @@ export function createBattleScene(
       this.world = this.add.container(0, 0)
       const map = this.state.battleMaps[this.battle.mapId]!
       this.world.add(this.add.image(0, 0, createTerrainTexture(this, map)).setOrigin(0))
-      this.highlights = this.add.graphics()
+      this.route = this.add.graphics()
       this.units = this.add.container(0, 0)
       this.effects = this.add.container(0, 0)
-      this.world.add([this.highlights, this.units, this.effects])
+      this.markers = this.add.graphics()
+      this.world.add([this.route, this.units, this.markers, this.effects])
       this.maskShape = this.add.graphics()
       this.world.setMask(this.maskShape.createGeometryMask())
       this.hud = new BattleHud(this, { command: (c, v) => this.command(c, v) })
@@ -155,16 +161,11 @@ export function createBattleScene(
     }
     private layout(reset: boolean) {
       if (!this.loaded) return
-      const { width: w, height: h } = this.scale
-      const footer = w < 1000 || h < 550 ? 76 : 94
-      this.maskShape
-        .clear()
-        .fillStyle(0xffffff)
-        .fillRect(0, 64, w, h - 64 - footer)
-        .setVisible(false)
-      this.hud.footer = footer
+      const { width } = this.scale
+      const height = this.hud.mapBottom
+      this.maskShape.clear().fillStyle(0xffffff).fillRect(0, 0, width, height).setVisible(false)
       const relativeZoom = reset ? 1 : this.world.scaleX / this.baseScale
-      this.baseScale = Math.max(0.5, Math.min(w / (18 * TILE), (h - 64 - footer) / (10 * TILE)))
+      this.baseScale = Math.max(0.5, Math.min(width / (18 * TILE), height / (10 * TILE)))
       this.world.setScale(Phaser.Math.Clamp(this.baseScale * relativeZoom, 0.25, 1.8))
       const selected = this.selected === null ? undefined : this.battle.units[this.selected]
       if (selected) this.focus(this.preview ?? selected.pos)
@@ -175,15 +176,12 @@ export function createBattleScene(
     private clampView() {
       const map = this.state.battleMaps[this.battle.mapId]!
       const w = this.scale.width,
-        top = 64,
-        bottom = this.scale.height - this.hud.footer
+        bottom = this.hud.mapBottom
       const mapW = map.width * TILE * this.world.scaleX,
         mapH = map.height * TILE * this.world.scaleY
       this.world.x = mapW < w ? (w - mapW) / 2 : Phaser.Math.Clamp(this.world.x, w - mapW, 0)
       this.world.y =
-        mapH < bottom - top
-          ? top + (bottom - top - mapH) / 2
-          : Phaser.Math.Clamp(this.world.y, bottom - mapH, top)
+        mapH < bottom ? (bottom - mapH) / 2 : Phaser.Math.Clamp(this.world.y, bottom - mapH, 0)
     }
     private home() {
       const id =
@@ -197,10 +195,10 @@ export function createBattleScene(
     private focus(p: Position) {
       const c = center(p)
       this.world.x = this.scale.width / 2 - c.x * this.world.scaleX
-      this.world.y = (64 + this.scale.height - this.hud.footer) / 2 - c.y * this.world.scaleY
+      this.world.y = this.hud.mapBottom / 2 - c.y * this.world.scaleY
       this.clampView()
     }
-    private zoom(factor: number, x = this.scale.width / 2, y = this.scale.height / 2) {
+    private zoom(factor: number, x = this.scale.width / 2, y = this.hud.mapBottom / 2) {
       const scale = Phaser.Math.Clamp(this.world.scaleX * factor, 0.25, 1.8)
       const ratio = scale / this.world.scaleX
       this.world.x = x - (x - this.world.x) * ratio
@@ -210,13 +208,7 @@ export function createBattleScene(
       this.renderHud()
     }
     private pointerDown(p: Phaser.Input.Pointer) {
-      if (
-        this.modal ||
-        this.battle.outcome ||
-        p.y < 64 ||
-        p.y > this.scale.height - this.hud.footer
-      )
-        return
+      if (this.modal || this.battle.outcome || p.y < 0 || p.y >= this.hud.mapBottom) return
       this.down = { x: p.x, y: p.y, wx: this.world.x, wy: this.world.y }
       this.dragged = false
       const pointers = this.input.manager.pointers.filter((p) => p.isDown)
@@ -260,7 +252,7 @@ export function createBattleScene(
       if (!this.input.manager.pointers.some((p) => p.isDown)) this.pinchDistance = 0
       if (!down || this.dragged || wasPinch || this.busy || this.modal || this.battle.outcome)
         return
-      if (p.y < 64 || p.y > this.scale.height - this.hud.footer) return
+      if (p.y < 0 || p.y >= this.hud.mapBottom) return
       const pos = {
         x: Math.floor((p.x - this.world.x) / this.world.scaleX / TILE),
         y: Math.floor((p.y - this.world.y) / this.world.scaleY / TILE),
@@ -296,7 +288,7 @@ export function createBattleScene(
           if (u.side === 'player' && check.reason) this.tell(reasonText(check.reason))
         }
       } else if (this.draft.kind === 'unit') {
-        this.tell('无法到达该处，请选择高亮方格')
+        this.tell('无法到达该处，请选择箭头所标落点')
       }
       if (!u && this.draft.kind === 'idle') this.selected = null
       this.render()
@@ -709,50 +701,78 @@ export function createBattleScene(
     }
     private render() {
       if (!this.loaded || disposed) return
-      this.drawHighlights()
+      this.drawMapMarks()
       this.drawUnits()
       this.renderHud()
     }
-    private drawHighlights() {
-      const g = this.highlights.clear(),
-        d = this.draft
-      if (d.kind === 'idle') return
-      const map = this.state.battleMaps[this.battle.mapId]!
-      const from = d.moveTo ?? this.battle.units[d.officerId]!.pos
-      let tiles: readonly Position[] = [],
-        color = BLUE
-      if (d.kind === 'unit' && !this.menu)
-        tiles = sdk.query.reachableTiles(this.battle, d.officerId)
-      if (d.kind === 'attack') {
-        tiles = sdk.query.attackableTiles(map, from, sdk.query.effectiveTroopType(d.officerId))
-        color = RED
-      }
-      if (d.kind === 'cast') {
-        tiles = sdk.query.skillTargetTiles(map, from, d.skillId)
-        color = 0x9b8750
-      }
-      for (const p of tiles) {
-        g.fillStyle(color, 0.24).fillRect(p.x * TILE + 1, p.y * TILE + 1, TILE - 2, TILE - 2)
-        g.lineStyle(1.4, color, 0.7).strokeRect(p.x * TILE + 1, p.y * TILE + 1, TILE - 2, TILE - 2)
-      }
-      if (d.kind === 'attack' || d.kind === 'cast') {
-        for (const p of validTargets(sdk, this.battle, d))
-          g.lineStyle(3, RED, 0.9).strokeCircle((p.x + 0.5) * TILE, (p.y + 0.5) * TILE, 27)
-      }
-      if (d.moveTo) {
-        const path = sdk.query.movementPath(this.battle, d.officerId, d.moveTo)
-        g.lineStyle(2.5, 0xf9f1d8, 0.95)
-        if (path.length) {
-          g.beginPath()
-          const a = center(path[0]!)
-          g.moveTo(a.x, a.y)
-          for (const p of path.slice(1)) {
-            const c = center(p)
-            g.lineTo(c.x, c.y)
-          }
-          g.strokePath()
+    private drawMapMarks() {
+      const markers = this.markers.clear()
+      const route = this.route.clear()
+      const draft = this.draft
+      if (draft.kind === 'idle') return
+
+      if (draft.kind === 'unit' && !this.menu) {
+        for (const { position, previous } of sdk.query.movementDestinations(
+          this.battle,
+          draft.officerId
+        )) {
+          if (!previous) continue
+          const { x, y } = center(position)
+          const angle = Math.atan2(position.y - previous.y, position.x - previous.x)
+          markers.save().translateCanvas(x, y).rotateCanvas(angle)
+          markers.beginPath()
+          markers.moveTo(-15, -4)
+          markers.lineTo(1, -4)
+          markers.lineTo(1, -11)
+          markers.lineTo(15, 0)
+          markers.lineTo(1, 11)
+          markers.lineTo(1, 4)
+          markers.lineTo(-15, 4)
+          markers.closePath()
+          markers.fillStyle(0x355969).fillPath().lineStyle(2, 0xf9f1d8).strokePath()
+          markers.restore()
         }
       }
+      if (draft.kind === 'attack' || draft.kind === 'cast') {
+        const map = this.state.battleMaps[this.battle.mapId]!
+        const from = draft.moveTo ?? this.battle.units[draft.officerId]!.pos
+        const attack = draft.kind === 'attack'
+        const tiles = attack
+          ? sdk.query.attackableTiles(map, from, sdk.query.effectiveTroopType(draft.officerId))
+          : sdk.query.skillTargetTiles(map, from, draft.skillId)
+        for (const tile of tiles) this.drawTargetMark(tile, attack)
+      }
+      if (draft.moveTo) {
+        const path = sdk.query.movementPath(this.battle, draft.officerId, draft.moveTo)
+        if (path.length < 2) return
+        route.lineStyle(2.5, 0xf9f1d8, 0.95).beginPath()
+        const start = center(path[0]!)
+        route.moveTo(start.x, start.y)
+        for (const tile of path.slice(1)) {
+          const { x, y } = center(tile)
+          route.lineTo(x, y)
+        }
+        route.strokePath()
+      }
+    }
+    private drawTargetMark(tile: Position, attack: boolean) {
+      const { x, y } = center(tile)
+      const g = this.markers
+      g.save().translateCanvas(x + 5, y - 24)
+      g.fillStyle(attack ? 0x843e31 : 0x685225).fillCircle(0, 0, 15)
+      g.lineStyle(1.5, 0xf9f1d8).strokeCircle(0, 0, 15)
+      if (attack) {
+        for (const angle of [-Math.PI / 4, Math.PI / 4]) {
+          g.save().rotateCanvas(angle)
+          g.fillStyle(0xf9f1d8).fillTriangle(-2, 3, 2, 3, 0, -11)
+          g.lineStyle(2, 0xf9f1d8).lineBetween(-4, 4, 4, 4).lineBetween(0, 4, 0, 10)
+          g.restore()
+        }
+      } else {
+        g.lineStyle(1.6, 0xf9f1d8).strokeRoundedRect(-6, -10, 12, 20, 2)
+        g.lineBetween(-3, -4, 3, -4).lineBetween(0, -6, 0, 5).lineBetween(-3, 2, 3, 2)
+      }
+      g.restore()
     }
     private drawUnits() {
       this.units.removeAll(true)
@@ -801,7 +821,7 @@ export function createBattleScene(
               .setOrigin(0.5)
           )
         if (this.selected === u.officerId)
-          figure.add(this.add.rectangle(0, 0, TILE - 6, TILE - 6).setStrokeStyle(2.5, 0xc09b4e))
+          figure.add(this.add.ellipse(0, 18, 48, 21).setStrokeStyle(2.5, 0xc09b4e))
         this.figures.set(u.officerId, figure)
         this.units.add(figure)
       }
@@ -816,7 +836,7 @@ export function createBattleScene(
         : d.kind === 'unit'
           ? this.menu
             ? '请选择行动；取消可退回原位'
-            : '点选高亮格移动，点原地展开军令'
+            : '点选箭头移动，点原地展开军令'
           : d.kind === 'attack'
             ? '选择范围内敌军 · 返回可更换行动'
             : d.kind === 'cast'

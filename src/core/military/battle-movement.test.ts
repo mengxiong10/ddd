@@ -4,7 +4,13 @@ import type { Position } from '../shared/position'
 import { samePos } from '../shared/position'
 import { DEFAULT_MAP_ID } from './battle-map'
 import type { BattleState, BattleUnit, BattleSide } from './battle'
-import { movementPath, reachableTiles, attackableTiles, skillTargetTiles } from './battle-movement'
+import {
+  movementPath,
+  movementDestinations,
+  reachableTiles,
+  attackableTiles,
+  skillTargetTiles,
+} from './battle-movement'
 
 const state = createInitialState(1)
 const map = state.battleMaps[DEFAULT_MAP_ID]!
@@ -144,7 +150,7 @@ describe('movementPath 合法演出路径', () => {
   })
 })
 
-it('movementPath 优先按地形消耗绕路，而非直线穿越超预算河流', () => {
+it('移动路径和落点的最后一步都反映绕河路线，原地没有上一步', () => {
   const tiles = [...map.tiles]
   tiles[3 * map.width + 4] = 'river'
   tiles[3 * map.width + 5] = 'river'
@@ -158,4 +164,10 @@ it('movementPath 优先按地形消耗绕路，而非直线穿越超预算河流
     { x: 6, y: 2 },
     { x: 6, y: 3 },
   ])
+  expect(movementDestinations(s, b, 4)).toEqual(
+    expect.arrayContaining([
+      { position: { x: 3, y: 3 }, previous: null },
+      { position: { x: 6, y: 3 }, previous: { x: 6, y: 2 } },
+    ])
+  )
 })

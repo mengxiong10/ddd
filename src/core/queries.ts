@@ -132,6 +132,7 @@ export function createQueries(read: () => GameState, config: GameConfig) {
       }
     ),
     movementPath: bind(movement.movementPath),
+    movementDestinations: bind(movement.movementDestinations),
     reachableTiles: bind(movement.reachableTiles),
     attackableTiles: bind((_s, ...args: Parameters<typeof movement.attackableTiles>) =>
       movement.attackableTiles(...args)

@@ -89,8 +89,20 @@ export function officerPortrait(id: OfficerId): string | null {
     : null
 }
 
-/** 25：A「淡墨宣纸」战斗瓦片及六类兵种图集。 */
+/** 25：独立战斗地形图集及六类兵种图集。 */
+const battleArtBase = `${import.meta.env.BASE_URL}art/battle/`
 export const BATTLE_ART = {
-  terrain: `${import.meta.env.BASE_URL}art/battle/terrain.webp`,
-  units: `${import.meta.env.BASE_URL}art/battle/units.webp`,
+  terrain: {
+    plain: `${battleArtBase}plain.webp`,
+    grass: `${battleArtBase}grass.webp`,
+    river: `${battleArtBase}river-tileset-47.png`,
+    mountain: `${battleArtBase}mountain-tileset-10.png`,
+    forest: `${battleArtBase}forest-tileset.png`,
+    city: `${battleArtBase}city.webp`,
+    village: `${battleArtBase}village.webp`,
+    camp: `${battleArtBase}camp.webp`,
+  },
+  riverIndex: `${battleArtBase}river-tileset-47.json`,
+  mountainIndex: `${battleArtBase}mountain-tileset-10.json`,
+  units: `${battleArtBase}units.webp`,
 } as const

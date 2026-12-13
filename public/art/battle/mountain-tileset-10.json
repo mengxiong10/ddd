@@ -1,0 +1,28 @@
+{
+  "tileWidth": 128,
+  "tileHeight": 128,
+  "columns": 5,
+  "groups": [
+    {
+      "name": "isolated",
+      "count": 2,
+      "maxNeighbors": 0,
+      "extent": 32,
+      "first": 0
+    },
+    {
+      "name": "linked",
+      "count": 4,
+      "maxNeighbors": 2,
+      "extent": 36,
+      "first": 2
+    },
+    {
+      "name": "massif",
+      "count": 4,
+      "maxNeighbors": 4,
+      "extent": 39,
+      "first": 6
+    }
+  ]
+}
