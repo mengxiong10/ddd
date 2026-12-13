@@ -105,7 +105,7 @@ export function isCityTile(map: BattleMap, p: Position): boolean {
   return inBounds(map, p) && terrainAt(map, p) === 'city'
 }
 
-/** 地图唯一的城池格；生成器与 fixture 保证存在且唯一。 */
+/** 地图唯一的城池格；剧本数据与 fixture 保证存在且唯一。 */
 export function cityTile(map: BattleMap): Position {
   const index = map.tiles.indexOf('city')
   if (index < 0) throw new Error(`battle map ${map.id} has no city tile`)

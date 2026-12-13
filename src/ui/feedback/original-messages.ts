@@ -1,4 +1,4 @@
-// 原版 src/baye/sconst.h + data/sgby-reset/strings.json；保留标点、空格与资源名。
+// 原版消息文案；保留标点、空格与资源名。
 // 仅 UI 文案，不参与对局 RNG。
 export const ORIGINAL_TEXT = {
   NOTE_STR1: '已达农业上限', // 52

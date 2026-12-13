@@ -70,7 +70,7 @@ src/
     *.test.ts            # 与被测文件同级
   data/
     scenarios/           # 运行时剧本目录与初始 GameState 装配（向下依赖 core）
-      generated/         # 生成产物，禁止手改
+      generated/         # 剧本数据，直接维护
   ui/
     components/ui/        # shadcn 生成的基础组件
     ...                  # 业务组件（地图、城池面板、战棋界面等）
