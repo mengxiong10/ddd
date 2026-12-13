@@ -12,7 +12,7 @@ import {
   type OfficerId,
   type Position,
 } from '../../core'
-import { BATTLE_ART, officerPortrait } from '../assets/registry'
+import { BATTLE_ART, SHANHE_ART, officerPortrait } from '../assets/registry'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
@@ -101,6 +101,7 @@ export function createBattleScene(
     private unsubscribe?: () => void
 
     preload() {
+      this.load.image('battle-scroll', SHANHE_ART.scroll)
       for (const [terrain, path] of Object.entries(BATTLE_ART.terrain)) {
         this.load.image(`battle-${terrain}`, path)
       }

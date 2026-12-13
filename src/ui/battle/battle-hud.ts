@@ -105,12 +105,27 @@ export class BattleHud {
   }
   private panel(x: number, y: number, width: number, height: number, alpha = 0.98) {
     const g = this.scene.add.graphics()
-    g.fillStyle(0x2c392e, 0.26).fillRect(x + 3, y + 4, width, height)
-    g.fillStyle(0xf3e5bf, alpha).fillGradientStyle(0xf5e8c4, 0xf2e1ba, 0xead6ab, 0xf4e5bd, alpha)
-    g.fillRect(x, y, width, height)
-    g.lineStyle(1, 0x997341).strokeRect(x + 0.5, y + 0.5, width - 1, height - 1)
-    g.lineStyle(1, GOLD, 0.6).strokeRect(x + 4, y + 4, width - 8, height - 8)
+    g.fillStyle(0x1f352b, 0.28).fillRect(x + 3, y + 6, width, height)
     this.root.add(g)
+    const texture = this.scene.textures.get('battle-scroll')
+    const source = texture.getSourceImage()
+    const sx = [0, 90, source.width - 90, source.width]
+    const sy = [0, 110, source.height - 110, source.height]
+    const dx = [x, x + 12, x + width - 12, x + width]
+    const dy = [y, y + 20, y + height - 20, y + height]
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        const key = `paper-${row}-${col}`
+        if (!texture.has(key))
+          texture.add(key, 0, sx[col]!, sy[row]!, sx[col + 1]! - sx[col]!, sy[row + 1]! - sy[row]!)
+        const image = this.scene.add
+          .image(dx[col]!, dy[row]!, 'battle-scroll', key)
+          .setOrigin(0)
+          .setDisplaySize(dx[col + 1]! - dx[col]!, dy[row + 1]! - dy[row]!)
+          .setAlpha(alpha)
+        this.root.add(image)
+      }
+    }
   }
   private button(
     x: number,
@@ -127,10 +142,13 @@ export class BattleHud {
     const tab = activeTab || variant === 'tab'
     const icon = variant === 'icon'
     const dark = activeTab || variant === 'green' || variant === 'red'
-    const fill = variant === 'red' ? 0x8b3828 : dark ? 0x354f43 : tab ? 0xe9d7af : 0xe6d0a4
+    const fill = variant === 'red' ? 0x873c2e : dark ? 0x354f43 : tab ? 0xe9d7af : 0xf8ecc6
     const bg = this.scene.add.rectangle(x, y, width, height, fill).setOrigin(0).setName(command)
     if (icon) bg.setFillStyle(fill, 0)
-    else bg.setStrokeStyle(1, GOLD, tab && !activeTab ? 0.55 : 1)
+    else {
+      if (variant === 'paper') bg.setFillStyle(fill, 0.2)
+      bg.setStrokeStyle(1, GOLD, tab && !activeTab ? 0.55 : 1)
+    }
     this.root.add(bg)
     if (!icon && (activeTab || !tab)) {
       const frame = this.scene.add.graphics()
@@ -151,9 +169,12 @@ export class BattleHud {
     bg.setInteractive({ useHandCursor: enabled })
     bg.on('pointerover', () => {
       if (enabled)
-        bg.setFillStyle(variant === 'red' ? 0xa45336 : dark ? 0x496355 : 0xf0deba, icon ? 0.7 : 1)
+        bg.setFillStyle(
+          variant === 'red' ? 0xa04a37 : dark ? 0x496355 : 0xa14c35,
+          icon ? 0.7 : variant === 'paper' ? 0.3 : 1
+        )
     })
-    bg.on('pointerout', () => bg.setFillStyle(fill, icon ? 0 : 1))
+    bg.on('pointerout', () => bg.setFillStyle(fill, icon ? 0 : variant === 'paper' ? 0.2 : 1))
     bg.on(
       'pointerdown',
       (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
@@ -289,17 +310,56 @@ export class BattleHud {
     const { width: w } = this.scene.scale
     const draft = m.draft
     if (draft.kind === 'idle') return
+    const rowHeight = Math.min(42, Math.floor((bottom - 56) / 5))
+    const mainHeight = rowHeight * 5 + 40
+    const mainWidth = 152
+    const submenuWidth = Math.min(310, Math.max(180, w - mainWidth - 40))
+    const cascading = draft.kind === 'cast-pick-skill'
+    const initialX = this.menuX(m.anchor.x, mainWidth)
+    const opensRight =
+      initialX + mainWidth + 4 + submenuWidth <= w - 8 || initialX < submenuWidth + 12
+    const mainX = cascading
+      ? Phaser.Math.Clamp(
+          initialX,
+          opensRight ? 8 : submenuWidth + 12,
+          opensRight ? w - mainWidth - submenuWidth - 12 : w - mainWidth - 8
+        )
+      : initialX
+    const mainY = Math.max(7, Math.min(bottom - mainHeight - 7, m.anchor.y - 55))
+    if (draft.kind === 'unit' || cascading) {
+      this.panel(mainX, mainY, mainWidth, mainHeight)
+      const rows = [
+        ['攻击', 'attack'],
+        ['计谋', 'cast'],
+        ['休息', 'rest'],
+        ['情报', 'detail'],
+        ['取消', 'cancel'],
+      ]
+      rows.forEach(([label, command], i) =>
+        this.button(
+          mainX + 16,
+          mainY + 20 + i * rowHeight,
+          mainWidth - 32,
+          label!,
+          command!,
+          true,
+          undefined,
+          rowHeight - 2,
+          cascading && command === 'cast' ? 'red' : 'green'
+        )
+      )
+    }
     if (draft.kind === 'cast-pick-skill') {
       const choices = skillChoices(m.sdk, m.battle, draft)
-      const rows = Math.max(1, Math.min(6, Math.floor((bottom - 97) / 42)))
+      const rows = Math.max(1, Math.min(6, Math.floor((bottom - 134) / 42)))
       const pages = Math.max(1, Math.ceil(choices.length / rows))
       const page = Math.min(m.skillPage, pages - 1)
-      const ph = (rows + 1) * 42 + 35,
-        pw = Math.min(310, Math.floor((w - 64) / 2))
-      const x = this.menuX(m.anchor.x, pw),
+      const ph = rows * 42 + 118,
+        pw = submenuWidth
+      const x = opensRight ? mainX + mainWidth + 4 : mainX - submenuWidth - 4,
         y = Math.max(8, Math.min(bottom - ph - 8, m.anchor.y - 35))
       this.panel(x, y, pw, ph)
-      this.text(x + 14, y + 6, `计谋  ${page + 1}/${pages}`, 16)
+      this.text(x + 18, y + 20, `计谋  ${page + 1}/${pages}`, 16)
       choices.slice(page * rows, (page + 1) * rows).forEach((c, i) => {
         const suffix = c.enabled
           ? `计谋值 ${c.def.mp}`
@@ -307,75 +367,67 @@ export class BattleHud {
             ? reasonText(c.reason)
             : '无合适目标'
         this.button(
-          x + 8,
-          y + 32 + i * 42,
-          pw - 16,
+          x + 16,
+          y + 50 + i * 42,
+          pw - 32,
           `${c.def.name}  ·  ${suffix}`,
           'skill',
           c.enabled,
           c.def.id
         )
       })
-      if (!choices.length) this.text(x + 18, y + 50, '尚无可用计谋', 14)
-      const by = y + ph - 47
-      this.button(x + 8, by, (pw - 28) / 3, '上一页', 'skillPrev', page > 0, page)
+      if (!choices.length) this.text(x + 18, y + 65, '尚无可用计谋', 14)
+      const by = y + ph - 60
+      this.button(x + 16, by, (pw - 44) / 3, '上一页', 'skillPrev', page > 0, page)
       this.button(
-        x + 14 + (pw - 28) / 3,
+        x + 22 + (pw - 44) / 3,
         by,
-        (pw - 28) / 3,
+        (pw - 44) / 3,
         '下一页',
         'skillNext',
         page < pages - 1,
         page
       )
-      this.button(x + 20 + ((pw - 28) * 2) / 3, by, (pw - 28) / 3, '返回', 'back')
+      this.button(x + 28 + ((pw - 44) * 2) / 3, by, (pw - 44) / 3, '返回', 'back')
       return
     }
-    if (draft.kind !== 'unit') return
-    const rowHeight = Math.min(42, Math.floor((bottom - 26) / 5))
-    const ph = rowHeight * 5 + 10,
-      pw = 136
-    const x = this.menuX(m.anchor.x, pw)
-    const y = Math.max(7, Math.min(bottom - ph - 7, m.anchor.y - 55))
-    this.panel(x, y, pw, ph)
-    const rows = [
-      ['攻击', 'attack'],
-      ['计谋', 'cast'],
-      ['休息', 'rest'],
-      ['情报', 'detail'],
-      ['取消', 'cancel'],
-    ]
-    rows.forEach(([label, command], i) =>
-      this.button(
-        x + 7,
-        y + 6 + i * rowHeight,
-        pw - 14,
-        label!,
-        command!,
-        true,
-        undefined,
-        rowHeight - 2
-      )
-    )
   }
-  private scrim() {
+  private scrim(close = false) {
     const bg = this.scene.add
       .rectangle(0, 0, this.scene.scale.width, this.scene.scale.height, 0x29251c, 0.4)
       .setOrigin(0)
     bg.setInteractive()
-    bg.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) =>
-      e.stopPropagation()
+    bg.on(
+      'pointerdown',
+      (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation()
+        if (close) this.callbacks.command('close')
+      }
     )
     this.root.add(bg)
   }
   private modal(m: HudModel, compact: boolean) {
-    this.scrim()
+    this.scrim(true)
     const { width: w, height: h } = this.scene.scale
-    const pw = Math.min(660, w - 32),
-      ph = Math.min(490, h - 24),
-      x = (w - pw) / 2,
-      y = (h - ph) / 2
-    this.panel(x, y, pw, ph)
+    const outerWidth = Math.min(660, w - 32),
+      outerHeight = Math.min(490, h - 24),
+      outerX = (w - outerWidth) / 2,
+      outerY = (h - outerHeight) / 2
+    this.panel(outerX, outerY, outerWidth, outerHeight)
+    const surface = this.scene.add
+      .rectangle(outerX, outerY, outerWidth, outerHeight, 0, 0)
+      .setOrigin(0)
+      .setInteractive()
+    surface.on(
+      'pointerdown',
+      (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) =>
+        e.stopPropagation()
+    )
+    this.root.add(surface)
+    const x = outerX + 12,
+      y = outerY + 20,
+      pw = outerWidth - 24,
+      ph = outerHeight - 40
     const title = {
       overview: '两军战况',
       detail: '军情卷宗',
@@ -433,9 +485,9 @@ export class BattleHud {
         [`观看敌军：${m.settings.watchEnemy ? '开启' : '略过'}`, 'watchEnemy'],
       ]
       controls.forEach(([label, cmd], i) =>
-        this.button(x + 24, y + 65 + i * 45, pw - 48, label!, cmd!)
+        this.button(x + 24, y + 62 + i * 42, pw - 48, label!, cmd!, true, undefined, 38)
       )
-      this.button(x + 24, y + ph - 62, 132, '全军撤退', 'retreat')
+      this.button(x + 24, y + ph - 44, 132, '全军撤退', 'retreat', true, undefined, 40)
     } else if (m.modal === 'detail' && m.detailId !== null) {
       const u = b.units[m.detailId]!,
         o = m.game.officers[m.detailId]!,
