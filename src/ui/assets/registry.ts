@@ -11,12 +11,7 @@ import type { OfficerId } from '../../core'
  */
 
 // 已完成的头像 ID 区间；保留缺图空洞，新增文件不会自动改变注册名单。
-const PORTRAIT_RANGES = [
-  [1, 234],
-  [236, 245],
-  [250, 250],
-  [265, 266],
-] as const
+const PORTRAIT_RANGES = [[1, 295]] as const
 
 /** 正式水墨经营页的分层素材。 */
 export const SHANHE_ART = {
