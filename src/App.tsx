@@ -15,7 +15,7 @@ import { WorldMapProvider } from './ui/world/world-map-provider'
  * 否则→大地图屏。ForceLandscape 包裹当前屏 + 经营消息宿主；暂停态/战果 dialog 由对应屏自带。
  *
  * 战斗入场闸门：activeBattle 就位后并不立刻切到战斗屏，而是先把大地图当作背景、暂停推进——
- * 让月末非战斗报告逐条排空（暂停态），排空后挂载 Phaser，由场景绘制对阵提示并接受入场操作，
+ * 让月末非战斗报告逐条排空（暂停态），排空后挂载 Phaser，由场景播放对阵入场演出，
  * 避免战场地图无过渡突现。enteredSig 记录已入场的战斗签名（含年月），与当前战斗签名不符即重新提示。
  */
 export function App({ initialGame = null }: { initialGame?: Game | null }) {

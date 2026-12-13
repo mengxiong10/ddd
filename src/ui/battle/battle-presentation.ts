@@ -1,14 +1,7 @@
 import { type BattleState, type Game, type OfficerId } from '../../core'
 import { type ActDraft } from './act-draft'
 
-export type BattleModal =
-  | 'overview'
-  | 'detail'
-  | 'settings'
-  | 'retreat'
-  | 'end-day'
-  | 'intro'
-  | null
+export type BattleModal = 'overview' | 'detail' | 'settings' | 'retreat' | 'end-day' | null
 
 export function skillChoices(
   game: Game,

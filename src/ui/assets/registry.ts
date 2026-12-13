@@ -95,8 +95,8 @@ export const BATTLE_ART = {
   terrain: {
     plain: `${battleArtBase}plain.webp`,
     grass: `${battleArtBase}grass.webp`,
-    river: `${battleArtBase}river-tileset-47.png`,
-    mountain: `${battleArtBase}mountain-tileset-10.png`,
+    river: `${battleArtBase}river-tileset-47.webp`,
+    mountain: `${battleArtBase}mountain-tileset-10.webp`,
     forest: `${battleArtBase}forest-tileset.png`,
     city: `${battleArtBase}city.webp`,
     village: `${battleArtBase}village.webp`,

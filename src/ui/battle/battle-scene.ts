@@ -77,7 +77,12 @@ export function createBattleScene(
     private selected: OfficerId | null = null
     private tile: Position | null = null
     private menu = false
-    private modal: BattleModal = 'intro'
+    private modal: BattleModal = null
+    private modalBack: BattleModal = null
+    private rosterSide: 'player' | 'opponent' = 'player'
+    private detailId: OfficerId | null = null
+    private intro = false
+    private resuming = false
     private skillPage = 0
     private busy = false
     private skip = false
@@ -133,8 +138,10 @@ export function createBattleScene(
       this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => this.pointerUp(p, true))
       this.input.on(
         'wheel',
-        (_p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
-          if (!this.modal && !this.battle.outcome) this.zoom(wheelZoomFactor(dy))
+        (p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
+          if (this.modal === 'overview') this.hud.scrollRoster(p, dy)
+          else if (!this.intro && !this.modal && !this.battle.outcome)
+            this.zoom(wheelZoomFactor(dy))
         }
       )
       this.input.keyboard?.on('keydown-ESC', () => this.command('back'))
@@ -153,6 +160,7 @@ export function createBattleScene(
         this.pending.clear()
       })
       this.render()
+      void this.playIntro()
     }
     private layout(reset: boolean) {
       if (!this.loaded) return
@@ -189,14 +197,43 @@ export function createBattleScene(
       this.world.y =
         mapH < bottom ? (bottom - mapH) / 2 : Phaser.Math.Clamp(this.world.y, bottom - mapH, 0)
     }
-    private home() {
+    private commander(side: 'player' | 'opponent') {
+      const playerAttacks = this.battle.mode === 'attack'
       const id =
-        this.battle.mode === 'attack'
+        (side === 'player') === playerAttacks
           ? this.battle.attackerCommanderId
           : this.battle.defenderCommanderId
-      const u =
-        this.battle.units[id] ?? Object.values(this.battle.units).find((u) => u.side === 'player')!
-      this.focus(u.pos)
+      const commander = this.battle.units[id]
+      if (commander && commander.status !== 'dead') return commander
+      return Object.values(this.battle.units).find((u) => u.side === side && u.status !== 'dead')
+    }
+    private home() {
+      const unit = this.commander('player')
+      if (unit) this.focus(unit.pos)
+    }
+    private async playIntro() {
+      if (!this.settings.animations || this.battle.outcome) return
+      this.intro = true
+      this.busy = true
+      const both = [this.commander('opponent'), this.commander('player')]
+      const city = this.state.cities[this.battle.targetCityId]?.name ?? ''
+      const names = both.map((u) => u && this.state.officers[u.officerId]?.name).filter(Boolean)
+      this.notice = [`${city}之战`, names.join(' 对阵 ')].filter(Boolean).join('  ·  ')
+      if (both[0]) this.focus(both[0].pos)
+      this.renderHud()
+      await this.pause(680)
+      if (disposed) return
+      if (!this.skip && both[1]) {
+        const previous = { x: this.world.x, y: this.world.y }
+        this.focus(both[1].pos)
+        const destination = { x: this.world.x, y: this.world.y }
+        this.world.setPosition(previous.x, previous.y)
+        await this.motion(this.world, destination, 420)
+        await this.pause(350)
+      }
+      if (disposed) return
+      this.home()
+      this.finishPlayback()
     }
     private focus(p: Position) {
       const c = center(p)
@@ -217,13 +254,15 @@ export function createBattleScene(
       this.renderHud()
     }
     private pointerDown(p: Phaser.Input.Pointer) {
-      if (this.modal || this.battle.outcome || p.y < 0 || p.y >= this.hud.mapBottom) return
+      if (this.intro || this.modal || this.battle.outcome || p.y < 0 || p.y >= this.hud.mapBottom)
+        return
       this.down = { x: p.x, y: p.y }
       this.dragged = false
       this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
     }
     private pointerMove(p: Phaser.Input.Pointer) {
-      if (!this.down || !p.isDown || this.modal || this.battle.outcome) return
+      if (this.modal === 'overview') this.hud.moveRosterPointer(p)
+      if (!this.down || !p.isDown || this.intro || this.modal || this.battle.outcome) return
       const a = this.input.pointer1,
         b = this.input.pointer2
       if (a.isDown && b.isDown) {
@@ -243,6 +282,7 @@ export function createBattleScene(
       }
     }
     private pointerUp(p: Phaser.Input.Pointer, outside = false) {
+      if (this.modal === 'overview') this.hud.releaseRosterPointer(p, outside)
       const down = this.down
       const wasPinch = this.pinchDistance !== null
       this.pinchDistance = null
@@ -273,14 +313,15 @@ export function createBattleScene(
       this.pick(pos)
     }
     private pick(p: Position) {
-      this.tile = p
+      if (this.menu) return
       if (this.draft.kind === 'attack' || this.draft.kind === 'cast') {
         const action = actToBattleAction(this.draft, p)
         if (action) void this.execute(action)
         return
       }
       const u = sdk.query.unitAt(this.battle, p)
-      if (this.draft.kind === 'unit' && !this.menu) {
+      this.tile = p
+      if (this.draft.kind === 'unit') {
         const reach = sdk.query.reachableTiles(this.battle, this.draft.officerId)
         if (reach.some((q) => same(q, p))) {
           void this.previewMove(p)
@@ -316,8 +357,7 @@ export function createBattleScene(
       this.preview = to
       this.draft = { kind: 'unit', officerId: id, moveTo: to }
       this.menu = true
-      this.busy = false
-      this.render()
+      this.finishPlayback()
     }
     private cancel() {
       this.draft = { kind: 'idle' }
@@ -327,12 +367,14 @@ export function createBattleScene(
     }
     private command(c: string, value?: number) {
       if (c === 'skip') {
+        if (!this.busy) return
         this.skip = true
-        this.tweens.getTweens().forEach((t) => t.complete())
+        this.tweens.killAll()
+        this.effects.removeAll(true)
         for (const resolve of [...this.pending]) resolve()
         return
       }
-      if (c === 'home') {
+      if (c === 'home' && !this.modal && !this.intro && !this.battle.outcome) {
         this.cameraPanned = false
         this.home()
         this.renderHud()
@@ -340,12 +382,19 @@ export function createBattleScene(
       }
       if (this.busy) return
       if (this.battle.outcome) {
-        if (c === 'resume') dispatch({ type: 'resumeMonth' })
+        if (c === 'resume' && !this.resuming) {
+          this.resuming = true
+          const result = dispatch({ type: 'resumeMonth' })
+          if (!result.ok) {
+            this.resuming = false
+            this.tell(reasonText(result.reason!))
+          }
+        }
         return
       }
       switch (c) {
         case 'back':
-          if (this.modal) this.modal = null
+          if (this.modal) this.closeModal()
           else {
             this.draft = backDraft(this.draft)
             this.menu = this.draft.kind !== 'idle'
@@ -353,8 +402,7 @@ export function createBattleScene(
           }
           break
         case 'close':
-        case 'enter':
-          this.modal = null
+          this.closeModal()
           break
         case 'cancel':
           this.cancel()
@@ -378,10 +426,10 @@ export function createBattleScene(
           break
         }
         case 'skillPrev':
-          this.skillPage = Math.max(0, this.skillPage - 1)
+          this.skillPage = Math.max(0, (value ?? this.skillPage) - 1)
           break
         case 'skillNext':
-          this.skillPage++
+          this.skillPage = (value ?? this.skillPage) + 1
           break
         case 'rest': {
           const a = restAction(this.draft)
@@ -389,9 +437,23 @@ export function createBattleScene(
           break
         }
         case 'overview':
+          this.rosterSide = 'player'
+          this.hud.resetRosterScroll()
+          this.modal = c
+          break
+        case 'rosterPlayer':
+        case 'rosterEnemy':
+          this.rosterSide = c === 'rosterPlayer' ? 'player' : 'opponent'
+          break
+        case 'rosterDetail':
         case 'detail':
+          this.detailId = c === 'rosterDetail' ? (value ?? null) : this.selected
+          this.modalBack = this.modal
+          this.modal = 'detail'
+          break
         case 'settings':
         case 'retreat':
+          this.modalBack = this.modal
           this.modal = c
           break
         case 'endDay': {
@@ -421,6 +483,10 @@ export function createBattleScene(
       }
       if (!this.busy) this.render()
     }
+    private closeModal() {
+      this.modal = this.modalBack
+      this.modalBack = null
+    }
     private async execute(action: BattleAction) {
       handling = true
       const result = dispatch({ type: 'battle', action })
@@ -430,9 +496,11 @@ export function createBattleScene(
         return
       }
       const previewed = this.preview !== null && action.type === 'act'
+      this.noticeTimer?.remove()
       this.busy = true
       this.skip = false
       this.modal = null
+      this.modalBack = null
       this.menu = false
       this.notice = ''
       this.state = sdk.getSnapshot()
@@ -454,100 +522,153 @@ export function createBattleScene(
       }
       if (disposed) return
       this.battle = this.state.activeBattle!
+      if (action.type === 'endDay' && !this.cameraPanned) this.home()
+      this.finishPlayback()
+    }
+    private finishPlayback() {
+      this.intro = false
       this.busy = false
       this.skip = false
-      if (action.type === 'endDay' && !this.cameraPanned) this.home()
+      this.notice = ''
       this.effects.removeAll(true)
       this.render()
     }
     private async playStep(step: BattleStepEvent, previewed: boolean) {
-      const { action } = step
-      const actor = step.before.units[action.officerId]!
+      const { action, before, after } = step
+      const actor = before.units[action.officerId]!
+      this.battle = before
       const animate =
         this.settings.animations &&
         (actor.side === 'player' || this.settings.watchEnemy) &&
         !this.skip
-      this.battle = step.before
-      this.render()
-      if (animate && !this.cameraPanned) this.focus(action.moveTo ?? actor.pos)
-      if (previewed)
-        this.figures.get(actor.officerId)?.setPosition(...this.point(action.moveTo ?? actor.pos))
-      else await this.walk(actor.officerId, step.path, animate)
-      if (disposed) return
-      const term = action.terminal
+      if (!animate) {
+        this.battle = after
+        return
+      }
+
       const from = action.moveTo ?? actor.pos
+      const term = action.terminal
       const target = term.kind === 'rest' ? from : (term.target ?? from)
-      const actorName = this.state.officers[actor.officerId]?.name ?? ''
-      if (term.kind === 'rest') {
-        if (animate && !this.skip) {
-          this.float(from, '休息', '#526e79')
-          await this.pause(280)
+      const name = this.state.officers[actor.officerId]?.name ?? ''
+      this.notice = actor.side === 'player' ? `${name} 行动` : `敌军 · ${name} 行动`
+      if (!this.cameraPanned) this.focus(previewed ? from : actor.pos)
+      this.render()
+      if (previewed) this.figures.get(actor.officerId)?.setPosition(...this.point(from))
+      else await this.walk(actor.officerId, step.path, true)
+      if (disposed) return
+      if (!this.skip) {
+        if (!this.cameraPanned) {
+          this.focus({ x: (from.x + target.x) / 2, y: (from.y + target.y) / 2 })
         }
-      } else if (animate && !this.skip) {
-        const label = term.kind === 'cast' ? SKILL_DEFS[term.skillId]!.name : '攻击'
-        this.notice = `${actorName} · ${label}${term.kind === 'cast' ? (step.castSuccess ? ' · 计成' : ' · 未能奏效') : ''}`
-        this.renderHud()
-        if (term.kind === 'cast') await this.spell(from, target, term.skillId)
-        else
+        if (term.kind === 'rest') {
+          this.notice = `${name} · 休息`
+          this.renderHud()
+        } else if (term.kind === 'cast') {
+          const skill = SKILL_DEFS[term.skillId]!
+          this.notice = `${name} · ${skill.name}${step.castSuccess ? '' : '未能奏效'}`
+          this.renderHud()
+          if (step.castSuccess) await this.spell(from, target, term.skillId)
+        } else {
+          this.notice = `${name} · 攻击`
+          this.renderHud()
           await this.strike(
             from,
             target,
             sdk.query.effectiveTroopType(actor.officerId) === 'archer'
           )
+        }
       }
       if (disposed) return
-      this.battle = step.after
+      await this.playChanges(before, after, actor.officerId, target)
+      if (disposed) return
+      this.battle = after
       this.render()
-      if (animate && !this.skip) {
-        for (const after of Object.values(step.after.units)) {
-          const before = step.before.units[after.officerId]!
-          const delta = after.troops - before.troops
-          if (delta !== 0)
-            this.float(
-              after.pos,
-              `${delta > 0 ? '+' : ''}${delta}`,
-              delta > 0 ? '#496c57' : '#9e4938'
-            )
-          if (after.status !== before.status)
-            this.float(after.pos, BATTLE_STATUS_LABEL[after.status], '#9e4938', 26)
-          if (after.mp !== before.mp && after.officerId === actor.officerId)
-            this.float(
-              after.pos,
-              `MP ${after.mp - before.mp > 0 ? '+' : ''}${after.mp - before.mp}`,
-              '#526e79',
-              43
-            )
-          if (after.level > before.level)
-            this.float(after.pos, `升至 ${after.level} 级`, '#9b742d', 62)
-          else if (after.experience > before.experience)
-            this.float(after.pos, `经验 +${after.experience - before.experience}`, '#9b742d', 62)
+    }
+    private async playChanges(
+      before: BattleState,
+      after: BattleState,
+      actorId?: OfficerId,
+      target?: Position
+    ) {
+      if (this.skip) return
+      const units = Object.values(after.units)
+      let showNumbers = false
+      for (const u of units) {
+        const prior = before.units[u.officerId]!
+        const delta = u.troops - prior.troops
+        if (delta) {
+          this.float(
+            u.pos,
+            `${delta > 0 ? '+' : ''}${delta}`,
+            delta > 0 ? '#496c57' : '#9e4938',
+            0,
+            440
+          )
+          showNumbers = true
         }
-        if (term.kind === 'cast' && !step.castSuccess) this.float(target, '未能奏效', '#9e4938')
-        if (step.after.weather !== step.before.weather)
-          this.notice = `天气转为${WEATHER_LABEL[step.after.weather]}`
-        if (step.after.intelRevealDay !== step.before.intelRevealDay)
-          this.notice = `谍报：敌军粮草 ${step.after.opponentProvisions}`
-        const foodDelta = step.after.opponentProvisions - step.before.opponentProvisions
-        if (foodDelta) this.float(target, `敌军粮草 ${foodDelta}`, '#9e4938', 82)
-        this.renderHud()
-        await this.pause(600)
+        const mp = u.mp - prior.mp
+        if (u.officerId === actorId && mp) {
+          this.float(u.pos, `计谋值 ${mp > 0 ? '+' : ''}${mp}`, '#526e79', delta ? 26 : 0, 440)
+          showNumbers = true
+        }
       }
-      this.notice = ''
+      if (target) {
+        const food = [
+          ['我军', before.playerProvisions - after.playerProvisions],
+          ['敌军', before.opponentProvisions - after.opponentProvisions],
+        ] as const
+        for (const [i, [side, lost]] of food.entries()) {
+          if (lost <= 0) continue
+          this.float(target, `${side}粮 -${lost}`, '#9e4938', 36 + i * 23, 440)
+          showNumbers = true
+        }
+      }
+      if (showNumbers) await this.pause(440)
+      if (disposed || this.skip) return
+
+      const animations: Promise<void>[] = []
+      for (const u of units) {
+        const prior = before.units[u.officerId]!
+        if (u.status !== prior.status) {
+          const status = u.status === 'normal' ? '恢复正常' : BATTLE_STATUS_LABEL[u.status]
+          this.float(u.pos, status, u.status === 'normal' ? '#526e79' : '#9e4938', 8, 390)
+          const figure = this.figures.get(u.officerId)
+          if (u.status === 'dead' && figure)
+            animations.push(this.motion(figure, { alpha: 0, y: figure.y + 10 }, 360))
+        }
+        if (u.level > prior.level) this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 26, 390)
+        else if (u.experience > prior.experience)
+          this.float(u.pos, `经验 +${u.experience - prior.experience}`, '#8b662b', 26, 390)
+      }
+      const weather = before.weather !== after.weather && actorId !== undefined
+      const revealed =
+        before.intelRevealDay !== after.intelRevealDay &&
+        after.intelRevealDay === after.day &&
+        actorId !== undefined
+      if (weather) this.notice = `天气转为${WEATHER_LABEL[after.weather]}`
+      if (revealed) this.notice = `谍报 · 敌军粮草 ${after.opponentProvisions}`
+      if (weather || revealed) this.renderHud()
+      const changed = units.some((u) => {
+        const prior = before.units[u.officerId]!
+        return u.status !== prior.status || u.level > prior.level || u.experience > prior.experience
+      })
+      if (changed || weather || revealed || (!showNumbers && actorId !== undefined))
+        animations.push(this.pause(390))
+      await Promise.all(animations)
     }
     private async playDay(step: BattleDayEvent) {
-      this.battle = step.after
-      this.render()
+      const { before, after } = step
       if (!this.settings.animations || this.skip) return
-      this.notice = `第 ${step.after.day} 日 · ${WEATHER_LABEL[step.after.weather]}  我军耗粮 ${step.before.playerProvisions - step.after.playerProvisions}`
+      this.battle = before
+      this.notice = `我军耗粮 ${before.playerProvisions - after.playerProvisions}`
+      this.render()
+      await this.pause(370)
+      if (disposed || this.skip) return
+      this.notice = `第 ${after.day} 日 · ${WEATHER_LABEL[after.weather]}`
       this.renderHud()
-      for (const u of Object.values(step.after.units)) {
-        const before = step.before.units[u.officerId]!
-        if (u.status !== before.status) this.float(u.pos, BATTLE_STATUS_LABEL[u.status], '#9e4938')
-        if (u.troops < before.troops)
-          this.float(u.pos, `${u.troops - before.troops}`, '#9e4938', 27)
-      }
-      await this.pause(700)
-      this.notice = ''
+      await this.pause(450)
+      if (disposed || this.skip) return
+      await this.playChanges(before, after)
     }
     private point(p: Position): [number, number] {
       const c = center(p)
@@ -581,8 +702,9 @@ export function createBattleScene(
           image.setFlipX(this.facings.get(id) ?? image.flipX)
           await this.motion(figure, { x: p.x, y: p.y }, this.settings.fast ? 55 : 110)
         }
+        if (this.skip && !disposed) figure.setPosition(...this.point(path[path.length - 1]!))
       } finally {
-        bob.stop()
+        if (!bob.isDestroyed()) bob.stop()
         if (image.scene) image.setY(baseY)
       }
     }
@@ -607,6 +729,7 @@ export function createBattleScene(
           await this.motion(actor, { x: a.x + (dx / length) * 14, y: a.y + (dy / length) * 14 }, 95)
           await this.motion(actor, { x: a.x, y: a.y }, 95)
         }
+        if (disposed || this.skip) return
         const slash = this.add
           .text(b.x, b.y - 12, '╱', { fontSize: 62, color: '#9e4938', fontFamily: 'serif' })
           .setOrigin(0.5)
@@ -614,6 +737,7 @@ export function createBattleScene(
         await this.motion(slash, { alpha: 0, scaleX: 1.4, scaleY: 1.4 }, 260)
         slash.destroy()
       }
+      if (disposed || this.skip) return
       const ring = this.add.circle(b.x, b.y, 10).setStrokeStyle(3, RED, 0.8)
       this.effects.add(ring)
       await this.motion(ring, { scaleX: 2.8, scaleY: 2.8, alpha: 0 }, 180)
@@ -631,16 +755,15 @@ export function createBattleScene(
       const color = colors[family],
         a = center(from),
         b = center(to)
-      this.float(from, SKILL_DEFS[id]!.name, '#6e4e30', 36)
       if (!same(from, to)) {
         const orb = this.add.circle(a.x, a.y, 8, color, 0.8)
         this.effects.add(orb)
         await this.motion(orb, { x: b.x, y: b.y }, 210)
         orb.destroy()
       }
+      if (disposed || this.skip) return
       const ring = this.add.circle(b.x, b.y, 9, color, 0.25).setStrokeStyle(2, color)
       this.effects.add(ring)
-      if (family === 'seal') this.float(to, '封', '#9e4938', 12)
       await this.motion(
         ring,
         { scaleX: family === 'wind' ? 5 : 3.5, scaleY: family === 'water' ? 2 : 3.5, alpha: 0 },
@@ -648,7 +771,7 @@ export function createBattleScene(
       )
       ring.destroy()
     }
-    private float(p: Position, message: string, color: string, offset = 0) {
+    private float(p: Position, message: string, color: string, offset = 0, duration = 440) {
       const c = center(p)
       const text = this.add
         .text(c.x, c.y - 25 - offset, message, {
@@ -665,7 +788,7 @@ export function createBattleScene(
         targets: text,
         y: text.y - 32,
         alpha: 0,
-        duration: 1100,
+        duration: this.settings.fast ? duration * 0.65 : duration,
         onComplete: () => text.destroy(),
       })
     }
@@ -682,7 +805,7 @@ export function createBattleScene(
       })
     }
     private motion(target: object, props: Record<string, number>, ms: number) {
-      if (disposed) return Promise.resolve()
+      if (disposed || this.skip) return Promise.resolve()
       return new Promise<void>((resolve) => {
         const done = () => {
           this.pending.delete(done)
@@ -692,7 +815,7 @@ export function createBattleScene(
         this.tweens.add({
           targets: target,
           ...props,
-          duration: this.skip ? 0 : ms,
+          duration: ms,
           ease: 'Sine.easeInOut',
           onComplete: done,
         })
@@ -809,7 +932,7 @@ export function createBattleScene(
           u.officerId === this.battle.attackerCommanderId ||
           u.officerId === this.battle.defenderCommanderId
         const label = this.add
-          .text(0, 33, `${commander ? '◆' : ''}${name} ${u.troops}`, {
+          .text(0, 33, `${commander ? '◆' : ''}${name}`, {
             fontFamily: 'serif',
             fontSize: 13,
             color: '#35352c',
@@ -855,11 +978,13 @@ export function createBattleScene(
         game: this.state,
         battle: this.battle,
         draft: d,
-        selected: this.selected,
         tile: this.tile,
         menu: this.menu,
         modal: this.modal,
         skillPage: this.skillPage,
+        rosterSide: this.rosterSide,
+        detailId: this.detailId,
+        intro: this.intro,
         busy: this.busy,
         hint,
         notice: this.notice,

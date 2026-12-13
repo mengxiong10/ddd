@@ -5,8 +5,8 @@
     "plain": "plain.webp • approved warm ground",
     "grass": "grass.webp • short olive meadow",
     "forest": "forest-tileset.png • three transparent groves",
-    "mountain": "mountain-tileset-10.png • two isolated peaks, four linked ranges, four massifs",
-    "river": "river-tileset-47.png • 47 water-and-shore frames with eight-neighbor lookup",
+    "mountain": "mountain-tileset-10.webp • two isolated peaks, four linked ranges, four massifs",
+    "river": "river-tileset-47.webp • 47 water-and-shore frames with eight-neighbor lookup",
     "buildings": "city.webp, camp.webp, village.webp • one transparent tile each"
   },
   "buildingPrompts": {
