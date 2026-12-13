@@ -239,8 +239,6 @@ export class BattleHud {
       )
       this.text(18, contentTop + row + 3, '点选我军，选择落点', compact ? 12 : 15)
     }
-    this.button(w - 62, bottom - 102, 44, '＋', 'zoomIn')
-    this.button(w - 62, bottom - 56, 44, '－', 'zoomOut')
     this.button(14, bottom - 56, 74, '归阵', 'home')
     if (m.draft.kind !== 'idle' && !m.busy) this.button(96, bottom - 56, 74, '返回', 'back')
     if (m.menu && m.draft.kind !== 'idle' && !m.busy) this.actionMenu(m, bottom)

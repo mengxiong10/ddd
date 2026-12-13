@@ -15,6 +15,7 @@ import {
 import { BATTLE_ART, officerPortrait } from '../assets/registry'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
+import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
 import {
   actToBattleAction,
   restAction,
@@ -84,9 +85,10 @@ export function createBattleScene(
     private notice = ''
     private noticeTimer?: Phaser.Time.TimerEvent
     private settings = readSettings()
-    private down: { x: number; y: number; wx: number; wy: number } | null = null
+    private down: Position | null = null
     private dragged = false
-    private pinchDistance = 0
+    private pinchDistance: number | null = null
+    private cameraPanned = false
     private pending = new Set<() => void>()
     private maskShape!: Phaser.GameObjects.Graphics
     private baseScale = 0.5
@@ -128,18 +130,11 @@ export function createBattleScene(
       this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.pointerDown(p))
       this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.pointerMove(p))
       this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.pointerUp(p))
+      this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => this.pointerUp(p, true))
       this.input.on(
         'wheel',
-        (
-          p: Phaser.Input.Pointer,
-          _objects: unknown,
-          _dx: number,
-          dy: number,
-          _dz: number,
-          e: WheelEvent
-        ) => {
-          e.preventDefault()
-          if (!this.modal) this.zoom(dy > 0 ? 0.9 : 1.1, p.x, p.y)
+        (_p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
+          if (!this.modal && !this.battle.outcome) this.zoom(wheelZoomFactor(dy))
         }
       )
       this.input.keyboard?.on('keydown-ESC', () => this.command('back'))
@@ -165,13 +160,24 @@ export function createBattleScene(
       const height = this.hud.mapBottom
       this.maskShape.clear().fillStyle(0xffffff).fillRect(0, 0, width, height).setVisible(false)
       const relativeZoom = reset ? 1 : this.world.scaleX / this.baseScale
-      this.baseScale = Math.max(0.5, Math.min(width / (18 * TILE), height / (10 * TILE)))
-      this.world.setScale(Phaser.Math.Clamp(this.baseScale * relativeZoom, 0.25, 1.8))
+      const cover = this.coverScale()
+      const initialScale = Math.max(0.5, Math.min(width / (18 * TILE), height / (10 * TILE)))
+      this.baseScale = clampMapZoom(initialScale, cover)
+      this.world.setScale(clampMapZoom(this.baseScale * relativeZoom, cover))
       const selected = this.selected === null ? undefined : this.battle.units[this.selected]
       if (selected) this.focus(this.preview ?? selected.pos)
       else this.home()
       this.clampView()
       this.renderHud()
+    }
+    private coverScale() {
+      const map = this.state.battleMaps[this.battle.mapId]!
+      return mapCoverScale(
+        this.scale.width,
+        this.hud.mapBottom,
+        map.width * TILE,
+        map.height * TILE
+      )
     }
     private clampView() {
       const map = this.state.battleMaps[this.battle.mapId]!
@@ -198,9 +204,12 @@ export function createBattleScene(
       this.world.y = this.hud.mapBottom / 2 - c.y * this.world.scaleY
       this.clampView()
     }
-    private zoom(factor: number, x = this.scale.width / 2, y = this.hud.mapBottom / 2) {
-      const scale = Phaser.Math.Clamp(this.world.scaleX * factor, 0.25, 1.8)
+    private zoom(factor: number) {
+      const scale = clampMapZoom(this.world.scaleX * factor, this.coverScale())
+      if (scale === this.world.scaleX) return
       const ratio = scale / this.world.scaleX
+      const x = this.scale.width / 2,
+        y = this.hud.mapBottom / 2
       this.world.x = x - (x - this.world.x) * ratio
       this.world.y = y - (y - this.world.y) * ratio
       this.world.setScale(scale)
@@ -209,48 +218,50 @@ export function createBattleScene(
     }
     private pointerDown(p: Phaser.Input.Pointer) {
       if (this.modal || this.battle.outcome || p.y < 0 || p.y >= this.hud.mapBottom) return
-      this.down = { x: p.x, y: p.y, wx: this.world.x, wy: this.world.y }
+      this.down = { x: p.x, y: p.y }
       this.dragged = false
-      const pointers = this.input.manager.pointers.filter((p) => p.isDown)
-      if (pointers.length >= 2) {
-        this.pinchDistance = Phaser.Math.Distance.Between(
-          pointers[0]!.x,
-          pointers[0]!.y,
-          pointers[1]!.x,
-          pointers[1]!.y
-        )
-        this.dragged = true
-      }
+      this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
     }
     private pointerMove(p: Phaser.Input.Pointer) {
-      const pointers = this.input.manager.pointers.filter((p) => p.isDown)
-      if (pointers.length >= 2 && this.down) {
-        const a = pointers[0]!,
-          b = pointers[1]!,
-          distance = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y)
-        if (this.pinchDistance > 0)
-          this.zoom(distance / this.pinchDistance, (a.x + b.x) / 2, (a.y + b.y) / 2)
+      if (!this.down || !p.isDown || this.modal || this.battle.outcome) return
+      const a = this.input.pointer1,
+        b = this.input.pointer2
+      if (a.isDown && b.isDown) {
+        const distance = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y)
+        if (this.pinchDistance && distance > 0) this.zoom(distance / this.pinchDistance)
         this.pinchDistance = distance
-        this.dragged = true
         return
       }
-      if (!this.down || !p.isDown || this.pinchDistance) return
-      const dx = p.x - this.down.x,
-        dy = p.y - this.down.y
-      if (Math.hypot(dx, dy) > 7) this.dragged = true
+      if (this.pinchDistance !== null) return
+      if (Math.hypot(p.x - this.down.x, p.y - this.down.y) > 8) this.dragged = true
       if (this.dragged) {
-        this.world.x = this.down.wx + dx
-        this.world.y = this.down.wy + dy
+        this.cameraPanned = true
+        this.world.x += p.x - p.prevPosition.x
+        this.world.y += p.y - p.prevPosition.y
         this.clampView()
         this.renderHud()
       }
     }
-    private pointerUp(p: Phaser.Input.Pointer) {
+    private pointerUp(p: Phaser.Input.Pointer, outside = false) {
       const down = this.down
+      const wasPinch = this.pinchDistance !== null
+      this.pinchDistance = null
+      const remaining = [this.input.pointer1, this.input.pointer2].find((pointer) => pointer.isDown)
+      if (wasPinch && remaining) {
+        this.down = { x: remaining.x, y: remaining.y }
+        this.dragged = true
+        return
+      }
       this.down = null
-      const wasPinch = this.pinchDistance > 0
-      if (!this.input.manager.pointers.some((p) => p.isDown)) this.pinchDistance = 0
-      if (!down || this.dragged || wasPinch || this.busy || this.modal || this.battle.outcome)
+      if (
+        outside ||
+        !down ||
+        this.dragged ||
+        wasPinch ||
+        this.busy ||
+        this.modal ||
+        this.battle.outcome
+      )
         return
       if (p.y < 0 || p.y >= this.hud.mapBottom) return
       const pos = {
@@ -321,11 +332,8 @@ export function createBattleScene(
         for (const resolve of [...this.pending]) resolve()
         return
       }
-      if (c === 'zoomIn' || c === 'zoomOut') {
-        this.zoom(c === 'zoomIn' ? 1.2 : 1 / 1.2)
-        return
-      }
       if (c === 'home') {
+        this.cameraPanned = false
         this.home()
         this.renderHud()
         return
@@ -448,7 +456,7 @@ export function createBattleScene(
       this.battle = this.state.activeBattle!
       this.busy = false
       this.skip = false
-      if (action.type === 'endDay') this.home()
+      if (action.type === 'endDay' && !this.cameraPanned) this.home()
       this.effects.removeAll(true)
       this.render()
     }
@@ -461,7 +469,7 @@ export function createBattleScene(
         !this.skip
       this.battle = step.before
       this.render()
-      if (animate) this.focus(action.moveTo ?? actor.pos)
+      if (animate && !this.cameraPanned) this.focus(action.moveTo ?? actor.pos)
       if (previewed)
         this.figures.get(actor.officerId)?.setPosition(...this.point(action.moveTo ?? actor.pos))
       else await this.walk(actor.officerId, step.path, animate)

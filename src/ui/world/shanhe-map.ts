@@ -3,6 +3,7 @@ import type { City, CityId, GameState } from '../../core'
 import type { MenuPoint } from './city-menu-layout'
 import { SHANHE_ART, decodedWorldImage } from '../assets/registry'
 import cityFrames from '../assets/city-frames.json'
+import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
 import {
   WORLD_WIDTH as WIDTH,
   WORLD_HEIGHT as HEIGHT,
@@ -159,7 +160,7 @@ export function createShanheMap(
         'wheel',
         (_pointer: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
           callbacks.dismiss()
-          this.zoom(this.cameras.main.zoom * Math.exp(-dy * 0.001))
+          this.zoom(this.cameras.main.zoom * wheelZoomFactor(dy))
         }
       )
       ready = true
@@ -174,7 +175,7 @@ export function createShanheMap(
 
     resetView(overview = false) {
       const camera = this.cameras.main
-      const cover = Math.max(this.scale.width / WIDTH, this.scale.height / HEIGHT)
+      const cover = mapCoverScale(this.scale.width, this.scale.height, WIDTH, HEIGHT)
       const selected =
         model.selectedCityId === null ? null : model.game.cities[model.selectedCityId]
       const focus = selected ? position(selected.x, selected.y) : { x: WIDTH / 2, y: HEIGHT / 2 }
@@ -186,9 +187,8 @@ export function createShanheMap(
     }
 
     private zoom(value: number) {
-      const min = Math.max(this.scale.width / WIDTH, this.scale.height / HEIGHT)
-      const max = Math.max(this.scale.width / WIDTH, this.scale.height / HEIGHT) * 2.8
-      this.cameras.main.setZoom(Phaser.Math.Clamp(value, min, max))
+      const cover = mapCoverScale(this.scale.width, this.scale.height, WIDTH, HEIGHT)
+      this.cameras.main.setZoom(clampMapZoom(value, cover))
       this.cameras.main.preRender()
       this.paint()
     }
@@ -269,7 +269,7 @@ export function createShanheMap(
     }
 
     private compactOverview() {
-      const cover = Math.max(this.scale.width / WIDTH, this.scale.height / HEIGHT)
+      const cover = mapCoverScale(this.scale.width, this.scale.height, WIDTH, HEIGHT)
       return this.scale.width < 1000 && this.cameras.main.zoom <= cover * 1.15
     }
 
