@@ -77,7 +77,6 @@ export function NewGameScreen({
   )
   const scenario = SCENARIOS.find((s) => s.id === scenarioId)
   const lord = lords.find((candidate) => candidate.id === lordId)
-  const portrait = lord ? officerPortrait(lord.id) : null
   const mapModel = useMemo<ShanheMapModel | null>(() => {
     if (!preview || !lord) return null
     return {
@@ -263,7 +262,10 @@ export function NewGameScreen({
                       }}
                     >
                       <LordEmblem id={candidate.id} name={candidate.name} />
-                      <span>{candidate.name}</span>
+                      <span className="opening-lord-sign-name">{candidate.name}</span>
+                      <span className="opening-lord-counts">
+                        {candidate.cityCount} 城 · {candidate.officerCount} 将
+                      </span>
                       {candidate.id === lord.id ? (
                         <Check aria-hidden="true" size={16} />
                       ) : (
@@ -277,43 +279,11 @@ export function NewGameScreen({
                   再点已选君主，即可启程
                 </p>
               </nav>
-              <div className="opening-lord-stage" key={lord.id}>
-                <span className="opening-lord-watermark" aria-hidden="true">
-                  {lordSurname(lord.name)}
-                </span>
-                <img
-                  className={`opening-lord-portrait${portrait ? '' : ' is-silhouette'}`}
-                  src={portrait ?? OPENING_ART.silhouette}
-                  alt=""
-                />
-                <div className="opening-lord-name">
-                  <span className="opening-lord-kicker">乱世群雄</span>
-                  <h2>{lord.name}</h2>
-                  <span className="opening-seal" aria-hidden="true">
-                    主公
-                  </span>
-                </div>
-                <div className="opening-lord-record">
-                  <p>
-                    {scenario?.startYear}年 · {scenario?.name}
-                  </p>
-                  <dl>
-                    <div>
-                      <dt>城池</dt>
-                      <dd>{lord.cityCount}</dd>
-                    </div>
-                    <div>
-                      <dt>武将</dt>
-                      <dd>{lord.officerCount}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
               <div className="opening-lord-domain">
                 <div className="opening-domain-title">
                   <span>势力分布</span>
                   <small>
-                    {lord.name} · {lord.cityCount} 城
+                    {scenario?.startYear}年 · {scenario?.name}
                   </small>
                 </div>
                 <div className="opening-domain-map">

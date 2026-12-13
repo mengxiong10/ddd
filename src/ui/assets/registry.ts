@@ -67,7 +67,6 @@ export const OPENING_ART = {
   cover: `${selectedArtBase}opening/cover.webp`,
   background: `${selectedArtBase}opening/selection-background.webp`,
   scroll: `${selectedArtBase}opening/scroll.webp`,
-  silhouette: `${selectedArtBase}opening/lord-silhouette.webp`,
   lordMap: `${selectedArtBase}opening/lord-map.webp`,
   periods: {
     'period-1': `${selectedArtBase}opening/period-1.webp`,
