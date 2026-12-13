@@ -2,6 +2,8 @@
 
 状态：done。用户实施授权覆盖已批准计划；接口最小、依赖方向与既有反馈通道一致，质量自检通过。
 
+地图点击触发下令时，消息层忽略同一次操作随后产生的 click；消息出现后新开始的点击仍可提前关闭，避免出征提示刚出现就消失。
+
 ## 方案与接口
 
 - `feedbackMessages(item, game): readonly FeedbackMessage[]`：UI 将一条结构化反馈映射成零至多条消息（text、speaker、duration）；战斗继续复用 `reasonText`。

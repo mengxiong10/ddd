@@ -55,15 +55,15 @@ describe('command-draft', () => {
     ).toEqual([3])
   })
 
-  it('campaign 收集名单+目标城+粮草后成 Action', () => {
+  it('campaign 收集名单、粮草后，选城即成 Action', () => {
     let d = advanceDraft(startCommand('campaign'), {
       slot: 'campaign-members',
       officerIds: [1, 2],
     })
     expect(draftToAction(d)).toBeNull()
-    d = advanceDraft(d, { slot: 'target-city', targetCityId: 9 })
-    expect(draftToAction(d)).toBeNull()
     d = advanceDraft(d, { slot: 'provisions', provisions: 500 })
+    expect(draftToAction(d)).toBeNull()
+    d = advanceDraft(d, { slot: 'target-city', targetCityId: 9 })
     expect(draftToAction(d)).toEqual({
       type: 'campaign',
       officerIds: [1, 2],
@@ -87,8 +87,9 @@ describe('水墨地图多阶段目标选择', () => {
       slot: 'campaign-members',
       officerIds: [1, 2],
     })
-    draft = advanceDraft(draft, { slot: 'target-city', targetCityId: 9 })
     draft = advanceDraft(draft, { slot: 'provisions', provisions: 500 })
+    draft = advanceDraft(draft, { slot: 'target-city', targetCityId: 9 })
+    expect(stepBack(draft)).toMatchObject({ awaiting: 'provisions', provisions: 500 })
     const back = stepBack(stepBack(draft))
     expect(back).toEqual({
       kind: 'collect',
@@ -107,25 +108,24 @@ describe('水墨地图多阶段目标选择', () => {
     })
   })
 
-  it('出征用最小粮草校验目标，选城后仍等待真实粮草且不修改原草稿', () => {
-    const draft = advanceDraft(startCommand('campaign'), {
+  it('出征用已选粮草校验目标，选城后可立即派发', () => {
+    let draft = advanceDraft(startCommand('campaign'), {
       slot: 'campaign-members',
       officerIds: [1, 2],
     })
+    draft = advanceDraft(draft, { slot: 'provisions', provisions: 200 })
     const probes: unknown[] = []
     const targets = validTargetCityIds(draft, [1, 2, 3], (action) => {
       probes.push(action)
       return {
-        ok: action.type === 'campaign' && action.targetCityId === 3 && action.provisions === 1,
+        ok: action.type === 'campaign' && action.targetCityId === 3 && action.provisions === 200,
       }
     })
     expect(targets).toEqual([3])
     expect(probes).toHaveLength(3)
     expect(draftToAction(draft)).toBeNull()
     const next = advanceDraft(draft, { slot: 'target-city', targetCityId: 3 })
-    expect(next.kind === 'collect' && next.awaiting).toBe('provisions')
-    expect(draftToAction(next)).toBeNull()
-    expect(draftToAction(advanceDraft(next, { slot: 'provisions', provisions: 200 }))).toEqual({
+    expect(draftToAction(next)).toEqual({
       type: 'campaign',
       officerIds: [1, 2],
       targetCityId: 3,

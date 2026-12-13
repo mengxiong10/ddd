@@ -38,16 +38,23 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
       event.preventDefault()
       event.stopImmediatePropagation()
     }
+    let pressedOnMessage = false
+    const pointerdown = (event: PointerEvent) => {
+      pressedOnMessage = true
+      block(event)
+    }
     const click = (event: MouseEvent) => {
       block(event)
-      advance()
+      // 打开消息的同一次地图点击可能在消息挂载后才触发 click，不应立即关闭消息。
+      if (pressedOnMessage || event.detail === 0) advance()
+      pressedOnMessage = false
     }
     const key = (event: KeyboardEvent) => {
       block(event)
       if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) advance()
     }
     // 在 window 捕获阶段阻断 Phaser、菜单、表单及强制弹窗的底层输入。
-    window.addEventListener('pointerdown', block, true)
+    window.addEventListener('pointerdown', pointerdown, true)
     window.addEventListener('pointerup', block, true)
     window.addEventListener('click', click, true)
     window.addEventListener('keydown', key, true)
@@ -56,7 +63,7 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
     window.addEventListener('touchmove', block, { capture: true, passive: false })
     return () => {
       window.clearTimeout(timer)
-      window.removeEventListener('pointerdown', block, true)
+      window.removeEventListener('pointerdown', pointerdown, true)
       window.removeEventListener('pointerup', block, true)
       window.removeEventListener('click', click, true)
       window.removeEventListener('keydown', key, true)

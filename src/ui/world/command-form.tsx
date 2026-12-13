@@ -162,7 +162,7 @@ export function CommandForm({
           />
         )}
         {draft.awaiting === 'provisions' && (
-          <AmountInput draft={draft} fire={fire} max={city.food} min={1} />
+          <AmountInput draft={draft} fire={fire} onDraft={onDraft} max={city.food} min={1} />
         )}
       </div>
     </>
@@ -354,12 +354,14 @@ function ItemList({
 function AmountInput({
   draft,
   fire,
+  onDraft,
   max: initialMax,
   min,
   sellMax = 0,
 }: {
   readonly draft: Extract<CommandDraft, { kind: 'collect' }>
   readonly fire: (a: Action) => void
+  readonly onDraft?: (d: CommandDraft) => void
   readonly max: number
   readonly min: number
   readonly sellMax?: number
@@ -367,7 +369,7 @@ function AmountInput({
   const trading = draft.awaiting === 'trade-args'
   const provisions = draft.awaiting === 'provisions'
   const [mode, setMode] = useState<'buy' | 'sell'>('buy')
-  const [n, setN] = useState(trading ? '0' : String(initialMax))
+  const [n, setN] = useState(trading ? '0' : String(draft.provisions ?? initialMax))
   const max = trading && mode === 'sell' ? sellMax : initialMax
   const clamped = clampAmount(n, min, max)
   const input = trading
@@ -416,10 +418,15 @@ function AmountInput({
           onValueChange={setN}
           {...(trading ? { inputClassName: 'w-28' } : {})}
         />
-        <SubmitAction action={action} fire={fire}>
-          {provisions ? '出征（' : '执行（'}
-          {clamped}）
-        </SubmitAction>
+        {provisions ? (
+          <Button size="sm" onClick={() => onDraft?.(advanceDraft(draft, input))}>
+            确定粮草（{clamped}）
+          </Button>
+        ) : (
+          <SubmitAction action={action} fire={fire}>
+            执行（{clamped}）
+          </SubmitAction>
+        )}
       </div>
     </div>
   )

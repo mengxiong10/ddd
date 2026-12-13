@@ -147,7 +147,9 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     const result = dispatch(action)
     if (result.ok) {
       if (action.type === 'scout') setScoutedCityId(action.targetCityId)
-      setDraft(startCommand(action.type as CommandKind))
+      setDraft(
+        action.type === 'campaign' ? { kind: 'idle' } : startCommand(action.type as CommandKind)
+      )
       setMenuOpen(false)
     }
   }

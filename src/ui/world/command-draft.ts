@@ -67,12 +67,7 @@ const COMMANDS = {
     ['executor', 'target-city', 'amount'],
     { fields: { amount: ['food', 'gold', 'troops'] }, probe: { food: 0, gold: 0, troops: 0 } },
   ],
-  campaign: [
-    '出征',
-    'military',
-    ['campaign-members', 'target-city', 'provisions'],
-    { probe: { provisions: 1 } },
-  ],
+  campaign: ['出征', 'military', ['campaign-members', 'provisions', 'target-city']],
   reward: ['赏赐', 'personnel', ['executor', 'item']],
   confiscate: ['没收', 'personnel', ['executor', 'item']],
   suborn: ['招降', 'personnel', ['executor', 'captive']],
