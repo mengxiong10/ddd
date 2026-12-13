@@ -95,6 +95,23 @@ export function WorldScreen() {
         draft.awaiting
       ))
   const panel = cityPanelLayout(anchor, viewport, widePanel ? 'wide' : 'compact')
+  const priorStep = draft.kind === 'collect' ? stepBack(draft) : null
+  const previousDraft =
+    priorStep?.kind === 'collect' && priorStep.awaiting === 'target-city'
+      ? stepBack(priorStep)
+      : priorStep
+  const stacked = draft.kind === 'collect' && !awaitingTarget && previousDraft?.kind === 'collect'
+  const previousWide =
+    previousDraft?.kind === 'collect' &&
+    ['executor', 'target-officer', 'captive', 'campaign-members', 'item'].includes(
+      previousDraft.awaiting
+    )
+  const previousPanel = cityPanelLayout(anchor, viewport, previousWide ? 'wide' : 'compact')
+  const earlierStep = previousDraft?.kind === 'collect' ? stepBack(previousDraft) : null
+  const previousStacked =
+    earlierStep?.kind === 'collect' &&
+    (earlierStep.awaiting !== 'target-city' || stepBack(earlierStep).kind === 'collect')
+  const previousOffset = previousStacked && viewport.height > 500 ? 24 : 0
   function closeOverlays() {
     setMenuOpen(false)
     setGroup(null)
@@ -107,6 +124,10 @@ export function WorldScreen() {
   }
   function dismissMap() {
     if (awaitingTarget) closeOverlays()
+    else cancel()
+  }
+  function dismissPaper() {
+    if (stacked) back()
     else cancel()
   }
   function fire(action: Action) {
@@ -179,9 +200,9 @@ export function WorldScreen() {
   }
   const formStyle: CSSProperties = {
     left: panel.x,
-    top: panel.y,
+    top: panel.y + (stacked && viewport.height > 500 ? 24 : 0),
     width: panel.width,
-    maxHeight: panel.maxHeight,
+    maxHeight: panel.maxHeight - (stacked && viewport.height > 500 ? 24 : 0),
   }
   const endCheck = canDispatch({ type: 'endMonth' })
 
@@ -218,6 +239,9 @@ export function WorldScreen() {
       <section className="shanhe-world" aria-label="经营地图与城池操作">
         <div className="shanhe-canvas" ref={host} />
         {!loaded && <WorldLoading failed={loadFailed} />}
+        {(details || scoutedCityId !== null || (draft.kind === 'collect' && !awaitingTarget)) && (
+          <div className="shanhe-paper-backdrop" onClick={dismissPaper} />
+        )}
         {menuOpen && city && (
           <>
             <section
@@ -326,6 +350,27 @@ export function WorldScreen() {
           <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
             <CityDetails key={city.id} cityId={city.id} />
           </FloatingPaper>
+        )}
+        {stacked && previousDraft?.kind === 'collect' && scoutedCityId === null && city && (
+          <div className="shanhe-previous-paper" inert>
+            <FloatingPaper
+              title={`${city.name} · ${COMMAND_LABEL[previousDraft.command]}`}
+              style={{
+                left: previousPanel.x,
+                top: previousPanel.y + previousOffset,
+                width: previousPanel.width,
+                maxHeight: previousPanel.maxHeight - previousOffset,
+              }}
+              onBack={back}
+            >
+              <CommandForm
+                cityId={city.id}
+                draft={previousDraft}
+                onDraft={setDraft}
+                onFire={fire}
+              />
+            </FloatingPaper>
+          </div>
         )}
         {draft.kind === 'collect' && !awaitingTarget && scoutedCityId === null && city && (
           <FloatingPaper

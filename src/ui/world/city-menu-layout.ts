@@ -33,18 +33,16 @@ export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport) {
   }
 }
 
-/** 选将/输入浮层保持靠近来源城；宽屏不强制跑到固定右侧。 */
+/** 卷宗居中并固定顶部；城池菜单仍独立按城池位置布局。 */
 export function cityPanelLayout(
-  anchor: MenuPoint,
+  _anchor: MenuPoint,
   viewport: MenuViewport,
   size: 'compact' | 'wide' = 'compact'
 ) {
-  const width = Math.min(size === 'wide' ? 820 : 380, Math.max(0, viewport.width - EDGE * 2))
-  const desiredX =
-    anchor.x + 24 + width <= viewport.width - EDGE ? anchor.x + 24 : anchor.x - 24 - width
+  const width = Math.min(size === 'wide' ? 740 : 380, Math.max(0, viewport.width - EDGE * 2))
   return {
     width,
-    x: Math.max(EDGE, Math.min(desiredX, viewport.width - width - EDGE)),
+    x: (viewport.width - width) / 2,
     y: EDGE,
     maxHeight: Math.max(0, viewport.height - EDGE * 2),
   }

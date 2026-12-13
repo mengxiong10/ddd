@@ -24,22 +24,25 @@ export function OfficerTable(props: OfficerTableProps) {
   if (!officers.length) return <p className="shanhe-empty">{props.emptyText ?? '暂无可选武将。'}</p>
   return (
     <div className="shanhe-roster" tabIndex={0} aria-label="武将名册">
-      <table className="shanhe-officer-table" aria-label="武将名册">
+      <table
+        className={`shanhe-officer-table${props.mode === 'multi' ? ' is-multi' : ''}`}
+        aria-label="武将名册"
+      >
         <colgroup>
           <col className="officer-name-col" />
-          <col />
-          <col />
+          <col className="officer-place-col" />
+          <col className="officer-place-col" />
           <col className="officer-stat-col" />
           <col className="officer-stat-col" />
           <col className="officer-stat-col" />
-          <col />
           <col className="officer-stat-col" />
+          <col className="officer-stat-col" />
+          <col className="officer-type-col" />
           <col />
-          <col className="officer-item-col" />
         </colgroup>
         <thead>
           <tr>
-            {['武将', '归属', '城市', '武', '智', '体力', '兵种', '忠诚', '兵力', '装备'].map(
+            {['武将', '归属', '城市', '武', '智', '体力', '忠诚', '兵力', '兵种', '装备'].map(
               (label) => (
                 <th key={label} scope="col">
                   {label}
@@ -104,9 +107,9 @@ export function OfficerTable(props: OfficerTableProps) {
                 <td>{eff.force}</td>
                 <td>{eff.intelligence}</td>
                 <td>{o.stamina}</td>
-                <td>{TROOP_LABEL[query.effectiveTroopType(o.id)]}</td>
                 <td>{query.officerLoyalty(o.id)}</td>
                 <td>{o.troops.toLocaleString()}</td>
+                <td>{TROOP_LABEL[query.effectiveTroopType(o.id)]}</td>
                 <td
                   title={
                     items.map((item) => `${item.name}：${itemEffectText(item)}`).join('；') ||

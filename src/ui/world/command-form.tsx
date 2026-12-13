@@ -104,15 +104,17 @@ export function CommandForm({
         ? query.allocateMaxTroops(draft.officerId)
         : 0
   const amountMin = draft.command === 'recruit' ? 1 : 0
+  const showOfficerContext = draft.awaiting !== 'executor' && draft.awaiting !== 'campaign-members'
 
   return (
     <>
-      {(draft.officerIds || draft.officerId !== undefined || draft.targetCityId !== undefined) && (
+      {((showOfficerContext && (draft.officerIds || draft.officerId !== undefined)) ||
+        draft.targetCityId !== undefined) && (
         <div className="shanhe-command-context">
           <span>
-            {draft.officerIds
+            {showOfficerContext && draft.officerIds
               ? `已选 ${draft.officerIds.length} 名武将`
-              : draft.officerId !== undefined
+              : showOfficerContext && draft.officerId !== undefined
                 ? `执行武将：${game.officers[draft.officerId]?.name ?? '—'}`
                 : ''}
           </span>

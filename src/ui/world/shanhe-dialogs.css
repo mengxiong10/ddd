@@ -181,7 +181,7 @@
 }
 .shanhe-officer-table {
   width: 100%;
-  min-width: 720px;
+  min-width: 660px;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 12px;
@@ -189,13 +189,16 @@
   text-align: center;
 }
 .shanhe-officer-table .officer-name-col {
-  width: 134px;
+  width: 110px;
 }
 .shanhe-officer-table .officer-stat-col {
-  width: 34px;
+  width: 52px;
 }
-.shanhe-officer-table .officer-item-col {
-  width: 130px;
+.shanhe-officer-table .officer-place-col {
+  width: 64px;
+}
+.shanhe-officer-table .officer-type-col {
+  width: 56px;
 }
 .shanhe-officer-table thead th {
   height: 32px;
@@ -204,6 +207,13 @@
   background: #aa8b5718;
   border-bottom: 1px solid #ad905b88;
   white-space: nowrap;
+}
+.shanhe-officer-table thead th:first-child {
+  padding-left: 36px;
+  text-align: left;
+}
+.shanhe-officer-table.is-multi thead th:first-child {
+  padding-left: 58px;
 }
 .shanhe-officer-table tbody tr {
   height: 44px;
@@ -225,6 +235,9 @@
 .shanhe-officer-table td {
   padding: 6px 3px;
   overflow-wrap: anywhere;
+}
+.shanhe-officer-table td:nth-child(n + 4):nth-child(-n + 8) {
+  white-space: nowrap;
 }
 .shanhe-officer-table tbody th {
   padding: 0 4px;
@@ -350,6 +363,8 @@
   background: #17271fc2;
 }
 .shanhe-council {
+  top: 12px;
+  translate: -50% 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -509,8 +524,8 @@
 }
 .shanhe-message.is-notice {
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
   width: max-content;
   min-width: min(240px, calc(100% - 24px));
   max-width: min(560px, calc(100% - 24px));

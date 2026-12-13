@@ -271,6 +271,21 @@
   flex-direction: column;
   padding: 0 6px;
 }
+.shanhe-paper-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.shanhe-previous-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  filter: brightness(0.75);
+}
+.shanhe-previous-paper + .shanhe-form {
+  z-index: 7;
+}
 .shanhe-form > header {
   display: flex;
   flex-shrink: 0;
@@ -310,6 +325,8 @@
   flex-direction: row;
   width: auto;
   border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 .shanhe-form-body .number-stepper-field > div button {
   width: 44px;
