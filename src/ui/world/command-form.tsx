@@ -392,7 +392,9 @@ function AmountInput({
             <Button
               key={value}
               size="sm"
-              variant={mode === value ? 'default' : 'outline'}
+              variant="outline"
+              className="shanhe-mode-option"
+              aria-pressed={mode === value}
               onClick={() => setMode(value)}
             >
               {label}

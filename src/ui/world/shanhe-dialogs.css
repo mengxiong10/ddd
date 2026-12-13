@@ -324,6 +324,28 @@
 :is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost)::after {
   display: none;
 }
+.shanhe-form-body .game-button--default {
+  min-height: 44px;
+  border: 1px solid #b99459;
+  background: #873c2e;
+  color: #f8eacb;
+  box-shadow: none;
+  filter: none;
+  text-shadow: none;
+}
+.shanhe-form-body .game-button--default::before,
+.shanhe-form-body .game-button--default::after {
+  display: none;
+}
+.shanhe-form-body .game-button--default:enabled:hover {
+  background: #a04a37;
+  filter: none;
+}
+.shanhe-paper .shanhe-form-body .shanhe-mode-option[aria-pressed='true'] {
+  border-color: #a6624b;
+  background: #99422c24;
+  color: #793626;
+}
 .shanhe-council-overlay {
   background: #17271fc2;
 }
