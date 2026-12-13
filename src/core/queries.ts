@@ -13,7 +13,18 @@ import {
   commandGoldAvailable,
 } from './economy/city-commands'
 import * as movement from './military/battle-movement'
-import { terrainAt, isCityTile } from './military/battle-map'
+import {
+  terrainAt,
+  isCityTile,
+  MOVE_COST,
+  REDUCTION_TIER,
+  DEFENSE_COEF_PCT,
+  type Terrain,
+} from './military/battle-map'
+import type { TroopType } from './world/troop-type'
+import { weatherMul } from './military/battle-skill'
+import type { SkillDef } from './military/battle-skill'
+import type { Weather } from './military/battle-weather'
 import {
   aliveUnits,
   unitAt,
@@ -141,6 +152,14 @@ export function createQueries(read: () => GameState, config: GameConfig) {
       movement.skillTargetTiles(...args)
     ),
     terrainAt: bind((_s, ...args: Parameters<typeof terrainAt>) => terrainAt(...args)),
+    weatherSkillMultiplier: bind((_s, skill: SkillDef, weather: Weather) =>
+      weatherMul(skill, weather)
+    ),
+    terrainEffects: bind((_s, terrain: Terrain, troop: TroopType) => ({
+      moveCost: MOVE_COST[troop][terrain],
+      reductionDivisor: 2 ** REDUCTION_TIER[troop][terrain],
+      defensePercent: DEFENSE_COEF_PCT[terrain],
+    })),
     isCityTile: bind((_s, ...args: Parameters<typeof isCityTile>) => isCityTile(...args)),
     aliveUnits: bind((_s, battle: BattleState) => aliveUnits(battle)),
     unitAt: bind((_s, ...args: Parameters<typeof unitAt>) => unitAt(...args)),

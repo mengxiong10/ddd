@@ -93,7 +93,6 @@ export function createBattleScene(
     private down: Position | null = null
     private dragged = false
     private pinchDistance: number | null = null
-    private cameraPanned = false
     private pending = new Set<() => void>()
     private maskShape!: Phaser.GameObjects.Graphics
     private baseScale = 0.5
@@ -141,6 +140,7 @@ export function createBattleScene(
         'wheel',
         (p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
           if (this.modal === 'overview') this.hud.scrollRoster(p, dy)
+          else if (this.hud.scrollSkills(p, dy)) return
           else if (!this.intro && !this.modal && !this.battle.outcome)
             this.zoom(wheelZoomFactor(dy))
         }
@@ -262,6 +262,7 @@ export function createBattleScene(
       this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
     }
     private pointerMove(p: Phaser.Input.Pointer) {
+      this.hud.moveSkillPointer(p)
       if (this.modal === 'overview') this.hud.moveRosterPointer(p)
       if (!this.down || !p.isDown || this.intro || this.modal || this.battle.outcome) return
       const a = this.input.pointer1,
@@ -275,7 +276,6 @@ export function createBattleScene(
       if (this.pinchDistance !== null) return
       if (Math.hypot(p.x - this.down.x, p.y - this.down.y) > 8) this.dragged = true
       if (this.dragged) {
-        this.cameraPanned = true
         this.world.x += p.x - p.prevPosition.x
         this.world.y += p.y - p.prevPosition.y
         this.clampView()
@@ -283,6 +283,7 @@ export function createBattleScene(
       }
     }
     private pointerUp(p: Phaser.Input.Pointer, outside = false) {
+      this.hud.releaseSkillPointer()
       if (this.modal === 'overview') this.hud.releaseRosterPointer(p, outside)
       const down = this.down
       const wasPinch = this.pinchDistance !== null
@@ -305,6 +306,11 @@ export function createBattleScene(
       )
         return
       if (p.y < 0 || p.y >= this.hud.mapBottom) return
+      if (this.menu) {
+        this.cancel()
+        this.render()
+        return
+      }
       const pos = {
         x: Math.floor((p.x - this.world.x) / this.world.scaleX / TILE),
         y: Math.floor((p.y - this.world.y) / this.world.scaleY / TILE),
@@ -376,7 +382,6 @@ export function createBattleScene(
         return
       }
       if (c === 'home' && !this.modal && !this.intro && !this.battle.outcome) {
-        this.cameraPanned = false
         this.home()
         this.renderHud()
         return
@@ -426,11 +431,8 @@ export function createBattleScene(
           } else this.menu = false
           break
         }
-        case 'skillPrev':
-          this.skillPage = Math.max(0, (value ?? this.skillPage) - 1)
-          break
-        case 'skillNext':
-          this.skillPage = (value ?? this.skillPage) + 1
+        case 'skillScroll':
+          this.skillPage = value ?? this.skillPage
           break
         case 'rest': {
           const a = restAction(this.draft)
@@ -448,12 +450,13 @@ export function createBattleScene(
           break
         case 'rosterDetail':
         case 'detail':
-          this.detailId = c === 'rosterDetail' ? (value ?? null) : this.selected
+          this.detailId = value ?? null
           this.modalBack = this.modal
           this.modal = 'detail'
           break
         case 'settings':
         case 'retreat':
+        case 'weather':
           this.modalBack = this.modal
           this.modal = c
           break
@@ -523,7 +526,6 @@ export function createBattleScene(
       }
       if (disposed) return
       this.battle = this.state.activeBattle!
-      if (action.type === 'endDay' && !this.cameraPanned) this.home()
       this.finishPlayback()
     }
     private finishPlayback() {
@@ -552,15 +554,11 @@ export function createBattleScene(
       const target = term.kind === 'rest' ? from : (term.target ?? from)
       const name = this.state.officers[actor.officerId]?.name ?? ''
       this.notice = actor.side === 'player' ? `${name} 行动` : `敌军 · ${name} 行动`
-      if (!this.cameraPanned) this.focus(previewed ? from : actor.pos)
       this.render()
       if (previewed) this.figures.get(actor.officerId)?.setPosition(...this.point(from))
       else await this.walk(actor.officerId, step.path, true)
       if (disposed) return
       if (!this.skip) {
-        if (!this.cameraPanned) {
-          this.focus({ x: (from.x + target.x) / 2, y: (from.y + target.y) / 2 })
-        }
         if (term.kind === 'rest') {
           this.notice = `${name} · 休息`
           this.renderHud()
@@ -890,9 +888,7 @@ export function createBattleScene(
     private drawTargetMark(tile: Position, attack: boolean) {
       const { x, y } = center(tile)
       const g = this.markers
-      g.save().translateCanvas(x + 5, y - 24)
-      g.fillStyle(attack ? 0x843e31 : 0x685225).fillCircle(0, 0, 15)
-      g.lineStyle(1.5, 0xf9f1d8).strokeCircle(0, 0, 15)
+      g.save().translateCanvas(x, y)
       if (attack) {
         for (const angle of [-Math.PI / 4, Math.PI / 4]) {
           g.save().rotateCanvas(angle)
@@ -918,7 +914,9 @@ export function createBattleScene(
         const c = center(pos),
           color = u.side === 'player' ? BLUE : RED
         const figure = this.add.container(c.x, c.y)
-        figure.add(this.add.ellipse(0, 18, 40, 15, color, 0.26))
+        const selected = this.selected === u.officerId
+        const baseColor = selected ? (u.side === 'player' ? 0xa7d5df : 0xefb1a1) : color
+        figure.add(this.add.ellipse(0, 18, 40, 15, baseColor, selected ? 0.75 : 0.26))
         const sprite = this.add
           .image(0, -5, 'battle-units', SPRITE[sdk.query.effectiveTroopType(u.officerId)])
           .setDisplaySize(77, 77)
@@ -937,7 +935,8 @@ export function createBattleScene(
             fontFamily: 'serif',
             fontSize: 13,
             color: '#35352c',
-            backgroundColor: '#eee5cbd9',
+            stroke: '#f5ecd4',
+            strokeThickness: 3,
             padding: { x: 3, y: 2 },
           })
           .setOrigin(0.5)
@@ -952,8 +951,6 @@ export function createBattleScene(
               })
               .setOrigin(0.5)
           )
-        if (this.selected === u.officerId)
-          figure.add(this.add.ellipse(0, 18, 48, 21).setStrokeStyle(2.5, 0xc09b4e))
         this.figures.set(u.officerId, figure)
         this.units.add(figure)
       }
@@ -980,6 +977,11 @@ export function createBattleScene(
         battle: this.battle,
         draft: d,
         tile: this.tile,
+        infoOfficerId: this.tile
+          ? this.preview && d.kind !== 'idle' && same(this.tile, this.preview)
+            ? d.officerId
+            : (sdk.query.unitAt(this.battle, this.tile)?.officerId ?? null)
+          : null,
         menu: this.menu,
         modal: this.modal,
         skillPage: this.skillPage,
