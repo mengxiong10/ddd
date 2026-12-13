@@ -184,8 +184,19 @@ export function createShanheMap(
 
     private up(pointer: Phaser.Input.Pointer) {
       const click = this.down && !this.dragging && !this.pinching
+      const wasPinching = this.pinching
+      const remaining = [this.input.pointer1, this.input.pointer2].find((p) => p.isDown)
+      if (wasPinching && remaining) {
+        // 双指缩放后，保留手指可立即继续拖动，且不会被当成点城。
+        this.down = { x: remaining.x, y: remaining.y }
+        this.dragging = true
+        this.pinching = false
+        this.lastPinch = 0
+        return
+      }
       this.down = null
-      if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) this.pinching = false
+      this.pinching = false
+      this.lastPinch = 0
       if (!click) return
       const camera = this.cameras.main
       camera.preRender()
