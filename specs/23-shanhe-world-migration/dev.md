@@ -7,6 +7,8 @@
 - `WorldScreen()` 为水墨正式经营页，消费正常 store；App 懒加载经营页并统一战斗入场、反馈及横屏约束。中途新游戏入口已按后续标注修订移除。
 - 从旧面板提取 `CommandForm({cityId,draft,onDraft,onFire})` 与 `CityDetails({cityId})`，前者只收集参数，后者渲染城务、武将、俘虏与道具。浮层由经营页提供。
 - `validTargetCityIds(draft,cityIds,canDispatch)` 用完整 Action 查询合法目标：输送三资源以 0 探测，出征使用已选粮草；其他目标城命令直接用已收集草稿。探测仅调用校验，不派发、不复制规则。
+- 指令分组由 `COMMANDS` 声明：掠夺、移动、输送属于内政，菜单顺序和分组测试由同一配置派生。
+- 地图不绘制城池常驻椭圆底座；光圈只用于选中城池及目标选择时的可选城池。
 - 出征按武将、粮草、目标城顺序收集，点击合法目标城即派发，成功后关闭出征表单；回退可修改名单和粮草。
 - 删除旧面板/地图、原型入口包装与脚本；保留 command-draft、OfficerTable、Phaser 地图及布局函数。
 

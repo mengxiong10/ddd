@@ -63,9 +63,9 @@ const polygon = (points: readonly MenuPoint[]) =>
 
 // 仅用于旗帜、地面标识和文字；建筑颜色来自三张独立 PNG，不叠加整体染色。
 const CITY_COLORS = {
-  player: { ink: 0x245d53, ground: 0x639e87, label: '#244e45' },
-  enemy: { ink: 0x99452f, ground: 0xb96742, label: '#6a3828' },
-  empty: { ink: 0x596b60, ground: 0xf8edcf, label: '#3b5148' },
+  player: { ink: 0x245d53, label: '#244e45' },
+  enemy: { ink: 0x99452f, label: '#6a3828' },
+  empty: { ink: 0x596b60, label: '#3b5148' },
 } as const
 
 /** 各图按建筑透明边界归一化，避免生成素材的画布留白影响世界尺寸与中心。 */
@@ -300,13 +300,6 @@ export function createShanheMap(
         const colors = CITY_COLORS[kind]
         // 固定世界尺寸：城池、旗帜和城名同组，全部只随相机缩放，无逆缩放补偿。
         const node = this.add.container(p.x, p.y).setScale(CITY_SCALE).setName(`city-${city.id}`)
-        if (!empty) {
-          node.add(
-            this.add
-              .ellipse(0, 23, 82, 28, colors.ground, 0.32)
-              .setStrokeStyle(1.5, colors.ink, 0.65)
-          )
-        }
         const highlighted =
           city.id === model.selectedCityId || model.targetCityIds?.includes(city.id)
         if (highlighted) {

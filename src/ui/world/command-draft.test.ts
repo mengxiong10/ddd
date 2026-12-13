@@ -25,8 +25,19 @@ describe('command-draft', () => {
   it('指令按内政、军备、人事、外交顺序分组且不重不漏', () => {
     expect(Object.keys(COMMAND_GROUPS)).toEqual(['develop', 'military', 'personnel', 'diplomacy'])
     expect(COMMAND_GROUPS).toEqual({
-      develop: ['reclaim', 'commerce', 'patrol', 'govern', 'trade', 'search', 'banquet'],
-      military: ['scout', 'recruit', 'allocate', 'plunder', 'move', 'transport', 'campaign'],
+      develop: [
+        'reclaim',
+        'commerce',
+        'patrol',
+        'govern',
+        'trade',
+        'search',
+        'banquet',
+        'plunder',
+        'move',
+        'transport',
+      ],
+      military: ['scout', 'recruit', 'allocate', 'campaign'],
       personnel: ['reward', 'confiscate', 'suborn', 'behead', 'banish'],
       diplomacy: ['entice', 'alienate', 'instigate', 'induce'],
     })
