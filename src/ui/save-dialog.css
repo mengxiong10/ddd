@@ -10,7 +10,7 @@
   font-family: var(--font-display);
   border: solid transparent;
   border-width: 20px 12px;
-  border-image: var(--save-paper) 110 90 110 90 fill stretch;
+  border-image: var(--save-paper) 55 45 55 45 fill stretch;
   border-radius: 2px;
   background: transparent;
   box-shadow:
@@ -44,7 +44,7 @@
   place-items: center;
   overflow: hidden;
 }
-.save-portrait img {
+.save-portrait .officer-portrait {
   width: 100%;
   height: 100%;
   object-fit: contain;

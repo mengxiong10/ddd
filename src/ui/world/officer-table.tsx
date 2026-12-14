@@ -1,3 +1,4 @@
+import { Portrait } from '../assets/officer-portrait'
 import { useGameInstance } from '../game-context'
 import { Check } from 'lucide-react'
 import type { GameState, Officer, OfficerId } from '../../core'
@@ -70,7 +71,7 @@ export function OfficerTable(props: OfficerTableProps) {
                   </span>
                 )}
                 {portrait ? (
-                  <img src={portrait} alt="" loading="lazy" />
+                  <Portrait portrait={portrait} align="bottom" />
                 ) : (
                   <span className="shanhe-officer-initial" aria-hidden>
                     {o.name[0]}

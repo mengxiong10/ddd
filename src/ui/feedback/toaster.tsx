@@ -1,3 +1,4 @@
+import { Portrait } from '../assets/officer-portrait'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFeedback } from './provider'
@@ -87,7 +88,7 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
         {speaker && (
           <div className="shanhe-message-speaker">
             {portrait ? (
-              <img src={portrait} alt={speaker.name} draggable={false} />
+              <Portrait portrait={portrait} alt={speaker.name} fit="cover" />
             ) : (
               <div className="shanhe-message-monogram" aria-label={speaker.name}>
                 {speaker.name[0]}

@@ -12,7 +12,7 @@ import {
   type OfficerId,
   type Position,
 } from '../../core'
-import { BATTLE_ART, SHANHE_ART, officerPortrait } from '../assets/registry'
+import { BATTLE_ART, SHANHE_ART, PORTRAIT_TILE, officerPortrait } from '../assets/registry'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
@@ -107,9 +107,15 @@ export function createBattleScene(
       this.load.json('battle-river-index', BATTLE_ART.riverIndex)
       this.load.json('battle-mountain-index', BATTLE_ART.mountainIndex)
       this.load.spritesheet('battle-units', BATTLE_ART.units, { frameWidth: 256, frameHeight: 256 })
+      const loadedPortraits = new Set<string>()
       for (const u of Object.values(this.battle.units)) {
-        const path = officerPortrait(u.officerId)
-        if (path) this.load.image(`portrait-${u.officerId}`, path)
+        const portrait = officerPortrait(u.officerId)
+        if (!portrait || loadedPortraits.has(portrait.key)) continue
+        loadedPortraits.add(portrait.key)
+        this.load.spritesheet(portrait.key, portrait.image, {
+          frameWidth: PORTRAIT_TILE,
+          frameHeight: PORTRAIT_TILE,
+        })
       }
       this.load.on('loaderror', () => {
         if (!disposed) onError()

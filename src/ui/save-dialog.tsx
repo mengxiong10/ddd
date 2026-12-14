@@ -1,3 +1,4 @@
+import { Portrait } from './assets/officer-portrait'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Game } from '../core'
 import { listSaves, loadGame, saveGame, type SaveEntry, type SaveError } from '../saves'
@@ -152,7 +153,7 @@ export function SaveDialog({
                     aria-label={SLOT_NAMES[entry.slot]}
                   >
                     <div className="save-portrait" aria-hidden="true">
-                      {portrait ? <img src={portrait} alt="" /> : <span>卷</span>}
+                      {portrait ? <Portrait portrait={portrait} /> : <span>卷</span>}
                     </div>
                     <div className="save-summary">
                       <div>

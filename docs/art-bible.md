@@ -34,7 +34,7 @@
 
 | 类别         | 注册表 getter     | 尺寸/比例       | 规格要点                          | 落库路径                               |
 | ------------ | ----------------- | --------------- | --------------------------------- | -------------------------------------- |
-| 武将立绘     | `officerPortrait` | 1:1，512×512    | 半身、统一景别/视角、透明或宣纸底 | `public/art/officers/<officerId>.webp` |
+| 武将立绘     | `officerPortrait` | 1:1，256×256    | 半身、统一景别/视角、透明或宣纸底 | `public/art/officers/<officerId>.webp` |
 | 城邑图标     | `cityIcon`        | 1:1，128×128    | 俯视小景、统一线宽、透明底        | `public/art/cities/<cityId>.webp`      |
 | 地形贴图     | `terrainTile`     | 1:1，256×256    | 可平铺、限定到地形调色板          | `public/art/terrain/<terrain>.webp`    |
 | 标题 key art | （封面屏背景）    | 横版，1920×1080 | 大场景、留白给标题、低对比不抢字  | `public/art/cover.webp`                |
@@ -45,8 +45,10 @@ id 一律用稳定数字目录 id（见 `20-original-scenarios`）。
 
 1. 抠图/裁剪到统一尺寸；导出 `webp`。
 2. 量化到第 2 节调色板。
-3. 放入对应 `public/art/<category>/`；武将头像在 `src/ui/assets/registry.ts` 的 `PORTRAIT_RANGES` 登记已完成 ID 区间，其它运行素材更新对应路径常量。
+3. 放入对应 `public/art/<category>/`；武将头像执行 `pnpm art:portraits` 生成图集和 ID 索引（修改、增加头像后都需执行，详见 [头像与精灵图维护](officer-portraits.md)），场景素材直接替换当前压缩图片，执行 `pnpm art:scenes:check`（详见 [场景图片维护](scene-assets.md)），新增运行引用更新对应路径常量。
 4. **一致性评审**：逐张对照本文件风格前缀与调色板，离风格者废弃重抽。
+
+> 当前场景目录只保留压缩图片，独立头像仍保留。以下章节为美术迭代历史，其中旧源图、生成记录或脚本路径不保证仍存在；当前维护方式以 [场景图片维护](scene-assets.md) 与 [头像维护](officer-portraits.md) 为准。
 
 ## 6. 红线：图像模型只产「素材」，不产「整页」
 

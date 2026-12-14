@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
-import { preparePublic } from './scripts/art/prepare-public'
+import { preparePublic, rewriteArtCss } from './scripts/art/prepare-public'
 
 export default defineConfig(async ({ command, mode }) => {
   const base = process.env.PAGES_BASE_PATH || '/'
@@ -16,12 +16,22 @@ export default defineConfig(async ({ command, mode }) => {
   )
   return {
     base,
-    publicDir: shippingPublic,
+    publicDir: shippingPublic.directory,
     define: {
       __APP_VERSION__: JSON.stringify(version),
       __APP_COMMIT__: JSON.stringify(commit.slice(0, 7)),
+      __ART_ASSETS__: JSON.stringify(shippingPublic.assets),
     },
     plugins: [
+      {
+        name: 'published-art-css',
+        apply: 'build',
+        enforce: 'pre',
+        transform(code: string, id: string) {
+          if (!id.split('?')[0].endsWith('.css')) return
+          return { code: rewriteArtCss(code, shippingPublic.assets), map: null }
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({

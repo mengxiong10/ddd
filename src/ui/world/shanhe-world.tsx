@@ -1,3 +1,4 @@
+import { Portrait } from '../assets/officer-portrait'
 import {
   useEffect,
   useLayoutEffect,
@@ -467,7 +468,11 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
         )}
         <div className="shanhe-lord-card" aria-label="君主信息">
           {portrait ? (
-            <img src={portrait} alt={game.officers[game.playerLordId]?.name ?? ''} />
+            <Portrait
+              portrait={portrait}
+              alt={game.officers[game.playerLordId]?.name ?? ''}
+              align="bottom"
+            />
           ) : (
             <span className="shanhe-lord-initial">{game.officers[game.playerLordId]?.name[0]}</span>
           )}

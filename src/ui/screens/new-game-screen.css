@@ -473,7 +473,7 @@
   white-space: nowrap;
   opacity: 0.85;
 }
-.opening-lord-sign > svg {
+.opening-lord-sign > svg:not(.officer-portrait) {
   margin-left: auto;
   opacity: 0.4;
   flex-shrink: 0;
@@ -490,7 +490,7 @@
     0 0 0 1px #bda062,
     0 0 0 3px #a4573340;
 }
-.opening-lord-sign.is-selected > svg {
+.opening-lord-sign.is-selected > svg:not(.officer-portrait) {
   opacity: 1;
 }
 .opening-lord-hint {
@@ -672,7 +672,7 @@
     font-size: 18px;
     border-width: 1px;
   }
-  .opening-lord-sign > svg {
+  .opening-lord-sign > svg:not(.officer-portrait) {
     width: 12px;
   }
   .opening-domain-title {

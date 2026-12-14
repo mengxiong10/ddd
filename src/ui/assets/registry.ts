@@ -1,27 +1,42 @@
 import type { OfficerId } from '../../core'
+import portraitIndex from './officer-atlases.json'
 
 /**
  * 素材注册表（`21-main-flow-ui` 打磨）：UI 取「真实美术」的**唯一入口**，与色块占位解耦。
  *
  * 武将立绘按稳定数字 id 登记；缺图返回 null，由调用方使用统一替代形象。
- * 接入美术时：把图片放进 public/art/officers/<id>.webp 并更新 PORTRAIT_RANGES；
- * 名单由连续区间表达，组件无须修改。
+ * 接入美术时：把 256×256 图片放进 public/art/officers/<id>.webp，
+ * 运行 pnpm art:portraits；名单与图集位置自动生成。
  *
  * 一致性：所有图片须遵循 `docs/art-bible.md` 的风格前缀与调色板（与 src/index.css 令牌同源）。
  */
 
-// 已完成的头像 ID 区间；保留缺图空洞，新增文件不会自动改变注册名单。
-const PORTRAIT_RANGES = [[1, 295]] as const
+export type OfficerPortrait = {
+  image: string
+  key: string
+  frame: number
+  x: number
+  y: number
+}
 
-const selectedArtBase = `${import.meta.env.BASE_URL}art/`
+const portraits: Readonly<Record<number, { page: number; frame: number }>> = portraitIndex.portraits
+export const PORTRAIT_TILE = portraitIndex.tile
+export const PORTRAIT_ATLAS_SIZE = portraitIndex.size
+
+/** 构建映射内嵌于 JS；开发/测试直接读取原名。 */
+function artUrl(relativePath: string): string {
+  const path = `art/${relativePath}`
+  if (!import.meta.env.PROD) return `${import.meta.env.BASE_URL}${path}`
+  const hashed = __ART_ASSETS__[path]
+  if (!hashed) throw new Error(`Missing published art asset: ${path}`)
+  return `${import.meta.env.BASE_URL}${hashed}`
+}
 
 /** 正式水墨经营页的分层素材。 */
 export const SHANHE_ART = {
-  landscape: `${selectedArtBase}shanhe/china-map-detailed.webp`,
-  scroll: `${selectedArtBase}shanhe/scroll.webp`,
-  cityPlayer: `${selectedArtBase}shanhe/city-castle-player.webp`,
-  cityEnemy: `${selectedArtBase}shanhe/city-castle-enemy.webp`,
-  cityEmpty: `${selectedArtBase}shanhe/city-castle-empty.webp`,
+  landscape: artUrl('shanhe/china-map-detailed.webp'),
+  scroll: artUrl('shanhe/scroll.webp'),
+  cityAtlas: artUrl('shanhe/cities.webp'),
 } as const
 
 // 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。
@@ -34,12 +49,7 @@ export function decodedWorldImage(url: string): HTMLImageElement | undefined {
 
 /** 预加载不阻塞开局；失败留给场景正常加载并显示现有错误提示。 */
 export function preloadWorldImages(): void {
-  for (const url of [
-    SHANHE_ART.landscape,
-    SHANHE_ART.cityPlayer,
-    SHANHE_ART.cityEnemy,
-    SHANHE_ART.cityEmpty,
-  ]) {
+  for (const url of [SHANHE_ART.landscape, SHANHE_ART.cityAtlas]) {
     if (worldImages.has(url) || warmingWorldImages.has(url)) continue
     const image = new Image()
     image.src = url
@@ -58,45 +68,51 @@ export function preloadWorldImages(): void {
 
 /** 开局三页的分层美术；文字、控件和势力归属均由 UI 实时绘制。 */
 export const OPENING_ART = {
-  cover: `${selectedArtBase}opening/cover.webp`,
-  background: `${selectedArtBase}opening/selection-background.webp`,
-  scroll: `${selectedArtBase}opening/scroll.webp`,
-  lordMap: `${selectedArtBase}opening/lord-map.webp`,
+  cover: artUrl('opening/cover.webp'),
+  background: artUrl('opening/selection-background.webp'),
+  scroll: artUrl('opening/scroll.webp'),
+  lordMap: artUrl('opening/lord-map.webp'),
   periods: {
-    'period-1': `${selectedArtBase}opening/period-1.webp`,
-    'period-2': `${selectedArtBase}opening/period-2.webp`,
-    'period-3': `${selectedArtBase}opening/period-3.webp`,
-    'period-4': `${selectedArtBase}opening/period-4.webp`,
+    'period-1': artUrl('opening/period-1.webp'),
+    'period-2': artUrl('opening/period-2.webp'),
+    'period-3': artUrl('opening/period-3.webp'),
+    'period-4': artUrl('opening/period-4.webp'),
   },
   territories: {
-    'period-1': `${selectedArtBase}opening/territory-1.webp`,
-    'period-2': `${selectedArtBase}opening/territory-2.webp`,
-    'period-3': `${selectedArtBase}opening/territory-3.webp`,
-    'period-4': `${selectedArtBase}opening/territory-4.webp`,
+    'period-1': artUrl('opening/territory-1.webp'),
+    'period-2': artUrl('opening/territory-2.webp'),
+    'period-3': artUrl('opening/territory-3.webp'),
+    'period-4': artUrl('opening/territory-4.webp'),
   },
 } as const
 
 /** 武将立绘/头像；缺图返回 null（调用方回退首字头像）。 */
-export function officerPortrait(id: OfficerId): string | null {
-  return Number.isInteger(id) && PORTRAIT_RANGES.some(([first, last]) => id >= first && id <= last)
-    ? `${selectedArtBase}officers/${id}.webp`
-    : null
+export function officerPortrait(id: OfficerId): OfficerPortrait | null {
+  const entry = Number.isInteger(id) ? portraits[id] : undefined
+  if (!entry) return null
+  const columns = PORTRAIT_ATLAS_SIZE / PORTRAIT_TILE
+  return {
+    image: artUrl(`officer-atlases/officers-${entry.page}.webp`),
+    key: `officer-atlas-${entry.page}`,
+    frame: entry.frame,
+    x: (entry.frame % columns) * PORTRAIT_TILE,
+    y: Math.floor(entry.frame / columns) * PORTRAIT_TILE,
+  }
 }
 
 /** 25：独立战斗地形图集及六类兵种图集。 */
-const battleArtBase = `${import.meta.env.BASE_URL}art/battle/`
 export const BATTLE_ART = {
   terrain: {
-    plain: `${battleArtBase}plain.webp`,
-    grass: `${battleArtBase}grass.webp`,
-    river: `${battleArtBase}river-tileset-47.webp`,
-    mountain: `${battleArtBase}mountain-tileset-10.webp`,
-    forest: `${battleArtBase}forest-tileset.png`,
-    city: `${battleArtBase}city.webp`,
-    village: `${battleArtBase}village.webp`,
-    camp: `${battleArtBase}camp.webp`,
+    plain: artUrl('battle/plain.webp'),
+    grass: artUrl('battle/grass.webp'),
+    river: artUrl('battle/river-tileset-47.webp'),
+    mountain: artUrl('battle/mountain-tileset-10.webp'),
+    forest: artUrl('battle/forest-tileset.webp'),
+    city: artUrl('battle/city.webp'),
+    village: artUrl('battle/village.webp'),
+    camp: artUrl('battle/camp.webp'),
   },
-  riverIndex: `${battleArtBase}river-tileset-47.json`,
-  mountainIndex: `${battleArtBase}mountain-tileset-10.json`,
-  units: `${battleArtBase}units.webp`,
+  riverIndex: artUrl('battle/river-tileset-47.json'),
+  mountainIndex: artUrl('battle/mountain-tileset-10.json'),
+  units: artUrl('battle/units.webp'),
 } as const

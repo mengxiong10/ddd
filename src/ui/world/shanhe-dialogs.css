@@ -259,7 +259,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shanhe-officer-table img,
+.shanhe-officer-table .officer-portrait,
 .shanhe-officer-initial {
   width: 26px;
   height: 32px;
@@ -373,7 +373,7 @@
   padding: 22px 26px;
   border: 18px solid transparent;
   border-width: 20px 12px;
-  border-image: var(--shanhe-scroll-image) 110 90 110 90 fill stretch;
+  border-image: var(--shanhe-scroll-image) 55 45 55 45 fill stretch;
   border-radius: 0;
   background: transparent;
   box-shadow: 0 14px 50px #101c2266;
@@ -484,7 +484,7 @@
   width: 1px;
   background: linear-gradient(transparent, #a58f685e 25%, #a58f685e 75%, transparent);
 }
-.shanhe-message-speaker img,
+.shanhe-message-speaker .officer-portrait,
 .shanhe-message-monogram {
   width: 76px;
   height: 76px;
@@ -547,7 +547,7 @@
     gap: 5px;
     padding-right: 14px;
   }
-  .shanhe-message-speaker img,
+  .shanhe-message-speaker .officer-portrait,
   .shanhe-message-monogram {
     width: 60px;
     height: 60px;

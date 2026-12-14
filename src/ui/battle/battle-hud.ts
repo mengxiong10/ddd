@@ -1,3 +1,4 @@
+import { officerPortrait } from '../assets/registry'
 import Phaser from 'phaser'
 import {
   SKILL_DEFS,
@@ -115,8 +116,8 @@ export class BattleHud {
   private panel(x: number, y: number, width: number, height: number, alpha = 0.98) {
     const texture = this.scene.textures.get('battle-scroll')
     const source = texture.getSourceImage()
-    const sx = [0, 90, source.width - 90, source.width]
-    const sy = [0, 110, source.height - 110, source.height]
+    const sx = [0, 45, source.width - 45, source.width]
+    const sy = [0, 55, source.height - 55, source.height]
     const dx = [x, x + 12, x + width - 12, x + width]
     const dy = [y, y + 20, y + height - 20, y + height]
     for (let row = 0; row < 3; row++) {
@@ -628,10 +629,11 @@ export class BattleHud {
         o = m.game.officers[m.detailId]!,
         eff = m.sdk.query.effectiveOfficer(o.id)
       const map = m.game.battleMaps[b.mapId]!
-      if (this.scene.textures.exists(`portrait-${o.id}`))
+      const portrait = officerPortrait(o.id)
+      if (portrait && this.scene.textures.exists(portrait.key))
         this.root.add(
           this.scene.add
-            .image(x + pw - (compact ? 70 : 114), y + 136, `portrait-${o.id}`)
+            .image(x + pw - (compact ? 70 : 114), y + 136, portrait.key, portrait.frame)
             .setDisplaySize(compact ? 90 : 150, compact ? 90 : 150)
         )
       this.text(
@@ -794,9 +796,11 @@ export class BattleHud {
       const fields: (Phaser.GameObjects.Text | Phaser.GameObjects.Image)[] = values.map(
         (value, i) => this.text(columns[i]!, 0, value, 15, INK).setOrigin(i === 0 ? 0 : 0.5, 0.5)
       )
-      const portrait = `portrait-${u.officerId}`
-      if (this.scene.textures.exists(portrait)) {
-        const image = this.scene.add.image(listX + 19, 0, portrait).setDisplaySize(28, 28)
+      const portrait = officerPortrait(u.officerId)
+      if (portrait && this.scene.textures.exists(portrait.key)) {
+        const image = this.scene.add
+          .image(listX + 19, 0, portrait.key, portrait.frame)
+          .setDisplaySize(28, 28)
         this.root.add(image)
         fields.push(image)
       }

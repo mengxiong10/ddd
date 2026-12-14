@@ -1,3 +1,4 @@
+import { Portrait } from '../assets/officer-portrait'
 import {
   useEffect,
   useLayoutEffect,
@@ -25,7 +26,7 @@ import './new-game-screen.css'
 function LordEmblem({ id, name }: { readonly id: OfficerId; readonly name: string }) {
   const portrait = officerPortrait(id)
   return portrait ? (
-    <img className="opening-lord-avatar" src={portrait} alt="" />
+    <Portrait className="opening-lord-avatar" portrait={portrait} fit="cover" />
   ) : (
     <span className="opening-lord-emblem" aria-hidden="true">
       {lordSurname(name)}

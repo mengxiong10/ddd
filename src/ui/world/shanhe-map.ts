@@ -61,23 +61,19 @@ function sameDrawing(a: ShanheMapModel, b: ShanheMapModel): boolean {
 const polygon = (points: readonly MenuPoint[]) =>
   points.map(({ x, y }) => new Phaser.Math.Vector2(x, y))
 
-// 仅用于旗帜、地面标识和文字；建筑颜色来自三张独立 PNG，不叠加整体染色。
+// 仅用于旗帜、地面标识和文字；建筑颜色来自三态城池图集，不叠加整体染色。
 const CITY_COLORS = {
   player: { ink: 0x245d53, label: '#244e45' },
   enemy: { ink: 0x99452f, label: '#6a3828' },
   empty: { ink: 0x596b60, label: '#3b5148' },
 } as const
 
-/** 各图按建筑透明边界归一化，避免生成素材的画布留白影响世界尺寸与中心。 */
+/** 图集在显式生成阶段完成裁边与归一化，入场只登记三态帧。 */
 function prepareCityTextures(scene: Phaser.Scene) {
+  const texture = scene.textures.get('castle-atlas')
   for (const kind of ['player', 'enemy', 'empty'] as const) {
-    const image = scene.textures.get(`castle-${kind}`).getSourceImage() as HTMLImageElement
     const frame = cityFrames[kind]
-    const texture = scene.textures.createCanvas(`city-${kind}`, 320, 240)!
-    texture.context.imageSmoothingEnabled = true
-    texture.context.imageSmoothingQuality = 'high'
-    texture.context.drawImage(image, frame.x, frame.y, frame.width, frame.height, 0, 0, 320, 240)
-    texture.refresh()
+    texture.add(`city-${kind}`, 0, frame.x, frame.y, frame.width, frame.height)
   }
 }
 
@@ -116,9 +112,7 @@ export function createShanheMap(
     preload() {
       for (const [key, url] of [
         ['shanhe-map', SHANHE_ART.landscape],
-        ['castle-player', SHANHE_ART.cityPlayer],
-        ['castle-enemy', SHANHE_ART.cityEnemy],
-        ['castle-empty', SHANHE_ART.cityEmpty],
+        ['castle-atlas', SHANHE_ART.cityAtlas],
       ] as const) {
         const image = decodedWorldImage(url)
         if (image) this.textures.addImage(key, image)
@@ -320,7 +314,7 @@ export function createShanheMap(
             })
           }
         }
-        node.add(this.add.image(0, 2, `city-${kind}`).setDisplaySize(80, 60))
+        node.add(this.add.image(0, 2, 'castle-atlas', `city-${kind}`).setDisplaySize(80, 60))
         if (!empty) {
           const surname = lordSurname(model.game.officers[city.lordId!]?.name ?? '')
           const flagWidth = surname.length > 1 ? 32 : 23

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/** 安装成功才挂载游戏；下载中的新版不能替换正在使用的完整版本。 */
+/** 游戏立即挂载，离线资源后台缓存；新版完整下载后等待玩家确认切换。 */
 export function PwaGate({ children }: { readonly children: ReactNode }) {
-  const [ready, setReady] = useState(import.meta.env.DEV)
-  const [failed, setFailed] = useState(!import.meta.env.DEV && !('serviceWorker' in navigator))
   const [waiting, setWaiting] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [switching, setSwitching] = useState(false)
@@ -17,30 +15,20 @@ export function PwaGate({ children }: { readonly children: ReactNode }) {
     const cleanups: (() => void)[] = []
     const onControllerChange = () => {
       if (accepted.current) window.location.reload()
-      else if (navigator.serviceWorker.controller) {
-        setReady(true)
-        setFailed(false)
-      }
     }
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
     const watch = (reg: ServiceWorkerRegistration) => {
       registration.current = reg
-      if (reg.active && navigator.serviceWorker.controller) setReady(true)
       if (reg.waiting) setWaiting(true)
       const watchWorker = () => {
         const worker = reg.installing
         if (!worker) return
         const changed = () => {
           if (disposed) return
-          if (worker.state === 'activated' && navigator.serviceWorker.controller) {
-            setReady(true)
-            setFailed(false)
-          }
           if (worker.state === 'installed' && reg.active) {
             setWaiting(true)
             setDismissed(false)
           }
-          if (worker.state === 'redundant' && !reg.active) setFailed(true)
         }
         worker.addEventListener('statechange', changed)
         cleanups.push(() => worker.removeEventListener('statechange', changed))
@@ -58,9 +46,7 @@ export function PwaGate({ children }: { readonly children: ReactNode }) {
       .then((reg) => {
         if (!disposed) watch(reg)
       })
-      .catch(() => {
-        if (!disposed) setFailed(true)
-      })
+      .catch(() => undefined)
     const checkUpdate = () => {
       if (document.visibilityState === 'visible') {
         void registration.current?.update().catch(() => undefined)
@@ -89,29 +75,8 @@ export function PwaGate({ children }: { readonly children: ReactNode }) {
 
   return (
     <>
-      {ready ? (
-        children
-      ) : (
-        <main
-          className="grid h-full place-content-center gap-5 bg-parchment px-8 text-center text-ink"
-          aria-label="离线资源准备"
-        >
-          <h1 className="font-display text-3xl">三国·山河</h1>
-          <p role="status">
-            {failed
-              ? '完整资源下载失败，请检查网络与可用存储后重试。'
-              : '正在下载完整离线资源，准备完成后即可开始。'}
-          </p>
-          {!failed && <progress className="mx-auto w-64" aria-label="正在下载离线资源" />}
-          <p className="text-sm text-ink-soft">首次准备需要联网，请保持页面打开。</p>
-          {failed && (
-            <button className="rounded border px-5 py-2" onClick={() => window.location.reload()}>
-              重新下载
-            </button>
-          )}
-        </main>
-      )}
-      {ready && waiting && !dismissed && (
+      {children}
+      {waiting && !dismissed && (
         <aside
           role="dialog"
           aria-label="发现新版本"

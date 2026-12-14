@@ -155,7 +155,7 @@
   inset: 0;
   pointer-events: none;
   border: 9px solid transparent;
-  border-image: var(--shanhe-scroll) 110 90 110 90 stretch;
+  border-image: var(--shanhe-scroll) 55 45 55 45 stretch;
   box-shadow: inset 0 0 40px #16372e55;
   z-index: 3;
 }
@@ -164,7 +164,7 @@
   z-index: 6;
   border: solid transparent;
   border-width: 20px 12px;
-  border-image: var(--shanhe-scroll) 110 90 110 90 fill stretch;
+  border-image: var(--shanhe-scroll) 55 45 55 45 fill stretch;
   filter: drop-shadow(0 8px 10px #1f352b77);
   color: var(--shanhe-ink);
 }
@@ -376,7 +376,7 @@
   pointer-events: none;
   color: #3f3324;
 }
-.shanhe-lord-card img {
+.shanhe-lord-card .officer-portrait {
   position: absolute;
   z-index: 1;
   bottom: 0;
@@ -523,7 +523,7 @@
     width: 208px;
     height: 68px;
   }
-  .shanhe-lord-card img {
+  .shanhe-lord-card .officer-portrait {
     width: 106px;
     height: 113px;
     left: -10px;
