@@ -15,6 +15,7 @@ import {
 import { BATTLE_ART, SHANHE_ART, PORTRAIT_TILE, officerPortrait } from '../assets/registry'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
+import { canvasScale, canvasSize, canvasPoint, syncCanvasSize } from '../phaser-viewport'
 import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
 import {
   actToBattleAction,
@@ -171,7 +172,8 @@ export function createBattleScene(
     }
     private layout(reset: boolean) {
       if (!this.loaded) return
-      const { width } = this.scale
+      this.cameras.main.setOrigin(0, 0).setZoom(1 / this.scale.zoom)
+      const { width } = canvasSize(this)
       const height = this.hud.mapBottom
       this.maskShape.clear().fillStyle(0xffffff).fillRect(0, 0, width, height).setVisible(false)
       const relativeZoom = reset ? 1 : this.world.scaleX / this.baseScale
@@ -188,7 +190,7 @@ export function createBattleScene(
     private coverScale() {
       const map = this.state.battleMaps[this.battle.mapId]!
       return mapCoverScale(
-        this.scale.width,
+        canvasSize(this).width,
         this.hud.mapBottom,
         map.width * TILE,
         map.height * TILE
@@ -196,7 +198,7 @@ export function createBattleScene(
     }
     private clampView() {
       const map = this.state.battleMaps[this.battle.mapId]!
-      const w = this.scale.width,
+      const w = canvasSize(this).width,
         bottom = this.hud.mapBottom
       const mapW = map.width * TILE * this.world.scaleX,
         mapH = map.height * TILE * this.world.scaleY
@@ -244,7 +246,7 @@ export function createBattleScene(
     }
     private focus(p: Position) {
       const c = center(p)
-      this.world.x = this.scale.width / 2 - c.x * this.world.scaleX
+      this.world.x = canvasSize(this).width / 2 - c.x * this.world.scaleX
       this.world.y = this.hud.mapBottom / 2 - c.y * this.world.scaleY
       this.clampView()
     }
@@ -252,7 +254,7 @@ export function createBattleScene(
       const scale = clampMapZoom(this.world.scaleX * factor, this.coverScale())
       if (scale === this.world.scaleX) return
       const ratio = scale / this.world.scaleX
-      const x = this.scale.width / 2,
+      const x = canvasSize(this).width / 2,
         y = this.hud.mapBottom / 2
       this.world.x = x - (x - this.world.x) * ratio
       this.world.y = y - (y - this.world.y) * ratio
@@ -261,13 +263,21 @@ export function createBattleScene(
       this.renderHud()
     }
     private pointerDown(p: Phaser.Input.Pointer) {
-      if (this.intro || this.modal || this.battle.outcome || p.y < 0 || p.y >= this.hud.mapBottom)
+      const point = canvasPoint(this, p)
+      if (
+        this.intro ||
+        this.modal ||
+        this.battle.outcome ||
+        point.y < 0 ||
+        point.y >= this.hud.mapBottom
+      )
         return
-      this.down = { x: p.x, y: p.y }
+      this.down = { x: point.x, y: point.y }
       this.dragged = false
       this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
     }
     private pointerMove(p: Phaser.Input.Pointer) {
+      const point = canvasPoint(this, p)
       this.hud.moveSkillPointer(p)
       if (this.modal === 'overview') this.hud.moveRosterPointer(p)
       if (!this.down || !p.isDown || this.intro || this.modal || this.battle.outcome) return
@@ -280,15 +290,16 @@ export function createBattleScene(
         return
       }
       if (this.pinchDistance !== null) return
-      if (Math.hypot(p.x - this.down.x, p.y - this.down.y) > 8) this.dragged = true
+      if (Math.hypot(point.x - this.down.x, point.y - this.down.y) > 8) this.dragged = true
       if (this.dragged) {
-        this.world.x += p.x - p.prevPosition.x
-        this.world.y += p.y - p.prevPosition.y
+        this.world.x += point.x - canvasPoint(this, p.prevPosition).x
+        this.world.y += point.y - canvasPoint(this, p.prevPosition).y
         this.clampView()
         this.renderHud()
       }
     }
     private pointerUp(p: Phaser.Input.Pointer, outside = false) {
+      const point = canvasPoint(this, p)
       this.hud.releaseSkillPointer()
       if (this.modal === 'overview') this.hud.releaseRosterPointer(p, outside)
       const down = this.down
@@ -296,7 +307,7 @@ export function createBattleScene(
       this.pinchDistance = null
       const remaining = [this.input.pointer1, this.input.pointer2].find((pointer) => pointer.isDown)
       if (wasPinch && remaining) {
-        this.down = { x: remaining.x, y: remaining.y }
+        this.down = canvasPoint(this, remaining)
         this.dragged = true
         return
       }
@@ -311,15 +322,15 @@ export function createBattleScene(
         this.battle.outcome
       )
         return
-      if (p.y < 0 || p.y >= this.hud.mapBottom) return
+      if (point.y < 0 || point.y >= this.hud.mapBottom) return
       if (this.menu) {
         this.cancel()
         this.render()
         return
       }
       const pos = {
-        x: Math.floor((p.x - this.world.x) / this.world.scaleX / TILE),
-        y: Math.floor((p.y - this.world.y) / this.world.scaleY / TILE),
+        x: Math.floor((point.x - this.world.x) / this.world.scaleX / TILE),
+        y: Math.floor((point.y - this.world.y) / this.world.scaleY / TILE),
       }
       const map = this.state.battleMaps[this.battle.mapId]!
       if (pos.x < 0 || pos.y < 0 || pos.x >= map.width || pos.y >= map.height) return
@@ -922,7 +933,7 @@ export function createBattleScene(
         const figure = this.add.container(c.x, c.y)
         const selected = this.selected === u.officerId
         const baseColor = selected ? (u.side === 'player' ? 0xa7d5df : 0xefb1a1) : color
-        figure.add(this.add.ellipse(0, 18, 40, 15, baseColor, selected ? 0.75 : 0.26))
+        figure.add(this.add.ellipse(0, 18, 40, 15, baseColor, selected ? 0.9 : 0.26))
         const sprite = this.add
           .image(0, -5, 'battle-units', SPRITE[sdk.query.effectiveTroopType(u.officerId)])
           .setDisplaySize(77, 77)
@@ -939,7 +950,9 @@ export function createBattleScene(
         const label = this.add
           .text(0, 33, `${commander ? '◆' : ''}${name}`, {
             fontFamily: 'serif',
-            fontSize: 13,
+            fontSize: 15,
+            fontStyle: 'bold',
+            resolution: 2,
             color: '#35352c',
             stroke: '#f5ecd4',
             strokeThickness: 3,
@@ -952,6 +965,7 @@ export function createBattleScene(
             this.add
               .text(23, -24, BATTLE_STATUS_LABEL[u.status], {
                 fontSize: 12,
+                resolution: 2,
                 color: '#9e4938',
                 backgroundColor: '#f5ecd4',
               })
@@ -1009,19 +1023,14 @@ export function createBattleScene(
     type: Phaser.AUTO,
     parent: mount,
     backgroundColor: '#eee5ce',
-    scale: { mode: Phaser.Scale.RESIZE, width: host.clientWidth, height: host.clientHeight },
+    scale: canvasScale(host),
     scene: BattleScene,
     render: { antialias: true, roundPixels: false },
     input: { activePointers: 3, mouse: { preventDefaultWheel: true }, touch: { capture: true } },
   })
   const syncSize = () => {
     if (!game.isBooted || disposed) return
-    const width = mount.clientWidth
-    const height = mount.clientHeight
-    if (width && height && (width !== game.scale.width || height !== game.scale.height)) {
-      game.scale.resize(width, height)
-    }
-    game.scale.updateBounds()
+    syncCanvasSize(game, mount)
   }
   const resizeObserver = new ResizeObserver(syncSize)
   resizeObserver.observe(mount)
@@ -1029,11 +1038,15 @@ export function createBattleScene(
     if (document.visibilityState === 'visible') syncSize()
   }
   document.addEventListener('visibilitychange', onVisible)
+  document.addEventListener('fullscreenchange', syncSize)
+  window.addEventListener('resize', syncSize)
   return {
     destroy() {
       disposed = true
       resizeObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisible)
+      document.removeEventListener('fullscreenchange', syncSize)
+      window.removeEventListener('resize', syncSize)
       shutdown()
       game.destroy(true)
       mount.remove()

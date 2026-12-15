@@ -32,6 +32,7 @@ function GameApp() {
   const game = useGameSnapshot()
   const { feedback } = useFeedback()
   const [enteredSig, setEnteredSig] = useState<string | null>(null)
+  const [onCover, setOnCover] = useState(true)
 
   const battle = game?.activeBattle ?? null
   // 战斗签名（目标城+攻方主将+年月）整场不变，可区分同月连续的不同战斗与跨月再战；无须离场重置。
@@ -48,7 +49,7 @@ function GameApp() {
   const inBattle = battle !== null && !inBattleGate
 
   return (
-    <ForceLandscape>
+    <ForceLandscape allowPortrait={!game && onCover}>
       <div className="relative h-full w-full">
         {!game && (
           <div className="animate-screen h-full w-full">
@@ -56,6 +57,7 @@ function GameApp() {
               onStarted={() => undefined}
               canCancel={false}
               onCancel={() => undefined}
+              onCoverChange={setOnCover}
             />
           </div>
         )}

@@ -3,6 +3,7 @@ import type { City, CityId, GameState } from '../../core'
 import type { MenuPoint } from './city-menu-layout'
 import { SHANHE_ART, decodedWorldImage } from '../assets/registry'
 import cityFrames from '../assets/city-frames.json'
+import { canvasScale, canvasSize, syncCanvasSize } from '../phaser-viewport'
 import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
 import {
   WORLD_WIDTH as WIDTH,
@@ -174,7 +175,7 @@ export function createShanheMap(
         model.selectedCityId === null ? null : model.game.cities[model.selectedCityId]
       const focus = selected ? position(selected.x, selected.y) : { x: WIDTH / 2, y: HEIGHT / 2 }
       camera.setBounds(0, 0, WIDTH, HEIGHT)
-      camera.setZoom(overview ? cover : cover * (this.scale.width < 1000 ? 2 : 1.8))
+      camera.setZoom(overview ? cover : cover * (canvasSize(this).width < 1000 ? 2 : 1.8))
       camera.centerOn(overview ? WIDTH / 2 : focus.x, overview ? HEIGHT / 2 : focus.y)
       camera.preRender()
       if (ready) this.paint()
@@ -200,7 +201,10 @@ export function createShanheMap(
         return
       }
       if (this.pinching) return
-      if (!this.dragging && Math.hypot(pointer.x - this.down.x, pointer.y - this.down.y) > 8) {
+      if (
+        !this.dragging &&
+        Math.hypot(pointer.x - this.down.x, pointer.y - this.down.y) > 8 / this.scale.zoom
+      ) {
         this.dragging = true
         callbacks.dismiss()
       }
@@ -230,12 +234,12 @@ export function createShanheMap(
       const camera = this.cameras.main
       camera.preRender()
       const world = camera.getWorldPoint(pointer.x, pointer.y)
-      const scale = camera.zoom * CITY_SCALE
+      const scale = camera.zoom * this.scale.zoom * CITY_SCALE
       const city = Object.values(model.game.cities)
         .map((city) => {
           const p = position(city.x, city.y)
-          const dx = (world.x - p.x) * camera.zoom
-          const dy = (world.y - p.y) * camera.zoom
+          const dx = (world.x - p.x) * camera.zoom * this.scale.zoom
+          const dy = (world.y - p.y) * camera.zoom * this.scale.zoom
           const body =
             Math.abs(dx) <= Math.max(42 * scale, 22) &&
             dy >= -Math.max(30 * scale, 22) &&
@@ -257,14 +261,14 @@ export function createShanheMap(
       if (model.targetCityIds && !model.targetCityIds.includes(city.city.id)) return
       const p = position(city.city.x, city.city.y)
       callbacks.select(city.city.id, {
-        x: (p.x - camera.worldView.x) * camera.zoom,
-        y: (p.y - camera.worldView.y) * camera.zoom,
+        x: (p.x - camera.worldView.x) * camera.zoom * this.scale.zoom,
+        y: (p.y - camera.worldView.y) * camera.zoom * this.scale.zoom,
       })
     }
 
     private compactOverview() {
       const cover = mapCoverScale(this.scale.width, this.scale.height, WIDTH, HEIGHT)
-      return this.scale.width < 1000 && this.cameras.main.zoom <= cover * 1.15
+      return canvasSize(this).width < 1000 && this.cameras.main.zoom <= cover * 1.15
     }
 
     paint() {
@@ -372,13 +376,15 @@ export function createShanheMap(
             this.add
               .text(0, 45, city.name, {
                 fontFamily: '"Noto Serif SC", "Songti SC", serif',
-                fontSize: '18px',
-                color: selectedName ? '#542e22' : empty ? '#707361' : colors.label,
+                fontSize: '20px',
+                fontStyle: 'bold',
+                resolution: 2,
+                color: selectedName ? '#542e22' : empty ? '#3b5148' : colors.label,
                 stroke: '#f3e5c1',
-                strokeThickness: empty ? 0 : 1,
+                strokeThickness: 2,
               })
               .setOrigin(0.5)
-              .setAlpha(selectedName ? 0.96 : 0.9)
+              .setAlpha(1)
           )
         }
         if (model.targetCityIds && !model.targetCityIds.includes(city.id)) node.setAlpha(0.38)
@@ -391,11 +397,9 @@ export function createShanheMap(
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: mount,
-    width: host.clientWidth,
-    height: host.clientHeight,
     backgroundColor: '#c8c6a4',
     scene: [scene],
-    scale: { mode: Phaser.Scale.RESIZE },
+    scale: canvasScale(host),
     render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
     input: { activePointers: 3 },
     callbacks: {
@@ -413,12 +417,7 @@ export function createShanheMap(
   })
   const syncSize = () => {
     if (!ready || destroyed) return
-    const width = mount.clientWidth
-    const height = mount.clientHeight
-    if (width && height && (width !== game.scale.width || height !== game.scale.height)) {
-      game.scale.resize(width, height)
-    }
-    game.scale.updateBounds()
+    syncCanvasSize(game, mount)
   }
   const resizeObserver = new ResizeObserver(syncSize)
   resizeObserver.observe(mount)
@@ -426,6 +425,8 @@ export function createShanheMap(
     if (document.visibilityState === 'visible') syncSize()
   }
   document.addEventListener('visibilitychange', onVisible)
+  document.addEventListener('fullscreenchange', syncSize)
+  window.addEventListener('resize', syncSize)
   return {
     update(next: ShanheMapModel) {
       if (model === next) return
@@ -483,6 +484,8 @@ export function createShanheMap(
       destroyed = true
       resizeObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisible)
+      document.removeEventListener('fullscreenchange', syncSize)
+      window.removeEventListener('resize', syncSize)
       complete(false)
       ready = false
       mount.remove()

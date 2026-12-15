@@ -30,9 +30,9 @@
 }
 .shanhe-header {
   position: absolute;
-  top: max(26px, env(safe-area-inset-top));
-  left: max(32px, env(safe-area-inset-left));
-  right: max(32px, env(safe-area-inset-right));
+  top: calc(26px + var(--game-safe-top));
+  left: calc(32px + var(--game-safe-left));
+  right: calc(32px + var(--game-safe-right));
   height: 64px;
   display: flex;
   align-items: center;
@@ -72,6 +72,7 @@
   font-size: 14px;
   line-height: 1.1;
   writing-mode: vertical-rl;
+  white-space: nowrap;
   box-shadow: 0 1px 8px #23332766;
   transform: rotate(-5deg);
 }
@@ -121,8 +122,8 @@
 }
 .shanhe-month {
   position: fixed;
-  right: max(34px, env(safe-area-inset-right));
-  bottom: max(28px, env(safe-area-inset-bottom));
+  right: calc(34px + var(--game-safe-right));
+  bottom: calc(28px + var(--game-safe-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,7 +139,6 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   background: #c8c6a4 var(--shanhe-landscape) center / cover no-repeat;
 }
 .shanhe-canvas {
@@ -340,37 +340,50 @@
   margin-top: 8px;
 }
 .shanhe-target {
+  position: absolute;
   left: 50%;
-  top: 92px;
+  top: 0;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 6px;
-  max-width: calc(100% - 24px);
+  height: 44px;
+  white-space: nowrap;
+  pointer-events: auto;
+  background: #f3e5bfe8;
+  border: 1px solid #b8a06b;
+  border-radius: 3px;
 }
 .shanhe-target span {
-  font-size: 12px;
-  white-space: nowrap;
-}
-.shanhe-target strong {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 17px;
+  font-size: 13px;
+  margin-inline: 4px;
 }
 .shanhe-target button {
-  min-width: 70px;
+  min-width: 48px;
   min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #b8a06b;
-  background: #f8ecc633;
-  font-size: 12px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #542e22;
+  font-size: 13px;
+}
+.shanhe-target button:hover {
+  background: #b8a06b33;
+}
+.shanhe-world-controls {
+  position: absolute;
+  inset: var(--game-safe-top) var(--game-safe-right) var(--game-safe-bottom) var(--game-safe-left);
+  pointer-events: none;
+}
+.shanhe-world-controls > * {
+  pointer-events: auto;
 }
 .shanhe-lord-card {
   position: absolute;
   z-index: 2;
   bottom: 27px;
-  left: max(34px, env(safe-area-inset-left));
+  left: 34px;
   width: 244px;
   height: 80px;
   pointer-events: none;
@@ -462,14 +475,17 @@
   display: flex;
   gap: 6px;
   writing-mode: vertical-rl;
+  white-space: nowrap;
   color: #f1deb4;
   text-shadow: 1px 1px 3px #183c2a;
 }
 .shanhe-map-caption strong {
+  flex: none;
   font-size: 24px;
   letter-spacing: 0.25em;
 }
 .shanhe-map-caption span {
+  flex: none;
   font-size: 10px;
   letter-spacing: 0.2em;
 }
@@ -485,9 +501,9 @@
 }
 @media (max-width: 950px) {
   .shanhe-header {
-    top: 18px;
-    left: 22px;
-    right: 22px;
+    top: calc(18px + var(--game-safe-top));
+    left: calc(22px + var(--game-safe-left));
+    right: calc(22px + var(--game-safe-right));
     height: 48px;
   }
   .shanhe-title strong {
@@ -510,8 +526,8 @@
     line-height: 24px;
   }
   .shanhe-month {
-    right: 23px;
-    bottom: 20px;
+    right: calc(23px + var(--game-safe-right));
+    bottom: calc(20px + var(--game-safe-bottom));
     min-width: 144px;
     min-height: 48px;
     font-size: 18px;
@@ -582,4 +598,14 @@
 
 .shanhe-form-body .game-button {
   padding-inline: 17px;
+}
+
+@media (max-width: 740px) {
+  .shanhe-selecting-target .shanhe-title {
+    visibility: hidden;
+  }
+  .shanhe-selecting-target .shanhe-target {
+    left: 0;
+    transform: none;
+  }
 }

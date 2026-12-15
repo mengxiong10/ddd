@@ -1,5 +1,6 @@
 import { officerPortrait } from '../assets/registry'
 import Phaser from 'phaser'
+import { canvasSize, canvasPoint, gameSafeArea } from '../phaser-viewport'
 import {
   SKILL_DEFS,
   type BattleState,
@@ -87,14 +88,27 @@ export class BattleHud {
     startOffset: number
     moved: boolean
   } | null = null
+  private get size() {
+    const size = canvasSize(this.scene)
+    const safe = gameSafeArea()
+    return {
+      width: size.width - safe.left - safe.right,
+      height: size.height - safe.top - safe.bottom,
+    }
+  }
+  private point(p: Phaser.Input.Pointer) {
+    const point = canvasPoint(this.scene, p)
+    const safe = gameSafeArea()
+    return { x: point.x - safe.left, y: point.y - safe.top }
+  }
   private get compact() {
-    return this.scene.scale.width < 1000 || this.scene.scale.height < 550
+    return this.size.width < 1000 || this.size.height < 550
   }
   get footer() {
     return this.compact ? 52 : 60
   }
   get mapBottom() {
-    return this.scene.scale.height - this.footer
+    return canvasSize(this.scene).height - gameSafeArea().bottom - this.footer
   }
   constructor(
     private scene: Phaser.Scene,
@@ -107,6 +121,7 @@ export class BattleHud {
       fontFamily: font,
       fontSize: size,
       color,
+      resolution: 2,
       lineSpacing: 8,
       padding: { top: 3, bottom: 3 },
     })
@@ -188,7 +203,7 @@ export class BattleHud {
         'pointerdown',
         (p: Phaser.Input.Pointer, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
           e.stopPropagation()
-          this.skillDrag = { y: p.y, moved: false }
+          this.skillDrag = { y: this.point(p).y, moved: false }
         }
       )
       bg.on(
@@ -232,12 +247,16 @@ export class BattleHud {
     button.on('pointerout', () => tip.setVisible(false))
   }
   render(m: HudModel) {
+    const safe = gameSafeArea()
+    this.root.setPosition(safe.left, safe.top)
+    m = { ...m, anchor: { x: m.anchor.x - safe.left, y: m.anchor.y - safe.top } }
     this.skillBounds = null
     this.roster = null
     this.rosterDrag = null
     this.root.removeAll(true)
-    const { width: w, height: h } = this.scene.scale
-    const { compact, mapBottom: bottom } = this
+    const { width: w, height: h } = this.size
+    const { compact } = this
+    const bottom = h - this.footer
     const b = m.battle
     const bar = this.scene.add.graphics()
     bar
@@ -379,11 +398,11 @@ export class BattleHud {
   private menuX(anchor: number, width: number) {
     const right = anchor + 24,
       left = anchor - width - 24
-    const boundary = this.scene.scale.width - 8
+    const boundary = this.size.width - 8
     return Phaser.Math.Clamp(right + width <= boundary ? right : left, 8, boundary - width)
   }
   private actionMenu(m: HudModel, bottom: number) {
-    const { width: w } = this.scene.scale
+    const { width: w } = this.size
     const draft = m.draft
     if (draft.kind === 'idle') return
     const rowHeight = Math.min(42, Math.floor((bottom - 56) / 4))
@@ -461,7 +480,7 @@ export class BattleHud {
     }
   }
   scrollSkills(p: Phaser.Input.Pointer, delta: number) {
-    if (!this.skillBounds?.contains(p.x, p.y)) return false
+    if (!this.skillBounds?.contains(this.point(p).x, this.point(p).y)) return false
     this.callbacks.command(
       'skillScroll',
       Phaser.Math.Clamp(this.skillOffset + Math.sign(delta), 0, this.skillMaxOffset)
@@ -470,9 +489,9 @@ export class BattleHud {
   }
   moveSkillPointer(p: Phaser.Input.Pointer) {
     if (!this.skillDrag || !p.isDown) return
-    const delta = this.skillDrag.y - p.y
+    const delta = this.skillDrag.y - this.point(p).y
     if (Math.abs(delta) < 20) return
-    this.skillDrag.y = p.y
+    this.skillDrag.y = this.point(p).y
     this.skillDrag.moved = true
     this.callbacks.command(
       'skillScroll',
@@ -495,9 +514,7 @@ export class BattleHud {
     this.root.add(surface)
   }
   private scrim(close = false) {
-    const bg = this.scene.add
-      .rectangle(0, 0, this.scene.scale.width, this.scene.scale.height, 0, 0)
-      .setOrigin(0)
+    const bg = this.scene.add.rectangle(0, 0, this.size.width, this.size.height, 0, 0).setOrigin(0)
     bg.setInteractive()
     bg.on(
       'pointerdown',
@@ -510,7 +527,7 @@ export class BattleHud {
   }
   private modal(m: HudModel, compact: boolean) {
     this.scrim(true)
-    const { width: w, height: h } = this.scene.scale
+    const { width: w, height: h } = this.size
     const outerWidth = Math.min(660, w - 32),
       outerHeight = Math.min(490, h - 24),
       outerX = (w - outerWidth) / 2,
@@ -821,8 +838,8 @@ export class BattleHud {
         if (this.rosterDrag) return
         this.rosterDrag = {
           id: p.id,
-          startX: p.x,
-          startY: p.y,
+          startX: this.point(p).x,
+          startY: this.point(p).y,
           startOffset: this.rosterOffsets[m.rosterSide],
           moved: false,
         }
@@ -835,14 +852,14 @@ export class BattleHud {
   }
   scrollRoster(p: Phaser.Input.Pointer, dy: number) {
     const roster = this.roster
-    if (roster?.viewport.contains(p.x, p.y))
+    if (roster?.viewport.contains(this.point(p).x, this.point(p).y))
       this.scrollRosterTo(this.rosterOffsets[roster.side] + dy)
   }
   moveRosterPointer(p: Phaser.Input.Pointer) {
     const drag = this.rosterDrag
     if (!drag || drag.id !== p.id || !p.isDown) return
-    const dy = drag.startY - p.y
-    if (Math.hypot(dy, p.x - drag.startX) > 6) drag.moved = true
+    const dy = drag.startY - this.point(p).y
+    if (Math.hypot(dy, this.point(p).x - drag.startX) > 6) drag.moved = true
     if (drag.moved) this.scrollRosterTo(drag.startOffset + dy)
   }
   releaseRosterPointer(p: Phaser.Input.Pointer, outside: boolean) {
@@ -853,13 +870,13 @@ export class BattleHud {
     if (
       outside ||
       drag.moved ||
-      Math.hypot(p.x - drag.startX, p.y - drag.startY) > 6 ||
-      !roster.viewport.contains(p.x, p.y) ||
-      p.x >= roster.viewport.right - 9
+      Math.hypot(this.point(p).x - drag.startX, this.point(p).y - drag.startY) > 6 ||
+      !roster.viewport.contains(this.point(p).x, this.point(p).y) ||
+      this.point(p).x >= roster.viewport.right - 9
     )
       return
     const index = Math.floor(
-      (p.y - roster.viewport.y + this.rosterOffsets[roster.side]) / ROSTER_ROW_HEIGHT
+      (this.point(p).y - roster.viewport.y + this.rosterOffsets[roster.side]) / ROSTER_ROW_HEIGHT
     )
     const row = roster.rows[index]
     if (row) this.callbacks.command('rosterDetail', row.id)

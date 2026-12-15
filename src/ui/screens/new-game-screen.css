@@ -836,6 +836,26 @@
   font-size: 12px;
   line-height: 1.5;
 }
+@media (orientation: portrait) {
+  .opening--cover .opening-cover-titles {
+    top: 10%;
+    bottom: auto;
+    left: 9%;
+  }
+  .opening--cover .opening-cover-title {
+    font-size: clamp(54px, 16vw, 90px);
+  }
+  .opening--cover .opening-cover-start {
+    right: 0;
+    left: 0;
+    bottom: max(5%, 24px);
+  }
+  .opening--cover .opening-install-hint {
+    top: 4px;
+    right: 48px;
+    max-width: 150px;
+  }
+}
 @media (display-mode: standalone), (display-mode: fullscreen), (pointer: fine) {
   .opening-install-hint {
     display: none;

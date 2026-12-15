@@ -21,6 +21,7 @@ import type { OpeningFlow } from './opening-flow'
 import type { ShanheMapModel } from '../world/shanhe-map'
 import { useWorldMap } from '../world/world-map-provider'
 import { SaveDialog } from '../save-dialog'
+import { useRequestGameFullscreen } from '../layout/force-landscape'
 import './new-game-screen.css'
 
 function LordEmblem({ id, name }: { readonly id: OfficerId; readonly name: string }) {
@@ -39,11 +40,14 @@ export function NewGameScreen({
   onStarted,
   canCancel,
   onCancel,
+  onCoverChange,
 }: {
   readonly onStarted: () => void
   readonly canCancel: boolean
   readonly onCancel: () => void
+  readonly onCoverChange: (onCover: boolean) => void
 }) {
+  const requestFullscreen = useRequestGameFullscreen()
   const newGame = useNewGame()
   const worldMap = useWorldMap()
   useEffect(() => {
@@ -57,6 +61,7 @@ export function NewGameScreen({
     lordId: null,
   })
   const { step, scenarioId, lordId } = flow
+  useEffect(() => onCoverChange(step === 'cover'), [step, onCoverChange])
   const currentFlow = useRef<OpeningFlow | null>(flow)
   const starting = useRef<OpeningFlow | null>(null)
   const [startFailed, setStartFailed] = useState(false)
@@ -143,10 +148,23 @@ export function NewGameScreen({
           </div>
           <div className="opening-cover-start">
             <p>一卷山河 · 万里征途</p>
-            <Button size="lg" onClick={() => send({ type: 'open' })}>
+            <Button
+              size="lg"
+              onClick={() => {
+                requestFullscreen()
+                send({ type: 'open' })
+              }}
+            >
               开局征途 <ChevronRight aria-hidden="true" />
             </Button>
-            <Button size="lg" className="opening-restore" onClick={() => setRestoring(true)}>
+            <Button
+              size="lg"
+              className="opening-restore"
+              onClick={() => {
+                requestFullscreen()
+                setRestoring(true)
+              }}
+            >
               恢复游戏 <ChevronRight aria-hidden="true" />
             </Button>
           </div>

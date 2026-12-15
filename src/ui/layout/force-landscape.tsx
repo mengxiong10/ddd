@@ -1,12 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Maximize, Minimize, RotateCw } from 'lucide-react'
+import { Maximize, RotateCw } from 'lucide-react'
 import './force-landscape.css'
 
 const isPortrait = () => window.innerHeight > window.innerWidth
 
 /** 保留页面挂载；由设备真实横屏呈现，全屏涵盖文档内所有 Portal。 */
-export function ForceLandscape({ children }: { readonly children: ReactNode }) {
+const FullscreenContext = createContext<() => void>(() => undefined)
+export const useRequestGameFullscreen = () => useContext(FullscreenContext)
+
+export function ForceLandscape({
+  children,
+  allowPortrait = false,
+}: {
+  readonly children: ReactNode
+  readonly allowPortrait?: boolean
+}) {
   const [portrait, setPortrait] = useState(isPortrait)
   const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement)
   const [pending, setPending] = useState(false)
@@ -28,22 +37,17 @@ export function ForceLandscape({ children }: { readonly children: ReactNode }) {
     }
   }, [])
 
-  async function toggleFullscreen() {
-    if (pending) return
+  async function enterFullscreen() {
+    if (pending || document.fullscreenElement || !document.fullscreenEnabled) return
     setPending(true)
     setError('')
     try {
-      if (document.fullscreenElement) {
-        screen.orientation?.unlock()
-        await document.exitFullscreen()
-      } else {
-        await document.documentElement.requestFullscreen()
-        // 部分浏览器只允许在全屏中锁定方向；失败仍可手动横置。
-        const orientation = screen.orientation as ScreenOrientation & {
-          lock?: (direction: 'landscape') => Promise<void>
-        }
-        await orientation?.lock?.('landscape').catch(() => undefined)
+      await document.documentElement.requestFullscreen()
+      // 部分浏览器只允许在全屏中锁定方向；失败仍可手动横置。
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (direction: 'landscape') => Promise<void>
       }
+      await orientation?.lock?.('landscape').catch(() => undefined)
     } catch {
       setError('全屏切换失败，请重试。也可横置手机继续游玩。')
     } finally {
@@ -51,32 +55,41 @@ export function ForceLandscape({ children }: { readonly children: ReactNode }) {
     }
   }
 
-  const fullscreenButton = document.fullscreenEnabled && (
+  const fullscreenButton = document.fullscreenEnabled && !fullscreen && (
     <button
       className="game-fullscreen-button"
-      aria-label={fullscreen ? '退出全屏' : '全屏游玩'}
-      title={fullscreen ? '退出全屏' : '全屏游玩'}
+      aria-label="全屏游玩"
+      title="全屏游玩"
       disabled={pending}
-      onClick={() => void toggleFullscreen()}
+      onClick={() => void enterFullscreen()}
     >
-      {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+      <Maximize size={20} />
     </button>
   )
 
   return (
-    <>
+    <FullscreenContext.Provider
+      value={() => {
+        if (window.matchMedia('(pointer: coarse)').matches) void enterFullscreen()
+      }}
+    >
       <div className="game-viewport">
-        <div className="game-viewport-content" inert={portrait} aria-hidden={portrait}>
+        <div
+          className="game-viewport-content"
+          inert={portrait && !allowPortrait}
+          aria-hidden={portrait && !allowPortrait}
+        >
           {children}
         </div>
-        {!portrait && fullscreenButton}
-        {!portrait && error && (
+        {(!portrait || allowPortrait) && fullscreenButton}
+        {(!portrait || allowPortrait) && error && (
           <p className="game-fullscreen-error" role="status">
             {error}
           </p>
         )}
       </div>
       {portrait &&
+        !allowPortrait &&
         createPortal(
           <div className="game-orientation" role="dialog" aria-modal="true" aria-label="请横置手机">
             <RotateCw size={40} aria-hidden="true" />
@@ -88,6 +101,6 @@ export function ForceLandscape({ children }: { readonly children: ReactNode }) {
           </div>,
           document.body
         )}
-    </>
+    </FullscreenContext.Provider>
   )
 }

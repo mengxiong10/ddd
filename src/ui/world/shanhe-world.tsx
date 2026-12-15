@@ -48,6 +48,7 @@ import {
   type CommandKind,
 } from './command-draft'
 import { CommandForm, CityDetails } from './command-form'
+import { gameSafeArea } from '../phaser-viewport'
 import { canSaveGame } from '../../saves'
 import { EndGameDialog, SaveDialog } from '../save-dialog'
 import './shanhe-world.css'
@@ -64,6 +65,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const [sessionDialog, setSessionDialog] = useState<'save' | 'end' | null>(null)
   const saveReady = canSaveGame(game, feedback.length > 0)
   const host = useRef<HTMLDivElement>(null)
+  const controls = useRef<HTMLDivElement>(null)
   const map = useRef<ReturnType<typeof createShanheMap> | null>(null)
   const [viewport, setViewport] = useState<MenuViewport>({
     width: window.innerWidth,
@@ -166,7 +168,8 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
       return
     }
     setSelectedCityId(id)
-    setAnchor(point)
+    const safe = gameSafeArea()
+    setAnchor({ x: point.x - safe.left, y: point.y - safe.top })
     setGroup(null)
     setDetails(false)
     setDraft({ kind: 'idle' })
@@ -183,7 +186,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setViewport({ width: entry.contentRect.width, height: entry.contentRect.height })
     })
-    observer.observe(element)
+    observer.observe(controls.current!)
     const instance = worldMap.attach(element, latest.current.model, {
       select: (id, point) => latest.current.select(id, point),
       dismiss: () => latest.current.dismiss(),
@@ -228,7 +231,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
 
   return (
     <main
-      className="shanhe-world-screen"
+      className={`shanhe-world-screen${awaitingTarget ? ' shanhe-selecting-target' : ''}`}
       style={
         {
           '--shanhe-scroll': `url('${SHANHE_ART.scroll}')`,
@@ -242,12 +245,20 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           <strong>山河</strong>
           <small>运筹帷幄 · 逐鹿天下</small>
         </div>
-        <time
-          className="shanhe-date"
-          dateTime={`${String(game.year).padStart(4, '0')}-${String(game.month).padStart(2, '0')}`}
-        >
-          {game.year} 年 <b>{game.month} 月</b>
-        </time>
+        {awaitingTarget ? (
+          <div className="shanhe-target" role="group" aria-label="选择目标城">
+            <span role="status">请选择目标城</span>
+            <button onClick={back}>上一步</button>
+            <button onClick={cancel}>取消</button>
+          </div>
+        ) : (
+          <time
+            className="shanhe-date"
+            dateTime={`${String(game.year).padStart(4, '0')}-${String(game.month).padStart(2, '0')}`}
+          >
+            {game.year} 年 <b>{game.month} 月</b>
+          </time>
+        )}
         <div className="shanhe-session-actions">
           <button
             className="save-button"
@@ -286,205 +297,193 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
       </header>
       <section className="shanhe-world" aria-label="经营地图与城池操作">
         <div className="shanhe-canvas" ref={host} />
-        {loadFailed && (
-          <div
-            className="fixed inset-0 z-50 grid place-items-center bg-[#ded6b6] px-6 text-center font-display text-xl text-[#354f43]"
-            role="alert"
-          >
-            地图素材加载失败，请刷新重试。
-          </div>
-        )}
-        {(details || scoutedCityId !== null || (draft.kind === 'collect' && !awaitingTarget)) && (
-          <div className="shanhe-paper-backdrop" onClick={dismissPaper} />
-        )}
-        {menuOpen && city && (
-          <>
-            <section
-              className="shanhe-paper shanhe-menu"
-              aria-label={`${city.name}指令菜单`}
-              style={{
-                left: layout.x,
-                top: layout.y,
-                width: layout.width,
-                maxHeight: layout.maxHeight,
-              }}
-              onContextMenu={(event) => event.preventDefault()}
+        <div className="shanhe-world-controls" ref={controls}>
+          {loadFailed && (
+            <div
+              className="fixed inset-0 z-50 grid place-items-center bg-[#ded6b6] px-6 text-center font-display text-xl text-[#354f43]"
+              role="alert"
             >
-              <div className="shanhe-menu-heading">
-                <strong>
-                  <Castle size={17} />
-                  {city.name}
-                </strong>
-              </div>
-              {mine ? (
-                <>
-                  <div className="shanhe-resources">
-                    <span>
-                      <Coins size={13} />
-                      {city.gold}
-                    </span>
-                    <span>
-                      <Wheat size={13} />
-                      {city.food}
-                    </span>
-                    <span>备兵 {city.reserveTroops}</span>
-                  </div>
-                  <div className="shanhe-menu-items">
-                    {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => {
-                      const Icon = GROUP_ICONS[key]
-                      return (
-                        <button
-                          key={key}
-                          aria-expanded={group === key}
-                          aria-controls="shanhe-submenu"
-                          className={group === key ? 'is-active' : ''}
-                          onClick={() => setGroup(group === key ? null : key)}
-                        >
-                          <Icon size={17} />
-                          <span>{COMMAND_GROUP_LABEL[key]}</span>
-                          {layout.direction === 'right' ? (
-                            <ChevronRight size={15} />
-                          ) : (
-                            <ChevronLeft size={15} />
-                          )}
-                        </button>
-                      )
-                    })}
-                    <button
-                      onClick={() => {
-                        closeOverlays()
-                        setDetails(true)
-                      }}
-                    >
-                      <Flag size={17} />
-                      <span>城池详情</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="shanhe-unknown">
-                  归属：
-                  {city.lordId === null ? '空城' : (game.officers[city.lordId]?.name ?? '未知')}
-                  <p>内部情报未公开，请从己方城派将侦察。</p>
-                </div>
-              )}
-            </section>
-            {mine && group && (
+              地图素材加载失败，请刷新重试。
+            </div>
+          )}
+          {(details || scoutedCityId !== null || (draft.kind === 'collect' && !awaitingTarget)) && (
+            <div className="shanhe-paper-backdrop" onClick={dismissPaper} />
+          )}
+          {menuOpen && city && (
+            <>
               <section
-                id="shanhe-submenu"
                 className="shanhe-paper shanhe-menu"
-                aria-label={`${COMMAND_GROUP_LABEL[group]}指令`}
+                aria-label={`${city.name}指令菜单`}
                 style={{
-                  left: layout.submenuX,
+                  left: layout.x,
                   top: layout.y,
                   width: layout.width,
                   maxHeight: layout.maxHeight,
                 }}
+                onContextMenu={(event) => event.preventDefault()}
               >
-                <div className="shanhe-subheading">
-                  {COMMAND_GROUP_LABEL[group]} <small>选择指令</small>
+                <div className="shanhe-menu-heading">
+                  <strong>
+                    <Castle size={17} />
+                    {city.name}
+                  </strong>
                 </div>
-                <div className="shanhe-menu-items">
-                  {COMMAND_GROUPS[group].map((command) => (
-                    <button
-                      key={command}
-                      aria-label={COMMAND_LABEL[command]}
-                      title={COMMAND_LABEL[command]}
-                      onClick={() => begin(command)}
-                    >
-                      <span>{COMMAND_LABEL[command]}</span>
-                      <small>›</small>
-                    </button>
-                  ))}
-                </div>
+                {mine ? (
+                  <>
+                    <div className="shanhe-resources">
+                      <span>
+                        <Coins size={13} />
+                        {city.gold}
+                      </span>
+                      <span>
+                        <Wheat size={13} />
+                        {city.food}
+                      </span>
+                      <span>备兵 {city.reserveTroops}</span>
+                    </div>
+                    <div className="shanhe-menu-items">
+                      {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => {
+                        const Icon = GROUP_ICONS[key]
+                        return (
+                          <button
+                            key={key}
+                            aria-expanded={group === key}
+                            aria-controls="shanhe-submenu"
+                            className={group === key ? 'is-active' : ''}
+                            onClick={() => setGroup(group === key ? null : key)}
+                          >
+                            <Icon size={17} />
+                            <span>{COMMAND_GROUP_LABEL[key]}</span>
+                            {layout.direction === 'right' ? (
+                              <ChevronRight size={15} />
+                            ) : (
+                              <ChevronLeft size={15} />
+                            )}
+                          </button>
+                        )
+                      })}
+                      <button
+                        onClick={() => {
+                          closeOverlays()
+                          setDetails(true)
+                        }}
+                      >
+                        <Flag size={17} />
+                        <span>城池详情</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="shanhe-unknown">
+                    归属：
+                    {city.lordId === null ? '空城' : (game.officers[city.lordId]?.name ?? '未知')}
+                    <p>内部情报未公开，请从己方城派将侦察。</p>
+                  </div>
+                )}
               </section>
-            )}
-          </>
-        )}
-        {details && city && mine && (
-          <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
-            <CityDetails key={city.id} cityId={city.id} />
-          </FloatingPaper>
-        )}
-        {stacked && previousDraft?.kind === 'collect' && scoutedCityId === null && city && (
-          <div className="shanhe-previous-paper" inert>
+              {mine && group && (
+                <section
+                  id="shanhe-submenu"
+                  className="shanhe-paper shanhe-menu"
+                  aria-label={`${COMMAND_GROUP_LABEL[group]}指令`}
+                  style={{
+                    left: layout.submenuX,
+                    top: layout.y,
+                    width: layout.width,
+                    maxHeight: layout.maxHeight,
+                  }}
+                >
+                  <div className="shanhe-subheading">
+                    {COMMAND_GROUP_LABEL[group]} <small>选择指令</small>
+                  </div>
+                  <div className="shanhe-menu-items">
+                    {COMMAND_GROUPS[group].map((command) => (
+                      <button
+                        key={command}
+                        aria-label={COMMAND_LABEL[command]}
+                        title={COMMAND_LABEL[command]}
+                        onClick={() => begin(command)}
+                      >
+                        <span>{COMMAND_LABEL[command]}</span>
+                        <small>›</small>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+          {details && city && mine && (
+            <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
+              <CityDetails key={city.id} cityId={city.id} />
+            </FloatingPaper>
+          )}
+          {stacked && previousDraft?.kind === 'collect' && scoutedCityId === null && city && (
+            <div className="shanhe-previous-paper" inert>
+              <FloatingPaper
+                title={`${city.name} · ${COMMAND_LABEL[previousDraft.command]}`}
+                style={{
+                  left: previousPanel.x,
+                  top: previousPanel.y + previousOffset,
+                  width: previousPanel.width,
+                  maxHeight: previousPanel.maxHeight - previousOffset,
+                }}
+                onBack={back}
+              >
+                <CommandForm
+                  cityId={city.id}
+                  draft={previousDraft}
+                  onDraft={setDraft}
+                  onFire={fire}
+                />
+              </FloatingPaper>
+            </div>
+          )}
+          {draft.kind === 'collect' && !awaitingTarget && scoutedCityId === null && city && (
             <FloatingPaper
-              title={`${city.name} · ${COMMAND_LABEL[previousDraft.command]}`}
-              style={{
-                left: previousPanel.x,
-                top: previousPanel.y + previousOffset,
-                width: previousPanel.width,
-                maxHeight: previousPanel.maxHeight - previousOffset,
-              }}
+              title={`${city.name} · ${COMMAND_LABEL[draft.command]}`}
+              style={formStyle}
               onBack={back}
             >
               <CommandForm
+                key={`${draft.command}:${draft.awaiting}:${draft.officerId ?? ''}`}
                 cityId={city.id}
-                draft={previousDraft}
+                draft={draft}
                 onDraft={setDraft}
                 onFire={fire}
               />
             </FloatingPaper>
-          </div>
-        )}
-        {draft.kind === 'collect' && !awaitingTarget && scoutedCityId === null && city && (
-          <FloatingPaper
-            title={`${city.name} · ${COMMAND_LABEL[draft.command]}`}
-            style={formStyle}
-            onBack={back}
-          >
-            <CommandForm
-              key={`${draft.command}:${draft.awaiting}:${draft.officerId ?? ''}`}
-              cityId={city.id}
-              draft={draft}
-              onDraft={setDraft}
-              onFire={fire}
-            />
-          </FloatingPaper>
-        )}
-        {awaitingTarget && draft.kind === 'collect' && (
-          <div className="shanhe-target shanhe-paper">
-            <span>
-              <strong>
-                {city?.name} · {COMMAND_LABEL[draft.command]}
-              </strong>
-              为{' '}
-              {draft.officerIds
-                ? `${draft.officerIds.length} 名出征武将`
-                : game.officers[draft.officerId!]?.name}{' '}
-              选择目标城（{targets?.length ?? 0} 座）
-            </span>
-            <button onClick={back}>上一步</button>
-            <button onClick={cancel}>取消</button>
-          </div>
-        )}
-        {scoutedCityId !== null && (
-          <FloatingPaper
-            title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
-            style={formStyle}
-          >
-            <CityDetails key={scoutedCityId} cityId={scoutedCityId} />
-          </FloatingPaper>
-        )}
-        <div className="shanhe-lord-card" aria-label="君主信息">
-          {portrait ? (
-            <Portrait
-              portrait={portrait}
-              alt={game.officers[game.playerLordId]?.name ?? ''}
-              align="bottom"
-            />
-          ) : (
-            <span className="shanhe-lord-initial">{game.officers[game.playerLordId]?.name[0]}</span>
           )}
-          <div>
-            <small>主公</small>
-            <strong>{game.officers[game.playerLordId]?.name ?? '势力已灭亡'}</strong>
-            <span>治下 {query.playerCities().length} 城</span>
+          {scoutedCityId !== null && (
+            <FloatingPaper
+              title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
+              style={formStyle}
+            >
+              <CityDetails key={scoutedCityId} cityId={scoutedCityId} />
+            </FloatingPaper>
+          )}
+          <div className="shanhe-lord-card" aria-label="君主信息">
+            {portrait ? (
+              <Portrait
+                portrait={portrait}
+                alt={game.officers[game.playerLordId]?.name ?? ''}
+                align="bottom"
+              />
+            ) : (
+              <span className="shanhe-lord-initial">
+                {game.officers[game.playerLordId]?.name[0]}
+              </span>
+            )}
+            <div>
+              <small>主公</small>
+              <strong>{game.officers[game.playerLordId]?.name ?? '势力已灭亡'}</strong>
+              <span>治下 {query.playerCities().length} 城</span>
+            </div>
           </div>
-        </div>
-        <div className="shanhe-map-caption" aria-hidden>
-          <strong>天下舆图</strong>
-          <span>山河入卷 · 志在天下</span>
+          <div className="shanhe-map-caption" aria-hidden>
+            <strong>天下舆图</strong>
+            <span>山河入卷 · 志在天下</span>
+          </div>
         </div>
       </section>
       {active && <PauseDialogs />}

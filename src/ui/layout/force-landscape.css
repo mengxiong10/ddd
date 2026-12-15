@@ -1,10 +1,14 @@
+:root {
+  --game-safe-top: env(safe-area-inset-top, 0px);
+  --game-safe-right: env(safe-area-inset-right, 0px);
+  --game-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --game-safe-left: env(safe-area-inset-left, 0px);
+}
 .game-viewport {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
   overflow: hidden;
   background: #eee5ce;
 }
@@ -27,9 +31,29 @@
   min-height: 52px;
   border: 0;
   background: transparent;
-  color: #5b5541;
+  color: #fff;
   cursor: pointer;
   touch-action: manipulation;
+}
+.game-fullscreen-button svg {
+  filter: drop-shadow(0 1px 3px #322113);
+  animation: fullscreen-breathe 2s ease-in-out infinite;
+}
+@keyframes fullscreen-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-fullscreen-button svg {
+    animation: none;
+  }
 }
 .game-fullscreen-button:focus-visible {
   outline: 2px solid #b43f25;
@@ -74,8 +98,10 @@
 }
 
 .game-dialog {
-  max-width: calc(100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px);
-  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  left: calc(50% + (var(--game-safe-left) - var(--game-safe-right)) / 2);
+  top: calc(50% + (var(--game-safe-top) - var(--game-safe-bottom)) / 2);
+  max-width: calc(100dvw - var(--game-safe-left) - var(--game-safe-right) - 24px);
+  max-height: calc(100dvh - var(--game-safe-top) - var(--game-safe-bottom) - 24px);
 }
 
 /* 开局页标题右侧有留白，全屏入口不遮挡时期插画。 */
