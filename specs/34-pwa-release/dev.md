@@ -1,5 +1,9 @@
 # PWA 与版本发布开发文档
 
+## 应用与浏览器图标重绘（2026-12-15）
+
+用户直接授权替换，使用内置 imagegen 新绘方形书法图标，源图/提示词保存在本 spec。由源图缩放输出 public/icons/icon-192.png、icon-512.png、maskable-512.png，保留原 manifest 引用；新增 32/48px PNG favicon 并在 index.html 按 BASE_URL 声明，apple-touch-icon 沿用 192px。只进行尺寸导出，不手绘替代生成图。检查各尺寸可解码、构建包图标与 favicon 链接正确。TDD：否（素材与 HTML 声明）。
+
 状态：done（用户已确认方案与压缩参数，并进一步要求持久双版本、本地切换）。
 
 ## 方案与边界
@@ -216,3 +220,9 @@ Opening 扩展验收：period 四图 2,089,560 → 530,018 bytes，territory 四
 验证：34 个发布 art 文件（图片、字体、地形 JSON、SVG 和许可）自动生成 SHA-256 前 12 位文件名，原文件保持不变，独立头像和生成记录不进入发布包。CSS 边框/字体路径正确，registry 映射内嵌 JS。隔离测试验证重复构建 URL 稳定、只改一张图片只改变该文件 URL、清理上次构建输出、开发/测试返回原路径、发布排除和缺失 CSS 资源报错。已纳入 test:release 及现有发布检查链。
 
 653 项现有测试、4 项发布/资源测试、类型与根路径、/ddd/ 构建通过；ESLint 零错误，保留既有 dialog.tsx Fast Refresh 警告和构建大包提示。发布测试需在允许启动 Node 子进程的环境执行，沙箱内原有发布测试报 EPERM，解除该限制后 4 项全过。Chromium 对两个路径的生产包完成后台缓存后断网：34 个 art 文件全部可读取，全部 WebP decode 成功，地形 JSON 可解析；断网刷新、选时期/君主、进入经营地图通过，无运行时异常或资源 404，所有 art 请求均为哈希 URL。截图和报告位于 artifacts/asset-hash-check/。未修改 core、SDK、源素材或实际发布；PWA 仍由玩家确认更新。
+
+## 手机横屏全屏启动（2026-12-15）
+
+按用户追加授权，Vite manifest 的 display 从 standalone 改为 fullscreen，orientation 保持 landscape。首页的菜单安装引导通过 display-mode / pointer 媒体查询控制，不引入第二套安装状态或依赖。浏览器标签页全屏交互和动态视口由现有 ForceLandscape 实现，见 [24 开发记录](../24-shanhe-opening-flow/dev.md)。构建检查生成 manifest 的 fullscreen/landscape；Android 安装后的系统工具栏和方向锁定需真机验收，浏览器模拟不能代替。
+
+图标验证完成：五张运行图标均可解码且尺寸正确，生产构建通过；dist/index.html 的两条 favicon 链接与发布文件一致。生成源图与完整内置 imagegen 提示词见 [生成记录](app-icon-generation.md)，未发布线上。

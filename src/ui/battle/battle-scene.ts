@@ -1014,9 +1014,26 @@ export function createBattleScene(
     render: { antialias: true, roundPixels: false },
     input: { activePointers: 3, mouse: { preventDefaultWheel: true }, touch: { capture: true } },
   })
+  const syncSize = () => {
+    if (!game.isBooted || disposed) return
+    const width = mount.clientWidth
+    const height = mount.clientHeight
+    if (width && height && (width !== game.scale.width || height !== game.scale.height)) {
+      game.scale.resize(width, height)
+    }
+    game.scale.updateBounds()
+  }
+  const resizeObserver = new ResizeObserver(syncSize)
+  resizeObserver.observe(mount)
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') syncSize()
+  }
+  document.addEventListener('visibilitychange', onVisible)
   return {
     destroy() {
       disposed = true
+      resizeObserver.disconnect()
+      document.removeEventListener('visibilitychange', onVisible)
       shutdown()
       game.destroy(true)
       mount.remove()

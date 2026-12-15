@@ -33,14 +33,14 @@ export function DialogContent({
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 grid w-[min(92vw,32rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-lg border bg-card p-5 shadow-lg',
+          'game-dialog fixed left-1/2 top-1/2 z-50 grid w-[min(92vw,32rem)] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-lg border bg-card p-5 shadow-lg',
           className
         )}
         {...props}
       >
         {children}
         {showClose && (
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
+          <DialogPrimitive.Close className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
             <X className="h-4 w-4" />
             <span className="sr-only">关闭</span>
           </DialogPrimitive.Close>

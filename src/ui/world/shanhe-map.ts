@@ -412,6 +412,7 @@ export function createShanheMap(
     },
   })
   const syncSize = () => {
+    if (!ready || destroyed) return
     const width = mount.clientWidth
     const height = mount.clientHeight
     if (width && height && (width !== game.scale.width || height !== game.scale.height)) {
@@ -419,6 +420,12 @@ export function createShanheMap(
     }
     game.scale.updateBounds()
   }
+  const resizeObserver = new ResizeObserver(syncSize)
+  resizeObserver.observe(mount)
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') syncSize()
+  }
+  document.addEventListener('visibilitychange', onVisible)
   return {
     update(next: ShanheMapModel) {
       if (model === next) return
@@ -474,6 +481,8 @@ export function createShanheMap(
     },
     destroy() {
       destroyed = true
+      resizeObserver.disconnect()
+      document.removeEventListener('visibilitychange', onVisible)
       complete(false)
       ready = false
       mount.remove()

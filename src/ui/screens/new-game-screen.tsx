@@ -131,6 +131,7 @@ export function NewGameScreen({
       <div className="opening-frame" aria-hidden="true" />
       {step === 'cover' ? (
         <section className="opening-cover" aria-label="三国·山河首页">
+          <p className="opening-install-hint">推荐从浏览器菜单安装到桌面，横屏全屏游玩。</p>
           <div className="opening-cover-titles">
             <h1 className="opening-cover-title">
               三国<span>·</span>山河
@@ -194,11 +195,16 @@ export function NewGameScreen({
                       <span className="opening-period-number" aria-hidden="true">
                         {['壹', '贰', '叁', '肆'][index]}
                       </span>
-                      <span className="opening-period-year">
-                        {period.startYear}
-                        <small>年</small>
+                      <span className="opening-period-heading">
+                        <span className="opening-period-year">
+                          {period.startYear}
+                          <small>年</small>
+                        </span>
+                        <span className="opening-period-separator" aria-hidden="true">
+                          ●
+                        </span>
+                        <span className="opening-period-name">{period.name}</span>
                       </span>
-                      <span className="opening-period-name">{period.name}</span>
                       <img
                         className="opening-period-art"
                         src={OPENING_ART.periods[period.id]}

@@ -45,7 +45,7 @@ export default defineConfig(async ({ command, mode }) => {
           lang: 'zh-CN',
           start_url: base,
           scope: base,
-          display: 'standalone',
+          display: 'fullscreen',
           orientation: 'landscape',
           theme_color: '#eee5ce',
           background_color: '#eee5ce',

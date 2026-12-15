@@ -2,8 +2,10 @@
   background: #201e16a6;
 }
 .save-paper {
+  display: flex;
+  flex-direction: column;
   width: min(680px, 94vw);
-  max-height: 92dvh;
+  overflow: hidden;
   gap: 20px;
   padding: 16px 22px;
   color: #3e3020;
@@ -25,6 +27,9 @@
 }
 .save-list {
   display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 12px;
 }
 .save-slot {
@@ -199,7 +204,7 @@
     font-size: 12px;
   }
   .save-button {
-    min-height: 36px;
+    min-height: 44px;
     font-size: 15px;
     padding: 5px 12px;
   }

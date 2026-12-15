@@ -52,6 +52,8 @@
 
 ## 流程
 
+- 手机横屏呈现（2026-12-15，24 修订）：不再 CSS 强制旋转；竖屏覆盖横置提示并保留页面/对局，点击文档全屏后尝试方向锁定，失败允许手动横置。React/Phaser 共用实际容器与安全区，Portal 随文档进入全屏；PWA 配置 fullscreen/landscape。手机小高度时期页始终保留插画和地图，君主名录保持单列。
+
 - **水墨山河渲染（`23-shanhe-world-migration`）**：正式经营页使用 React 控件 + Phaser 4 地图，统一消费正式 SDK 实例；城池两级级联菜单就近展开并按空间翻转，参数与详情用卷宗浮层。App 统一管理战斗入场、反馈和暂停流程。
 
 spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ spec-build（实现）→ spec-refactor（重构）

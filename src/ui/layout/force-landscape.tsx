@@ -1,42 +1,93 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Maximize, Minimize, RotateCw } from 'lucide-react'
+import './force-landscape.css'
 
-const isPortrait = (): boolean =>
-  typeof window !== 'undefined' && window.innerHeight > window.innerWidth
+const isPortrait = () => window.innerHeight > window.innerWidth
 
-/**
- * 强制横屏包裹层（`21-main-flow-ui`）：横屏直接渲染 children；竖屏时把整个 app 用 CSS
- * `rotate(90deg)` + 宽高互换旋转成横屏呈现（取代「请旋转」遮罩，因 screen.orientation.lock 在
- * iOS Safari/普通网页不可用）。指针/触控事件随 transform 一并旋转、坐标自洽，无需手动反算。
- * 横竖屏始终保留同一容器结构，方向切换只改样式，避免子页面被重挂载而丢失选择。
- */
+/** 保留页面挂载；由设备真实横屏呈现，全屏涵盖文档内所有 Portal。 */
 export function ForceLandscape({ children }: { readonly children: ReactNode }) {
-  const [portrait, setPortrait] = useState<boolean>(isPortrait)
+  const [portrait, setPortrait] = useState(isPortrait)
+  const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     const onResize = () => setPortrait(isPortrait())
+    const onFullscreen = () => {
+      setFullscreen(!!document.fullscreenElement)
+      setError('')
+    }
     window.addEventListener('resize', onResize)
-    window.addEventListener('orientationchange', onResize)
+    window.visualViewport?.addEventListener('resize', onResize)
+    document.addEventListener('fullscreenchange', onFullscreen)
     return () => {
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('orientationchange', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
+      document.removeEventListener('fullscreenchange', onFullscreen)
     }
   }, [])
 
+  async function toggleFullscreen() {
+    if (pending) return
+    setPending(true)
+    setError('')
+    try {
+      if (document.fullscreenElement) {
+        screen.orientation?.unlock()
+        await document.exitFullscreen()
+      } else {
+        await document.documentElement.requestFullscreen()
+        // 部分浏览器只允许在全屏中锁定方向；失败仍可手动横置。
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (direction: 'landscape') => Promise<void>
+        }
+        await orientation?.lock?.('landscape').catch(() => undefined)
+      }
+    } catch {
+      setError('全屏切换失败，请重试。也可横置手机继续游玩。')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const fullscreenButton = document.fullscreenEnabled && (
+    <button
+      className="game-fullscreen-button"
+      aria-label={fullscreen ? '退出全屏' : '全屏游玩'}
+      title={fullscreen ? '退出全屏' : '全屏游玩'}
+      disabled={pending}
+      onClick={() => void toggleFullscreen()}
+    >
+      {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+    </button>
+  )
+
   return (
-    <div style={{ position: 'fixed', inset: 0, overflow: 'hidden' }}>
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: portrait ? '100%' : 0,
-          width: portrait ? '100vh' : '100%',
-          height: portrait ? '100vw' : '100%',
-          transformOrigin: '0 0',
-          transform: portrait ? 'rotate(90deg)' : undefined,
-        }}
-      >
-        {children}
+    <>
+      <div className="game-viewport">
+        <div className="game-viewport-content" inert={portrait} aria-hidden={portrait}>
+          {children}
+        </div>
+        {!portrait && fullscreenButton}
+        {!portrait && error && (
+          <p className="game-fullscreen-error" role="status">
+            {error}
+          </p>
+        )}
       </div>
-    </div>
+      {portrait &&
+        createPortal(
+          <div className="game-orientation" role="dialog" aria-modal="true" aria-label="请横置手机">
+            <RotateCw size={40} aria-hidden="true" />
+            <h1>请横置手机</h1>
+            <p>横屏展开山河，继续当前页面</p>
+            {document.fullscreenEnabled && <p>点击右侧全屏，获得更大游玩空间</p>}
+            {fullscreenButton}
+            {error && <p role="status">{error}</p>}
+          </div>,
+          document.body
+        )}
+    </>
   )
 }
