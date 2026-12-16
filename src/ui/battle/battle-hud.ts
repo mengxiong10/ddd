@@ -40,9 +40,8 @@ const MAP_COLORS: Record<Terrain, number> = {
   city: 0x665f48,
 }
 export interface BattleSettings {
-  animations: boolean
   fast: boolean
-  watchEnemy: boolean
+  watchEnemyMovement: boolean
 }
 interface HudModel {
   sdk: Game
@@ -95,6 +94,14 @@ export class BattleHud {
       width: size.width - safe.left - safe.right,
       height: size.height - safe.top - safe.bottom,
     }
+  }
+  private centeredStart(length: number, axis: 'x' | 'y') {
+    const size = canvasSize(this.scene)
+    const safe = gameSafeArea()
+    const start = axis === 'x' ? safe.left : safe.top
+    const available = axis === 'x' ? this.size.width : this.size.height
+    const full = axis === 'x' ? size.width : size.height
+    return Phaser.Math.Clamp((full - length) / 2 - start, 0, available - length)
   }
   private point(p: Phaser.Input.Pointer) {
     const point = canvasPoint(this.scene, p)
@@ -158,7 +165,8 @@ export class BattleHud {
     enabled = true,
     value?: number,
     height = 40,
-    variant: 'green' | 'red' | 'paper' | 'tab' | 'activeTab' | 'icon' = 'paper'
+    variant: 'green' | 'red' | 'paper' | 'tab' | 'activeTab' | 'icon' = 'paper',
+    fontSize?: number
   ) {
     const activeTab = variant === 'activeTab'
     const tab = activeTab || variant === 'tab'
@@ -183,7 +191,8 @@ export class BattleHud {
         x + width / 2,
         y + height / 2,
         label,
-        tab ? Math.min(17, Math.max(10, (width - 12) / label.length)) : height <= 34 ? 13 : 16,
+        fontSize ??
+          (tab ? Math.min(17, Math.max(10, (width - 12) / label.length)) : height <= 34 ? 13 : 16),
         dark ? PALE_GOLD : INK,
         DISPLAY_FONT
       )
@@ -262,9 +271,9 @@ export class BattleHud {
     bar
       .fillStyle(0x354f43)
       .fillGradientStyle(0x354f43, 0x405445, 0x263b32, 0x293c33)
-      .fillRect(0, bottom, w, this.footer)
-    bar.lineStyle(1, GOLD).lineBetween(0, bottom, w, bottom)
-    bar.lineStyle(1, GOLD, 0.35).lineBetween(0, bottom + 3, w, bottom + 3)
+      .fillRect(-safe.left, bottom, w + safe.left + safe.right, this.footer + safe.bottom)
+    bar.lineStyle(1, GOLD).lineBetween(-safe.left, bottom, w + safe.right, bottom)
+    bar.lineStyle(1, GOLD, 0.35).lineBetween(-safe.left, bottom + 3, w + safe.right, bottom + 3)
     this.root.add(bar)
     const textY = bottom + this.footer / 2
     const textSize = compact ? 15 : 18
@@ -356,16 +365,22 @@ export class BattleHud {
     const status = m.notice || m.hint
     if (status && !m.modal && (!b.outcome || m.busy)) {
       this.text(
-        m.intro ? w / 2 : (w + 126) / 2,
-        m.intro ? 24 : bottom - 12,
+        this.centeredStart(0, 'x'),
+        24,
         status,
         m.intro ? 22 : compact ? 13 : 15,
         m.notice ? RED : INK
       )
         .setPadding(10, 4)
         .setBackgroundColor('#f3e5bf')
-        .setWordWrapWidth(w - 176, true)
-        .setOrigin(0.5, m.intro ? 0 : 1)
+        .setWordWrapWidth(
+          Math.max(
+            1,
+            2 * Math.min(this.centeredStart(0, 'x'), w - this.centeredStart(0, 'x')) - 24
+          ),
+          true
+        )
+        .setOrigin(0.5, 0)
     }
 
     if (m.menu && m.draft.kind !== 'idle' && !m.busy) this.actionMenu(m, bottom)
@@ -374,25 +389,26 @@ export class BattleHud {
       this.scrim()
       const pw = Math.min(410, w - 36),
         ph = Math.min(212, h - 30)
-      const x = (w - pw) / 2,
-        y = (h - ph) / 2
+      const x = this.centeredStart(pw, 'x'),
+        y = this.centeredStart(ph, 'y'),
+        center = x + pw / 2
       this.panel(x, y, pw, ph)
       this.text(
-        w / 2,
+        center,
         y + 42,
         `${m.game.cities[b.targetCityId]?.name ?? ''}之战`,
         19,
         GREEN
       ).setOrigin(0.5)
       this.text(
-        w / 2,
+        center,
         y + 92,
         b.outcome === 'playerWin' ? '我军获胜' : '此战失利',
         32,
         RED
       ).setOrigin(0.5)
-      if (m.notice) this.text(w / 2, y + 124, m.notice, 14, RED).setOrigin(0.5)
-      this.button(w / 2 - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'red')
+      if (m.notice) this.text(center, y + 124, m.notice, 14, RED).setOrigin(0.5)
+      this.button(center - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'red')
     }
   }
   private menuX(anchor: number, width: number) {
@@ -440,7 +456,8 @@ export class BattleHud {
           true,
           undefined,
           rowHeight - 2,
-          cascading && command === 'cast' ? 'red' : 'green'
+          cascading && command === 'cast' ? 'red' : 'green',
+          this.size.height < 550 ? 14 : undefined
         )
       )
     }
@@ -472,7 +489,8 @@ export class BattleHud {
           c.enabled,
           c.def.id,
           40,
-          'green'
+          'green',
+          this.size.height < 550 ? 14 : undefined
         )
       })
       if (!choices.length) this.text(x + 18, y + 25, '尚无可用计谋', 14)
@@ -514,7 +532,11 @@ export class BattleHud {
     this.root.add(surface)
   }
   private scrim(close = false) {
-    const bg = this.scene.add.rectangle(0, 0, this.size.width, this.size.height, 0, 0).setOrigin(0)
+    const safe = gameSafeArea()
+    const size = canvasSize(this.scene)
+    const bg = this.scene.add
+      .rectangle(-safe.left, -safe.top, size.width, size.height, 0, 0)
+      .setOrigin(0)
     bg.setInteractive()
     bg.on(
       'pointerdown',
@@ -530,8 +552,8 @@ export class BattleHud {
     const { width: w, height: h } = this.size
     const outerWidth = Math.min(660, w - 32),
       outerHeight = Math.min(490, h - 24),
-      outerX = (w - outerWidth) / 2,
-      outerY = (h - outerHeight) / 2
+      outerX = this.centeredStart(outerWidth, 'x'),
+      outerY = this.centeredStart(outerHeight, 'y')
     this.panel(outerX, outerY, outerWidth, outerHeight)
     const surface = this.scene.add
       .rectangle(outerX, outerY, outerWidth, outerHeight, 0, 0)
@@ -553,7 +575,6 @@ export class BattleHud {
       weather: '天气详情',
       settings: '军令与演出',
       retreat: '全军撤退',
-      'end-day': '结束当日',
     }[m.modal!]
     const heading = this.scene.add.graphics()
     heading.lineStyle(1, GOLD, 0.65)
@@ -578,21 +599,14 @@ export class BattleHud {
     back.on('pointerover', (p: Phaser.Input.Pointer) => tip.setVisible(!p.wasTouch))
     back.on('pointerout', () => tip.setVisible(false))
     const b = m.battle
-    if (m.modal === 'retreat' || m.modal === 'end-day') {
-      this.text(
-        x + 24,
-        y + 85,
-        m.modal === 'retreat'
-          ? '撤退将判定此战失败，是否收兵？'
-          : '尚有武将可以行动，是否结束当日？',
-        compact ? 15 : 18
-      )
+    if (m.modal === 'retreat') {
+      this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18)
       this.button(
         x + pw / 2 - 110,
         y + ph - 75,
         220,
-        m.modal === 'retreat' ? '确认撤退' : '确认结束当日',
-        m.modal === 'retreat' ? 'confirmRetreat' : 'confirmEndDay',
+        '确认撤退',
+        'confirmRetreat',
         true,
         undefined,
         44,
@@ -600,9 +614,8 @@ export class BattleHud {
       )
     } else if (m.modal === 'settings') {
       const controls = [
-        [`战斗动画：${m.settings.animations ? '开启' : '关闭'}`, 'animations'],
         [`移动速度：${m.settings.fast ? '快速' : '正常'}`, 'fast'],
-        [`观看敌军：${m.settings.watchEnemy ? '开启' : '略过'}`, 'watchEnemy'],
+        [`敌军移动：${m.settings.watchEnemyMovement ? '观看' : '略过'}`, 'watchEnemyMovement'],
       ]
       controls.forEach(([label, cmd], i) =>
         this.button(x + 24, y + 62 + i * 42, pw - 48, label!, cmd!, true, undefined, 38)

@@ -36,16 +36,16 @@ const SPRITE = { infantry: 0, cavalry: 1, archer: 2, navy: 3, mystic: 4, elite: 
 const same = (a: Position, b: Position) => a.x === b.x && a.y === b.y
 const center = (p: Position) => ({ x: (p.x + 0.5) * TILE, y: (p.y + 0.5) * TILE })
 const SETTINGS_KEY = 'shanhe-battle-presentation'
+const FLOAT_DURATION = 1100
 function readSettings(): BattleSettings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
     return {
-      animations: s.animations !== false,
       fast: s.fast === true,
-      watchEnemy: s.watchEnemy !== false,
+      watchEnemyMovement: (s.watchEnemyMovement ?? s.watchEnemy) !== false,
     }
   } catch {
-    return { animations: true, fast: false, watchEnemy: true }
+    return { fast: false, watchEnemyMovement: true }
   }
 }
 
@@ -221,7 +221,7 @@ export function createBattleScene(
       if (unit) this.focus(unit.pos)
     }
     private async playIntro() {
-      if (!this.settings.animations || this.battle.outcome) return
+      if (this.battle.outcome) return
       this.intro = true
       this.busy = true
       const both = [this.commander('opponent'), this.commander('player')]
@@ -376,7 +376,7 @@ export function createBattleScene(
       this.busy = true
       this.skip = false
       this.renderHud()
-      await this.walk(id, path, this.settings.animations)
+      await this.walk(id, path, false)
       if (disposed) return
       this.preview = to
       this.draft = { kind: 'unit', officerId: id, moveTo: to }
@@ -478,22 +478,14 @@ export function createBattleScene(
           this.modal = c
           break
         case 'endDay': {
-          const remaining = Object.values(this.battle.units).some(
-            (u) => u.side === 'player' && selectableReason(sdk, this.battle, u.officerId).ok
-          )
-          if (remaining) this.modal = 'end-day'
-          else void this.execute({ type: 'endDay' })
-          break
-        }
-        case 'confirmEndDay':
           void this.execute({ type: 'endDay' })
           break
+        }
         case 'confirmRetreat':
           void this.execute({ type: 'retreat' })
           break
-        case 'animations':
         case 'fast':
-        case 'watchEnemy':
+        case 'watchEnemyMovement':
           this.settings = { ...this.settings, [c]: !this.settings[c] }
           try {
             localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings))
@@ -557,12 +549,12 @@ export function createBattleScene(
       const { action, before, after } = step
       const actor = before.units[action.officerId]!
       this.battle = before
-      const animate =
-        this.settings.animations &&
-        (actor.side === 'player' || this.settings.watchEnemy) &&
-        !this.skip
-      if (!animate) {
+      if (this.skip) {
         this.battle = after
+        this.render()
+        const from = action.moveTo ?? actor.pos
+        const target = action.terminal.kind === 'rest' ? from : (action.terminal.target ?? from)
+        await this.playChanges(before, after, actor.officerId, target, false)
         return
       }
 
@@ -573,7 +565,12 @@ export function createBattleScene(
       this.notice = actor.side === 'player' ? `${name} 行动` : `敌军 · ${name} 行动`
       this.render()
       if (previewed) this.figures.get(actor.officerId)?.setPosition(...this.point(from))
-      else await this.walk(actor.officerId, step.path, true)
+      else
+        await this.walk(
+          actor.officerId,
+          step.path,
+          actor.side === 'player' || this.settings.watchEnemyMovement
+        )
       if (disposed) return
       if (!this.skip) {
         if (term.kind === 'rest') {
@@ -604,7 +601,8 @@ export function createBattleScene(
       before: BattleState,
       after: BattleState,
       actorId?: OfficerId,
-      target?: Position
+      target?: Position,
+      animate = true
     ) {
       if (this.skip) return
       const units = Object.values(after.units)
@@ -613,18 +611,12 @@ export function createBattleScene(
         const prior = before.units[u.officerId]!
         const delta = u.troops - prior.troops
         if (delta) {
-          this.float(
-            u.pos,
-            `${delta > 0 ? '+' : ''}${delta}`,
-            delta > 0 ? '#496c57' : '#9e4938',
-            0,
-            440
-          )
+          this.float(u.pos, `${delta > 0 ? '+' : ''}${delta}`, delta > 0 ? '#496c57' : '#9e4938', 0)
           showNumbers = true
         }
         const mp = u.mp - prior.mp
         if (u.officerId === actorId && mp) {
-          this.float(u.pos, `计谋值 ${mp > 0 ? '+' : ''}${mp}`, '#526e79', delta ? 26 : 0, 440)
+          this.float(u.pos, `计谋值 ${mp > 0 ? '+' : ''}${mp}`, '#526e79', delta ? 30 : 0)
           showNumbers = true
         }
       }
@@ -635,11 +627,11 @@ export function createBattleScene(
         ] as const
         for (const [i, [side, lost]] of food.entries()) {
           if (lost <= 0) continue
-          this.float(target, `${side}粮 -${lost}`, '#9e4938', 36 + i * 23, 440)
+          this.float(target, `${side}粮 -${lost}`, '#9e4938', 40 + i * 30)
           showNumbers = true
         }
       }
-      if (showNumbers) await this.pause(440)
+      if (showNumbers) await this.pause(FLOAT_DURATION)
       if (disposed || this.skip) return
 
       const animations: Promise<void>[] = []
@@ -647,14 +639,14 @@ export function createBattleScene(
         const prior = before.units[u.officerId]!
         if (u.status !== prior.status) {
           const status = u.status === 'normal' ? '恢复正常' : BATTLE_STATUS_LABEL[u.status]
-          this.float(u.pos, status, u.status === 'normal' ? '#526e79' : '#9e4938', 8, 390)
+          this.float(u.pos, status, u.status === 'normal' ? '#526e79' : '#9e4938', 8)
           const figure = this.figures.get(u.officerId)
-          if (u.status === 'dead' && figure)
+          if (animate && u.status === 'dead' && figure)
             animations.push(this.motion(figure, { alpha: 0, y: figure.y + 10 }, 360))
         }
-        if (u.level > prior.level) this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 26, 390)
+        if (u.level > prior.level) this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 30)
         else if (u.experience > prior.experience)
-          this.float(u.pos, `经验 +${u.experience - prior.experience}`, '#8b662b', 26, 390)
+          this.float(u.pos, `经验 +${u.experience - prior.experience}`, '#8b662b', 30)
       }
       const weather = before.weather !== after.weather && actorId !== undefined
       const revealed =
@@ -669,12 +661,12 @@ export function createBattleScene(
         return u.status !== prior.status || u.level > prior.level || u.experience > prior.experience
       })
       if (changed || weather || revealed || (!showNumbers && actorId !== undefined))
-        animations.push(this.pause(390))
+        animations.push(this.pause(changed ? FLOAT_DURATION : 390))
       await Promise.all(animations)
     }
     private async playDay(step: BattleDayEvent) {
       const { before, after } = step
-      if (!this.settings.animations || this.skip) return
+      if (this.skip) return
       this.battle = before
       this.notice = `我军耗粮 ${before.playerProvisions - after.playerProvisions}`
       this.render()
@@ -726,11 +718,13 @@ export function createBattleScene(
     }
     private async strike(from: Position, to: Position, ranged: boolean) {
       const a = center(from),
-        b = center(to)
+        b = center(to),
+        effectScale = Math.max(1, 1 / this.world.scaleX)
       if (ranged) {
         const arrow = this.add
           .rectangle(a.x, a.y, 23, 3, INK)
           .setRotation(Math.atan2(b.y - a.y, b.x - a.x))
+          .setScale(effectScale)
         this.effects.add(arrow)
         await this.motion(arrow, { x: b.x, y: b.y }, 220)
         arrow.destroy()
@@ -749,14 +743,23 @@ export function createBattleScene(
         const slash = this.add
           .text(b.x, b.y - 12, '╱', { fontSize: 62, color: '#9e4938', fontFamily: 'serif' })
           .setOrigin(0.5)
+          .setScale(effectScale)
         this.effects.add(slash)
-        await this.motion(slash, { alpha: 0, scaleX: 1.4, scaleY: 1.4 }, 260)
+        await this.motion(
+          slash,
+          { alpha: 0, scaleX: 1.4 * effectScale, scaleY: 1.4 * effectScale },
+          260
+        )
         slash.destroy()
       }
       if (disposed || this.skip) return
-      const ring = this.add.circle(b.x, b.y, 10).setStrokeStyle(3, RED, 0.8)
+      const ring = this.add.circle(b.x, b.y, 10).setStrokeStyle(3, RED, 0.8).setScale(effectScale)
       this.effects.add(ring)
-      await this.motion(ring, { scaleX: 2.8, scaleY: 2.8, alpha: 0 }, 180)
+      await this.motion(
+        ring,
+        { scaleX: 2.8 * effectScale, scaleY: 2.8 * effectScale, alpha: 0 },
+        180
+      )
       ring.destroy()
     }
     private async spell(from: Position, to: Position, id: number) {
@@ -770,41 +773,53 @@ export function createBattleScene(
       }
       const color = colors[family],
         a = center(from),
-        b = center(to)
+        b = center(to),
+        effectScale = Math.max(1, 1 / this.world.scaleX)
       if (!same(from, to)) {
-        const orb = this.add.circle(a.x, a.y, 8, color, 0.8)
+        const orb = this.add.circle(a.x, a.y, 8, color, 0.8).setScale(effectScale)
         this.effects.add(orb)
         await this.motion(orb, { x: b.x, y: b.y }, 210)
         orb.destroy()
       }
       if (disposed || this.skip) return
-      const ring = this.add.circle(b.x, b.y, 9, color, 0.25).setStrokeStyle(2, color)
+      const ring = this.add
+        .circle(b.x, b.y, 9, color, 0.25)
+        .setStrokeStyle(2, color)
+        .setScale(effectScale)
       this.effects.add(ring)
       await this.motion(
         ring,
-        { scaleX: family === 'wind' ? 5 : 3.5, scaleY: family === 'water' ? 2 : 3.5, alpha: 0 },
+        {
+          scaleX: (family === 'wind' ? 5 : 3.5) * effectScale,
+          scaleY: (family === 'water' ? 2 : 3.5) * effectScale,
+          alpha: 0,
+        },
         420
       )
       ring.destroy()
     }
-    private float(p: Position, message: string, color: string, offset = 0, duration = 440) {
+    private float(p: Position, message: string, color: string, offset = 0) {
       const c = center(p)
+      const scale = this.world.scaleX
+      const speed = this.settings.fast ? 0.65 : 1
       const text = this.add
-        .text(c.x, c.y - 25 - offset, message, {
+        .text(c.x, c.y - (25 + offset) / scale, message, {
           fontFamily: 'serif',
-          fontSize: 20,
+          fontSize: 22,
           color,
           stroke: '#f7efd9',
           strokeThickness: 3,
           fontStyle: 'bold',
         })
         .setOrigin(0.5)
+        .setScale(1 / scale)
       this.effects.add(text)
       this.tweens.add({
         targets: text,
-        y: text.y - 32,
+        y: text.y - 24 / scale,
         alpha: 0,
-        duration: this.settings.fast ? duration * 0.65 : duration,
+        delay: 600 * speed,
+        duration: (FLOAT_DURATION - 600) * speed,
         onComplete: () => text.destroy(),
       })
     }
@@ -906,6 +921,8 @@ export function createBattleScene(
       const { x, y } = center(tile)
       const g = this.markers
       g.save().translateCanvas(x, y)
+      const size = Math.min(2.4, Math.max(1.4, 1 / this.world.scaleX))
+      g.scaleCanvas(size, size)
       if (attack) {
         for (const angle of [-Math.PI / 4, Math.PI / 4]) {
           g.save().rotateCanvas(angle)
@@ -981,7 +998,7 @@ export function createBattleScene(
       const p = d.kind !== 'idle' ? (d.moveTo ?? this.battle.units[d.officerId]!.pos) : this.tile
       const c = p ? center(p) : { x: 0, y: 0 }
       const hint = this.busy
-        ? '军阵演进中…'
+        ? ''
         : d.kind === 'unit'
           ? this.menu
             ? '请选择行动；取消可退回原位'

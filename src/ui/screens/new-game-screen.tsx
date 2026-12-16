@@ -57,8 +57,8 @@ export function NewGameScreen({
   const [restoring, setRestoring] = useState(false)
   const [flow, send] = useReducer(openingFlowReducer, {
     step: canCancel ? 'scenario' : 'cover',
-    scenarioId: null,
-    lordId: null,
+    scenarioId: SCENARIOS[0]?.id ?? null,
+    lordId: SCENARIOS[0] ? (lordsForScenario(SCENARIOS[0].id)[0]?.id ?? null) : null,
   })
   const { step, scenarioId, lordId } = flow
   useEffect(() => onCoverChange(step === 'cover'), [step, onCoverChange])

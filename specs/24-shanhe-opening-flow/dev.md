@@ -74,7 +74,7 @@ Chromium 逐一预览四时期 51 个选项，33 位独立人物全部正确加�
 ## 方案与接口
 
 - `NewGameScreen({onStarted,canCancel,onCancel})` 保持接口，在现有开局入口内编排三页，仍调用 store 的 `newGame`；不修改 core/store/data 接口。
-- `openingFlowReducer(state,action)` 管理页面、时期与君主选择。首次时期为空；同一时期再次点击前进；换时期重置君主；返回保留选择。纯 UI 状态，不复制规则。
+- `openingFlowReducer(state,action)` 管理页面、时期与君主选择。初始选中首个时期及其首位君主；点击已选时期前进；换时期重置君主；返回保留选择。纯 UI 状态，不复制规则。选中画卷整体上下浮动并有暖光、君主名签以短暂高亮提示切换；势力图按帧重绘所选城池闪动，减少动态效果时停用动画并保留静态标记。
 - `ScenarioPreviewMap({preview,selectedLordId})` 仅供君主页使用新绘宣纸底图与既有投影，通过 Canvas 绘制实时城池和选中城名；时期页以 `OPENING_ART.territories` 注册的四张水墨势力位图展示，`img` 保持宽高比，不使用 SVG 分区。
 - 美术经 `ui/assets/registry.ts` 访问。页面 CSS 局部作用域，复用公共 Button 的朱砂金框。React DOM 绘制控件与文字，Canvas 绘制只读预览，不引入第二个 Phaser 实例。
 
@@ -186,6 +186,8 @@ Chromium 逐一预览四时期 51 个选项，33 位独立人物全部正确加�
 标题居中验证：740×300、800×360、844×390 的四个年份/圆点/标题组合均居中且无溢出；1440×900 保留纵向标题和隐藏圆点。类型检查、格式及 diff 检查通过。[800×360 标题截图](review-phone-period-heading.webp)。
 
 ## 小米 Chrome 横屏与清晰度修订（2026-12-15）
+
+横屏定位修订：公共居中弹框以屏幕几何中心为基准，尺寸受两侧及上下安全区约束；背景仍铺满屏幕。
 
 状态：done；用户已批准并授权实施。TDD：否（UI），坐标换算等关键行为使用少量测试和真实 Chromium 验证。
 

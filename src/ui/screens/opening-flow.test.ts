@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { SCENARIOS, lordsForScenario } from '../../data/scenarios'
 import { openingFlowReducer, type OpeningFlow } from './opening-flow'
 
-const initial: OpeningFlow = { step: 'cover', scenarioId: null, lordId: null }
+const initial: OpeningFlow = {
+  step: 'cover',
+  scenarioId: SCENARIOS[0]!.id,
+  lordId: lordsForScenario(SCENARIOS[0]!.id)[0]!.id,
+}
 const pick = (state: OpeningFlow, index = 0) => {
   const period = SCENARIOS[index]!
   return openingFlowReducer(state, {
@@ -13,18 +17,15 @@ const pick = (state: OpeningFlow, index = 0) => {
 }
 
 describe('开局选择流程', () => {
-  it('首次不预选，第一点只高亮，再点同一时期才前进', () => {
+  it('首次预选首个时期，点击已选时期前进', () => {
     const opened = openingFlowReducer(initial, { type: 'open' })
-    expect(opened).toEqual({ step: 'scenario', scenarioId: null, lordId: null })
-    const selected = pick(opened)
-    expect(selected.step).toBe('scenario')
-    expect(selected.scenarioId).toBe(SCENARIOS[0]!.id)
-    expect(pick(selected).step).toBe('lord')
+    expect(opened).toEqual({ ...initial, step: 'scenario' })
+    expect(pick(opened).step).toBe('lord')
   })
 
   it('返回时期和首页后保留同一时期的君主选择', () => {
     const opened = openingFlowReducer(initial, { type: 'open' })
-    const selected = pick(pick(opened))
+    const selected = pick(opened)
     const lordId = lordsForScenario(selected.scenarioId!)[1]!.id
     const chosen = openingFlowReducer(selected, { type: 'lord', lordId })
     const back = openingFlowReducer(chosen, { type: 'back' })
@@ -37,7 +38,7 @@ describe('开局选择流程', () => {
 
   it('切换时期时只高亮新时期，君主重置为其首位合法候选', () => {
     const opened = openingFlowReducer(initial, { type: 'open' })
-    const selected = pick(pick(opened))
+    const selected = pick(opened)
     const chosen = openingFlowReducer(selected, {
       type: 'lord',
       lordId: lordsForScenario(selected.scenarioId!)[1]!.id,

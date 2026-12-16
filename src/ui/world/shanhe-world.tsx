@@ -54,6 +54,8 @@ import { EndGameDialog, SaveDialog } from '../save-dialog'
 import './shanhe-world.css'
 
 const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
+const panelLeft = (width: number) =>
+  `clamp(12px, calc((100% - ${width}px + var(--game-safe-right) - var(--game-safe-left)) / 2), calc(100% - ${width}px - 12px))`
 /** 正式经营页：唯一游戏状态来自 SDK 实例，地图只负责表现。 */
 export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const worldMap = useWorldMap()
@@ -222,7 +224,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     if (next.kind === 'pick-command') setMenuOpen(true)
   }
   const formStyle: CSSProperties = {
-    left: panel.x,
+    left: panelLeft(panel.width),
     top: panel.y + (stacked && viewport.height > 500 ? 24 : 0),
     width: panel.width,
     maxHeight: panel.maxHeight - (stacked && viewport.height > 500 ? 24 : 0),
@@ -423,7 +425,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               <FloatingPaper
                 title={`${city.name} · ${COMMAND_LABEL[previousDraft.command]}`}
                 style={{
-                  left: previousPanel.x,
+                  left: panelLeft(previousPanel.width),
                   top: previousPanel.y + previousOffset,
                   width: previousPanel.width,
                   maxHeight: previousPanel.maxHeight - previousOffset,

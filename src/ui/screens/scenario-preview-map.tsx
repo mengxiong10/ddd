@@ -29,9 +29,12 @@ export function ScenarioPreviewMap({
     const context = canvas?.getContext('2d')
     if (!canvas || !context) return
     let disposed = false
+    let frame = 0
+    let lastPaint = 0
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const image = new Image()
 
-    const paint = () => {
+    const paint = (time = 0) => {
       if (disposed || !canvas.clientWidth || !canvas.clientHeight) return
       const width = canvas.clientWidth
       const height = canvas.clientHeight
@@ -68,11 +71,12 @@ export function ScenarioPreviewMap({
         const y = top + p.y * scale
         const size = mine ? marker : marker * 0.72
         context.save()
+        const pulse = motion.matches ? 0 : (1 + Math.sin(time / 250)) / 2
         if (mine) {
           context.beginPath()
-          context.arc(x, y, size * 1.25, 0, Math.PI * 2)
+          context.arc(x, y, size * (1.25 + pulse * 0.55), 0, Math.PI * 2)
           context.fillStyle = '#e4d4a9'
-          context.globalAlpha = 0.7
+          context.globalAlpha = 0.45 + pulse * 0.3
           context.fill()
         }
         context.globalAlpha = mine ? 1 : 0.8
@@ -90,6 +94,12 @@ export function ScenarioPreviewMap({
         context.lineTo(x - size / 2, y + size / 2)
         context.closePath()
         context.fill()
+        if (mine && !motion.matches) {
+          context.globalAlpha = pulse * 0.65
+          context.fillStyle = '#fff5d5'
+          context.fill()
+          context.globalAlpha = 1
+        }
         context.stroke()
         context.restore()
         if (mine) nameTags.push({ name: city.name, x, y })
@@ -136,14 +146,29 @@ export function ScenarioPreviewMap({
         context.fillText(name, tag.x + tag.width / 2, tag.y + tag.height / 2)
       }
     }
-    const observer = new ResizeObserver(paint)
+    const tick = (time: number) => {
+      if (time - lastPaint >= 50) {
+        paint(time)
+        lastPaint = time
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    const updateMotion = () => {
+      cancelAnimationFrame(frame)
+      paint()
+      if (!motion.matches) frame = requestAnimationFrame(tick)
+    }
+    const observer = new ResizeObserver(() => paint())
     observer.observe(canvas)
-    image.onload = paint
-    image.onerror = paint
+    image.onload = () => paint()
+    image.onerror = () => paint()
     image.src = OPENING_ART.lordMap
-    paint()
+    motion.addEventListener('change', updateMotion)
+    updateMotion()
     return () => {
       disposed = true
+      cancelAnimationFrame(frame)
+      motion.removeEventListener('change', updateMotion)
       observer.disconnect()
       image.onload = null
       image.onerror = null

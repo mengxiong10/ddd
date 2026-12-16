@@ -251,6 +251,16 @@
 .opening-scroll.is-selected {
   translate: 0 -4px;
   filter: drop-shadow(0 0 4px #fff1b7) drop-shadow(0 0 10px #a84b24bb);
+  animation: opening-scroll-float 1.5s ease-in-out infinite;
+}
+@keyframes opening-scroll-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
 }
 .opening-scroll::after {
   content: '';
@@ -266,6 +276,16 @@
     0 0 0 2px #edce88,
     inset 0 0 0 1px #edce88,
     inset 0 0 18px #bd4c3333;
+  animation: opening-scroll-glow 1.5s ease-in-out infinite;
+}
+@keyframes opening-scroll-glow {
+  50% {
+    box-shadow:
+      0 0 0 2px #edce88,
+      0 0 14px #e6a64b99,
+      inset 0 0 0 1px #edce88,
+      inset 0 0 22px #bd4c3355;
+  }
 }
 .opening-scroll.is-selected .opening-period-year,
 .opening-scroll.is-selected .opening-period-name {
@@ -498,6 +518,17 @@
     inset 0 0 0 4px #ead3a1,
     0 0 0 1px #bda062,
     0 0 0 3px #a4573340;
+  animation: opening-lord-select 400ms ease-out;
+}
+@keyframes opening-lord-select {
+  from {
+    filter: brightness(1.35);
+    transform: translateX(4px);
+  }
+  to {
+    filter: brightness(1);
+    transform: translateX(0);
+  }
 }
 .opening-lord-sign.is-selected > svg:not(.officer-portrait) {
   opacity: 1;
@@ -702,6 +733,11 @@
 @media (prefers-reduced-motion: reduce) {
   .opening-scroll {
     transition: none;
+  }
+  .opening-scroll.is-selected,
+  .opening-scroll.is-selected::after,
+  .opening-lord-sign.is-selected {
+    animation: none;
   }
 }
 

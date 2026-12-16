@@ -363,7 +363,7 @@
   background: #17271fc2;
 }
 .shanhe-council {
-  top: 12px;
+  top: max(12px, var(--game-safe-top));
   translate: -50% 0;
   display: flex;
   flex-direction: column;
@@ -527,8 +527,8 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: max-content;
-  min-width: min(240px, calc(100% - 24px));
-  max-width: min(560px, calc(100% - 24px));
+  min-width: min(240px, calc(100% - 2 * max(var(--game-safe-left), var(--game-safe-right)) - 24px));
+  max-width: min(560px, calc(100% - 2 * max(var(--game-safe-left), var(--game-safe-right)) - 24px));
   padding: 18px 32px;
   text-align: center;
 }

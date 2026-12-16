@@ -80,7 +80,7 @@
   position: absolute;
   isolation: isolate;
   top: 0;
-  left: 50%;
+  left: calc(50% + (var(--game-safe-right) - var(--game-safe-left)) / 2);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -172,7 +172,6 @@
   display: flex;
   flex-direction: column;
   padding: 0 4px;
-  animation: shanhe-unfold 0.16s ease-out;
 }
 .shanhe-menu-heading {
   display: flex;
@@ -341,7 +340,7 @@
 }
 .shanhe-target {
   position: absolute;
-  left: 50%;
+  left: calc(50% + (var(--game-safe-right) - var(--game-safe-left)) / 2);
   top: 0;
   transform: translateX(-50%);
   display: flex;
@@ -489,16 +488,6 @@
   font-size: 10px;
   letter-spacing: 0.2em;
 }
-@keyframes shanhe-unfold {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @media (max-width: 950px) {
   .shanhe-header {
     top: calc(18px + var(--game-safe-top));
@@ -577,9 +566,14 @@
     font-size: 19px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .shanhe-menu {
-    animation: none;
+
+@media (max-height: 549px) {
+  .shanhe-menu-items button {
+    font-size: 14px;
+  }
+  .shanhe-menu-heading strong,
+  .shanhe-subheading {
+    font-size: 16px;
   }
 }
 

@@ -98,10 +98,10 @@
 }
 
 .game-dialog {
-  left: calc(50% + (var(--game-safe-left) - var(--game-safe-right)) / 2);
-  top: calc(50% + (var(--game-safe-top) - var(--game-safe-bottom)) / 2);
-  max-width: calc(100dvw - var(--game-safe-left) - var(--game-safe-right) - 24px);
-  max-height: calc(100dvh - var(--game-safe-top) - var(--game-safe-bottom) - 24px);
+  left: 50%;
+  top: 50%;
+  max-width: calc(100dvw - 2 * max(var(--game-safe-left), var(--game-safe-right)) - 24px);
+  max-height: calc(100dvh - 2 * max(var(--game-safe-top), var(--game-safe-bottom)) - 24px);
 }
 
 /* 开局页标题右侧有留白，全屏入口不遮挡时期插画。 */
