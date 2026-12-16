@@ -377,7 +377,8 @@ function AmountInput({
     : provisions
       ? { slot: 'provisions' as const, provisions: clamped }
       : { slot: 'amount' as const, amount: clamped }
-  const action = draftToAction(advanceDraft(draft, input))
+  const action =
+    trading && (clamped < 1 || clamped > max) ? null : draftToAction(advanceDraft(draft, input))
   const limitLabel = trading
     ? `可${mode === 'buy' ? '买' : '卖'}上限`
     : provisions

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Crown, Swords, Sparkles, ShieldAlert } from 'lucide-react'
-import { useCurrentGame, useGameInstance } from './game-context'
+import { Crown, Swords, Sparkles, ShieldAlert, Flag } from 'lucide-react'
+import { useCurrentGame, useGameInstance, useGameLifecycle } from './game-context'
 import { useFeedback } from './feedback/provider'
 import { MAX_BATTLE_UNITS, type CityId, type OfficerId } from '../core'
 import {
@@ -13,6 +13,36 @@ import {
 import { Button } from './components/ui/button'
 import { Checkbox } from './components/ui/checkbox'
 import { Badge } from './components/ui/badge'
+
+/** 最后一城失守后结束本局，已有的手动存档仍可从首页读取。 */
+function GameOverDialog() {
+  const { endGame } = useGameLifecycle()
+  return (
+    <Dialog open>
+      <DialogContent
+        showClose={false}
+        className="shanhe-council"
+        overlayClassName="shanhe-council-overlay"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        aria-describedby="game-over-description"
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-display">
+            <Flag className="size-5 text-destructive" />
+            游戏结束
+          </DialogTitle>
+        </DialogHeader>
+        <p id="game-over-description" className="text-sm text-muted-foreground">
+          我方已失去最后一座城池，本局结束。
+        </p>
+        <DialogFooter className="shanhe-council-footer">
+          <Button onClick={endGame}>返回首页</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 /** 玩家君主遭劫 → 拥立新君（强制模态、必选其一、无取消）。 */
 function SuccessionDialog({ lordId }: { readonly lordId: OfficerId }) {
@@ -151,10 +181,12 @@ function DefenseDialog({ targetCityId }: { readonly targetCityId: CityId }) {
 /** 暂停态总入口：按 SDK 快照暴露的暂停态择一渲染（强制模态，叠在大地图屏上）。 */
 export function PauseDialogs() {
   const game = useCurrentGame()
+  const { query } = useGameInstance()
   const { feedback } = useFeedback()
   const feedbackPending = feedback.length > 0
   if (feedbackPending) return null
   if (game.pendingSuccession) return <SuccessionDialog lordId={game.pendingSuccession.lordId} />
   if (game.pendingDefense) return <DefenseDialog targetCityId={game.pendingDefense.targetCityId} />
+  if (!game.activeBattle && query.playerCities().length === 0) return <GameOverDialog />
   return null
 }

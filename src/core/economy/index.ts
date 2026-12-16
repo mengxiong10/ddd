@@ -138,7 +138,7 @@ const SPECS: { [T in EconomyType]: Command<T> } = {
     checks: [
       ...resident,
       stamina,
-      ['invalid-amount', (c) => Number.isInteger(c.action.amount) && c.action.amount >= 0],
+      ['invalid-amount', (c) => Number.isInteger(c.action.amount) && c.action.amount > 0],
       [
         'gold-insufficient',
         (c) => !(c.action.mode === 'buy' && c.action.amount > buyMaxFood(c.city.gold, c.config)),

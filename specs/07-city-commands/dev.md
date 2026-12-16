@@ -149,7 +149,7 @@ export function trade(
 ): GameState
 ```
 
-`canTrade` 校验：武将存在、未占用、非俘虏 → 本城存在 → 体力 ≥ `tradeStaminaCost` → `amount` 整数且 `≥0` → buy 时 `amount ≤ floor(本城金/5)`；sell 时 `amount ≤ 本城粮`。
+`canTrade` 校验：武将存在、未占用、非俘虏 → 本城存在 → 体力 ≥ `tradeStaminaCost` → `amount` 整数且 `≥1`（2026-12-16 修订）→ buy 时 `amount ≤ floor(本城金/5)`；sell 时 `amount ≤ 本城粮`。
 
 ### game-state.ts（修改：PendingCommand 增两分支）
 

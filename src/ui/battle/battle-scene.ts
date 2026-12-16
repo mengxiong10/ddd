@@ -54,7 +54,8 @@ export function createBattleScene(
   host: HTMLElement,
   sdk: Game,
   dispatch: (action: Action) => DispatchResult,
-  onError: () => void
+  onError: () => void,
+  onReady: () => void = () => {}
 ) {
   const mount = document.createElement('div')
   Object.assign(mount.style, { position: 'absolute', inset: '0' })
@@ -62,6 +63,7 @@ export function createBattleScene(
   let shutdown = () => {}
   let disposed = false
   let handling = false
+  let loadFailed = false
 
   class BattleScene extends Phaser.Scene {
     private state: GameState = sdk.getSnapshot()
@@ -119,11 +121,13 @@ export function createBattleScene(
         })
       }
       this.load.on('loaderror', () => {
-        if (!disposed) onError()
+        if (disposed || loadFailed) return
+        loadFailed = true
+        onError()
       })
     }
     create() {
-      if (disposed) return
+      if (disposed || loadFailed) return
       shutdown = () => this.events.emit('shutdown')
       this.world = this.add.container(0, 0)
       const map = this.state.battleMaps[this.battle.mapId]!
@@ -169,6 +173,10 @@ export function createBattleScene(
       })
       this.render()
       void this.playIntro()
+      // 画布完成首帧后才允许经营地图切换到战场。
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        if (!disposed) onReady()
+      })
     }
     private layout(reset: boolean) {
       if (!this.loaded) return
@@ -926,8 +934,18 @@ export function createBattleScene(
       if (attack) {
         for (const angle of [-Math.PI / 4, Math.PI / 4]) {
           g.save().rotateCanvas(angle)
-          g.fillStyle(0xf9f1d8).fillTriangle(-2, 3, 2, 3, 0, -11)
-          g.lineStyle(2, 0xf9f1d8).lineBetween(-4, 4, 4, 4).lineBetween(0, 4, 0, 10)
+          // 墨色轮廓分开两把剑，剑锋、护手和剑柄各自可辨。
+          g.fillStyle(0x443a2c)
+            .fillTriangle(-3, 4, 3, 4, 0, -13)
+            .fillRect(-6, 3, 12, 3)
+            .fillRect(-2, 5, 4, 6)
+            .fillCircle(0, 11, 2.5)
+          g.fillStyle(0xf9f1d8)
+            .fillTriangle(-1.8, 3, 1.8, 3, 0, -10)
+            .fillRect(-5, 4, 10, 1.5)
+            .fillRect(-0.9, 6, 1.8, 4)
+            .fillCircle(0, 11, 1.2)
+          g.lineStyle(0.8, 0xb29a70).lineBetween(0, -8, 0, 2)
           g.restore()
         }
       } else {

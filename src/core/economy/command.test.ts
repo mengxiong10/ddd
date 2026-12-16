@@ -124,7 +124,7 @@ it('固定费用大于余额时，可用上限为零，预判拒绝且不改状�
   expect(commandGoldAvailable(state.cities[1]!, 'transport', config)).toBe(0)
   const before = JSON.stringify(state)
   expect(
-    canApply(state, { type: 'trade', officerId: 2, mode: 'buy', amount: 0 }, config).reason
+    canApply(state, { type: 'trade', officerId: 2, mode: 'buy', amount: 1 }, config).reason
   ).toBe('gold-insufficient')
   expect(
     canApply(

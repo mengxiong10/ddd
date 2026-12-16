@@ -78,6 +78,21 @@ describe('canTrade 前置校验', () => {
 })
 
 describe('trade 下令（即时·占人）', () => {
+  it.each(['buy', 'sell'] as const)('拒绝零数量的 %s，保持对局与反馈不变', (mode) => {
+    const state = createInitialState(1)
+    const action = { type: 'trade', officerId: 2, mode, amount: 0 } as const
+    expect(checkCommand(state, action, cfg)).toEqual({ ok: false, reason: 'invalid-amount' })
+
+    const result = issueCommand(state, action, cfg)
+    expect(result.ok).toBe(false)
+    expect(result.reason).toBe('invalid-amount')
+    expect(result.state).toBe(state)
+    expect(result.events).toEqual([])
+    expect(result.state.officers[2]!.stamina).toBe(100)
+    expect(isBusy(result.state, 2)).toBe(false)
+    expect(result.state.rng).toBe(state.rng)
+  })
+
   it('买入：粮+amount、金-amount×5、扣体力12、占用(入队 trade)', () => {
     const next = issueCommand(
       createInitialState(1),

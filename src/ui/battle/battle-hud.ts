@@ -915,7 +915,18 @@ export class BattleHud {
         const cropTop = Math.max(0, (viewport.y - fieldTop) / field.scaleY)
         const cropBottom = Math.min(field.height, (viewport.bottom - fieldTop) / field.scaleY)
         field.setVisible(cropBottom > cropTop)
-        if (cropBottom > cropTop) field.setCrop(0, cropTop, field.width, cropBottom - cropTop)
+        if (cropTop === 0 && cropBottom === field.height) {
+          field.setCrop()
+        } else if (cropBottom > cropTop) {
+          // Crop coordinates address the texture. Text uses a higher-resolution texture.
+          const resolution = field.frame.source.resolution
+          field.setCrop(
+            0,
+            cropTop * resolution,
+            field.frame.realWidth,
+            (cropBottom - cropTop) * resolution
+          )
+        }
       }
     })
     if (maxOffset) {

@@ -9,6 +9,7 @@ import { BattleScreen } from './ui/battle/battle-screen'
 import { shouldGateBattle } from './app-routing'
 import { WorldScreen } from './ui/world/shanhe-world'
 import { WorldMapProvider } from './ui/world/world-map-provider'
+import { BattleTransition } from './ui/battle/battle-transition'
 
 /**
  * 组合根（`21-main-flow-ui`）：按 SDK 快照派生当前屏——无 game→开局向导、activeBattle→战斗屏、
@@ -32,6 +33,8 @@ function GameApp() {
   const game = useGameSnapshot()
   const { feedback } = useFeedback()
   const [enteredSig, setEnteredSig] = useState<string | null>(null)
+  const [failedSig, setFailedSig] = useState<string | null>(null)
+  const [battleAttempt, setBattleAttempt] = useState(0)
   const [onCover, setOnCover] = useState(true)
 
   const battle = game?.activeBattle ?? null
@@ -45,8 +48,11 @@ function GameApp() {
   // 闸门期只覆盖首次入场；已进入战斗后的反馈不得卸载战斗屏。
   const inBattleGate = shouldGateBattle(battle !== null, needIntro && feedbackPending)
   const entered = useCallback(() => setEnteredSig(battleSig), [battleSig])
+  const failed = useCallback(() => setFailedSig(battleSig), [battleSig])
 
-  const inBattle = battle !== null && !inBattleGate
+  const mountingBattle = battle !== null && !inBattleGate
+  const inBattle = mountingBattle && enteredSig === battleSig
+  const battleFailed = mountingBattle && failedSig === battleSig
 
   return (
     <ForceLandscape allowPortrait={!game && onCover}>
@@ -66,15 +72,33 @@ function GameApp() {
             className="absolute inset-0"
             style={{ visibility: inBattle ? 'hidden' : 'visible', opacity: inBattle ? 0 : 1 }}
             aria-hidden={inBattle}
-            inert={inBattle}
+            inert={mountingBattle}
           >
             <WorldScreen active={!inBattle} />
           </div>
         )}
-        {inBattle && (
-          <div key={battleSig} className="animate-screen absolute inset-0">
-            <BattleScreen onEntered={entered} />
+        {mountingBattle && !battleFailed && (
+          <div
+            key={`${battleSig}:${battleAttempt}`}
+            className="absolute inset-0"
+            style={{ opacity: inBattle ? 1 : 0, pointerEvents: inBattle ? 'auto' : 'none' }}
+            aria-hidden={!inBattle}
+            inert={!inBattle}
+          >
+            <BattleScreen onEntered={entered} onFailed={failed} />
           </div>
+        )}
+        {mountingBattle && !inBattle && game && battle && (
+          <BattleTransition
+            game={game}
+            battle={battle}
+            failed={battleFailed}
+            onRetry={() => {
+              setEnteredSig(null)
+              setFailedSig(null)
+              setBattleAttempt((attempt) => attempt + 1)
+            }}
+          />
         )}
         <Toaster enabled={game !== null && !inBattle} />
       </div>
