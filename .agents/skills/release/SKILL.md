@@ -5,7 +5,7 @@ description: 发布三国山河到 GitHub Pages，使用 patch、minor、major �
 
 # 三国山河发布
 
-在仓库根目录工作，先读 [发布规格](../../../specs/34-pwa-release/dev.md)。对局存档不属于本 skill；目前更新提示明确会重新启动游戏。
+在仓库根目录工作，发布入口与配置见 [README](../../../README.md#发布)。更新会重新启动游戏，提示玩家先手动保存；发布不触发自动保存。
 
 ## 发布
 
@@ -27,6 +27,8 @@ description: 发布三国山河到 GitHub Pages，使用 patch、minor、major �
 - 产品回退通过恢复旧代码后发布**新的递增版本**实现；不移动旧 tag 或重写历史。
 - 本地验收：`PAGES_BASE_PATH=/ddd/ pnpm build`，`pnpm preview --host 127.0.0.1`。首次缓存成功后断网重载，检查开局、经营、战斗与未访问的头像；dev 不注册 SW。
 
-## 图片压缩
+## 素材维护
 
-`scripts/art/compression-review.py` 输出头像和大图样图、体积报告到 artifacts/compression-review，不进入发布包。用户已选择头像 256px / quality 82、大图原尺寸 / quality 90；opening 的 period/territory 宽 512px 等比缩放，其余 opening 图保留原尺寸，均 quality 90。原图在 public/art，已生成压缩图在 public/art-compressed。仅通过本地路由 /?art=original 或 /?art=compressed 切换，不提供页面选择器。显式 pnpm art:compress 更新压缩版，构建只校验和复制现有文件，发布包只含压缩图。副本过期时先运行压缩命令并提交输出，不在构建时临时编码。独立头像与稳定 ID 保持不变。
+正式素材直接维护在 `public/art/`，不存在单独的压缩副本或原图切换路由。独立头像为 256×256 WebP，修改后显式执行 `pnpm art:portraits`；构建只校验头像图集及场景资源，不临时编码。
+
+发布包只包含运行所需图集、场景及其他运行资源，独立头像和生成记录不进入发布包。构建自动生成内容哈希文件名并更新引用。详见 [头像维护](../../../docs/officer-portraits.md)与[场景素材维护](../../../docs/scene-assets.md)。

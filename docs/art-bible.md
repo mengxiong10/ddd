@@ -39,7 +39,7 @@
 | 地形贴图     | `terrainTile`     | 1:1，256×256    | 可平铺、限定到地形调色板          | `public/art/terrain/<terrain>.webp`    |
 | 标题 key art | （封面屏背景）    | 横版，1920×1080 | 大场景、留白给标题、低对比不抢字  | `public/art/cover.webp`                |
 
-id 一律用稳定数字目录 id（见 `20-original-scenarios`）。
+id 一律用稳定数字目录 id（见共享剧本数据目录）。
 
 ## 5. 后处理 → 落库 → 校验
 
@@ -54,7 +54,7 @@ id 一律用稳定数字目录 id（见 `20-original-scenarios`）。
 
 运行时 UI 布局/组件/地图/面板由代码渲染（React DOM 控件 + Phaser 场景）。单个山水底图、透明城池、旗帜、人物应分离，图像不得内嵌操作文字、资源数值与按钮。设计审查允许生成整页概念图，但不得将概念图作为运行时可点击页面。
 
-`22` 首轮复用旧素材被用户否决：实际画面须对照 A 概念图审查。新的山水底图、透明城池、曹操半身像、空白木轴宣纸位于 `public/art/shanhe/`，生成方式与完整 prompt 见同目录 `generation.json`。Phaser 动态绘制真实城池名、势力布旗与选中效果，React 在宣纸纹理上绘制菜单/数值；全屏区域镜头优先表现微缩城池，可切换全图。旧 `world/` 素材不再由正式经营页使用。
+原型首轮复用旧素材被用户否决：实际画面须对照 A 概念图审查。新的山水底图、透明城池、曹操半身像、空白木轴宣纸位于 `public/art/shanhe/`，生成方式与完整 prompt 见同目录 `generation.json`。Phaser 动态绘制真实城池名、势力布旗与选中效果，React 在宣纸纹理上绘制菜单/数值；全屏区域镜头优先表现微缩城池，可切换全图。旧 `world/` 素材不再由正式经营页使用。
 
 ## 7. 地图风格以最新附图为准（2026-12-06）
 
@@ -78,7 +78,7 @@ id 一律用稳定数字目录 id（见 `20-original-scenarios`）。
 
 ## 素材清理（2026-12-07）
 
-`public/art/shanhe/` 仅保留 registry 引用的 6 张运行素材及生成记录 JSON。被替代的 `landscape.png`、`city.png`、`china-map.png`、`city-ink.png` 与 22 原型迭代截图已删除；JSON 内旧文件名仅表示历史生成输入/输出，不代表文件仍存在。当前验收画面见 [23 迁移记录](../specs/23-shanhe-world-migration/dev.md)。
+`public/art/shanhe/` 仅保留 registry 引用的 6 张运行素材及生成记录 JSON。被替代的 `landscape.png`、`city.png`、`china-map.png`、`city-ink.png` 与原型迭代截图已删除；JSON 内旧文件名仅表示历史生成输入/输出，不代表文件仍存在。历史验收画面可从 Git 历史查询。
 
 ## 开局三页（2026-12-08）
 
@@ -114,12 +114,16 @@ id 一律用稳定数字目录 id（见 `20-original-scenarios`）。
 
 ### 水墨战斗 A「淡墨宣纸」（2026-12-12）
 
-用户比较三套样图后选择 A，参考位于 `specs/25-shanhe-battle/style-a.png`。战场采用可组合正方形水墨瓦片，不逐张还原原版瓦片；地形布局由七张真实地图提供，core 只保存地形类别。Phaser 以邻格拼合直岸、弯岸与内凹岸角，同类贴图的镜像变体由坐标稳定选择，不消耗对局 RNG。
+用户比较三套样图后选择 A，参考见 [战斗美术 A](art/battle-style-a.png)。战场采用可组合正方形水墨瓦片，不逐张还原原版瓦片；地形布局由七张真实地图提供，core 只保存地形类别。Phaser 以邻格拼合直岸、弯岸与内凹岸角，同类贴图的镜像变体由坐标稳定选择，不消耗对局 RNG。
 
 运行素材 `public/art/battle/terrain.webp` 为 4×2 图集（草地/平原/森林/山地/河水/村庄/营寨/城池），`units.webp` 为透明 3×2 兵种图集（步/骑/弓/水/玄/极）。二者由内置 imagegen 生成，来源、提示词与哈希记录于同目录 `generation.json`；后处理仅等比调整图集尺寸和 WebP 编码，保留透明通道。单位走位通过 Phaser 路径 Tween 与起伏表现，朝向、旗帜、姓名、兵力、主将与状态由代码绘制。建筑均收在单格内，图集不烘焙操作文字。
 
-战斗菜单、情报、对阵、战果与提示均由 Phaser 绘制；React 仅挂载。正文与数值保持动态，头像复用正式稳定 ID 注册表。正式剧本桌面和手机横屏截图见 `specs/25-shanhe-battle/`。
+战斗菜单、情报、对阵、战果与提示均由 Phaser 绘制；React 仅挂载。正文与数值保持动态，头像复用正式稳定 ID 注册表。历史桌面和手机横屏验收截图可从 Git 历史查询。
 
 ## 28 精简后的注册约定
 
 武将头像路径由稳定数字 ID 派生，注册区间只代表现有已完成名单，保留缺图回退；新增文件仍须显式登记。上表 `cityIcon` 为 21 阶段占位接口，已删除；正式经营页城池使用 `SHANHE_ART.cityPlayer/cityEnemy/cityEmpty`，不按城另登记图标。
+
+## 应用图标
+
+[图标源图](art/app-icon-source.png)与[生成说明](art/app-icon-generation.md)保留在美术资料目录，运行图标位于 `public/icons/`；资料不进入发布包。

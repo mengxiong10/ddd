@@ -71,19 +71,16 @@ src/
   saves.ts              浏览器本地存档读写
 public/art/             美术素材、头像与图集
 scripts/                素材维护及版本发布脚本
-specs/                  各功能的需求与开发文档
-docs/                   规则及素材维护说明
+docs/                   长期规则、维护说明与美术参考
 ```
 
 对局由 `createGame` 创建的无框架 SDK 实例持有，React 与 Phaser 共用实例。UI 通过 `src/core/index.ts` 读取只读快照、查询规则及派发命令；游戏规则集中在 core，剧本加载、存储、中文反馈与演出在外部处理。
 
 ## 开发约定
 
-开发前阅读 [AGENTS.md](AGENTS.md)、[项目总纲](CONSTITUTION.md)与[术语表](CONTEXT.md)。功能开发遵循 `specs/NN-<feature>/prd.md` 和 `dev.md`，流程为：
+开发前阅读 [AGENTS.md](AGENTS.md)与[项目总纲](CONSTITUTION.md)，按需查阅[术语表](CONTEXT.md)及相关规则文档。简单任务直接修改并验证；复杂任务先在对话中确认目标、方案和验收标准，再实施。不强制创建 PRD、开发文档或编号功能目录。架构、规则或使用方式变化时更新对应长期文档。
 
-```text
-spec-init → spec-prd → spec-dev → spec-build → spec-refactor
-```
+SDK 契约见项目总纲，领域实现约束见[核心规则](docs/core-rules.md)，存档约定见[手动存档](docs/manual-saves.md)。
 
 剧本数据直接维护在 `src/data/scenarios/generated/`，保留已有城池、武将与道具的数字 ID。经营规则说明见[经营指令规则](docs/business-command-rules.md)。
 

@@ -32,3 +32,7 @@ React 通过 `Portrait` 组件裁切图集，Phaser 将图集作为 spritesheet 
 图集生成后可以通过开发页面检查选君主、名册、人物报告、存档和战斗头像。不要手工修改图集或索引；更新源头像后统一重新生成。
 
 发布时，构建自动将图集名转换为 `officers-1.<内容哈希>.webp` 并更新引用；仓库图集仍保持原名。重新生成图集后正常构建发布即可，只有内容变化的图集会获得新 URL，无需手动添加版本号。详见 [发布文件名与缓存更新](scene-assets.md#发布文件名与缓存更新)。
+
+## 头像审阅图
+
+安装 Pillow 后运行 `python3 scripts/art/officer-portraits.py review`，按现有独立头像生成审阅拼图，输出目录 `artifacts/officer-portraits/` 自动创建且不进入版本控制或发布包。此命令不修改源头像或图集。

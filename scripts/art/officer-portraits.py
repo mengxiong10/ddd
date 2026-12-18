@@ -110,7 +110,8 @@ def check(allow_incomplete=False):
 
 
 def review():
-    out = ROOT / 'specs/24-shanhe-opening-flow'
+    out = ROOT / 'artifacts/officer-portraits'
+    out.mkdir(parents=True, exist_ok=True)
     font_path = Path('/usr/share/fonts/opentype/unifont/unifont.otf')
     font = ImageFont.truetype(str(font_path), 16) if font_path.exists() else ImageFont.load_default()
     files = [o for o in CATALOG if (FOLDER/f"{o['id']}.webp").exists()]
