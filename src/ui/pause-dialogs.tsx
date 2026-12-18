@@ -15,7 +15,7 @@ import { Checkbox } from './components/ui/checkbox'
 import { Badge } from './components/ui/badge'
 
 /** 最后一城失守后结束本局，已有的手动存档仍可从首页读取。 */
-function GameOverDialog() {
+function GameOverDialog({ won }: { readonly won: boolean }) {
   const { endGame } = useGameLifecycle()
   return (
     <Dialog open>
@@ -29,12 +29,12 @@ function GameOverDialog() {
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display">
-            <Flag className="size-5 text-destructive" />
-            游戏结束
+            <Flag className={`size-5 ${won ? 'text-gold' : 'text-destructive'}`} />
+            {won ? '我军大获全胜' : '我军全军覆没'}
           </DialogTitle>
         </DialogHeader>
         <p id="game-over-description" className="text-sm text-muted-foreground">
-          我方已失去最后一座城池，本局结束。
+          {won ? '天下已统一。' : '我方已失去最后一座城池，本局结束。'}
         </p>
         <DialogFooter className="shanhe-council-footer">
           <Button onClick={endGame}>返回首页</Button>
@@ -187,6 +187,13 @@ export function PauseDialogs() {
   if (feedbackPending) return null
   if (game.pendingSuccession) return <SuccessionDialog lordId={game.pendingSuccession.lordId} />
   if (game.pendingDefense) return <DefenseDialog targetCityId={game.pendingDefense.targetCityId} />
-  if (!game.activeBattle && query.playerCities().length === 0) return <GameOverDialog />
+  if (!game.activeBattle && query.playerCities().length === 0) return <GameOverDialog won={false} />
+  if (
+    !game.activeBattle &&
+    !Object.values(game.cities).some(
+      (city) => city.lordId !== null && city.lordId !== game.playerLordId
+    )
+  )
+    return <GameOverDialog won />
   return null
 }

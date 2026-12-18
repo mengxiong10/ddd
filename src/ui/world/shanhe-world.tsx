@@ -89,6 +89,11 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const city = selectedCityId === null ? null : (game.cities[selectedCityId] ?? null)
   const mine = city?.lordId === game.playerLordId
   const awaitingTarget = isAwaitingTargetCity(draft)
+  const targetSpeakerId =
+    draft.kind === 'collect' && draft.command !== 'scout'
+      ? (draft.officerId ?? draft.officerIds?.[0] ?? game.playerLordId)
+      : game.playerLordId
+  const targetPortrait = officerPortrait(targetSpeakerId)
   const targets = useMemo(
     () =>
       awaitingTarget
@@ -247,13 +252,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           <strong>山河</strong>
           <small>运筹帷幄 · 逐鹿天下</small>
         </div>
-        {awaitingTarget ? (
-          <div className="shanhe-target" role="group" aria-label="选择目标城">
-            <span role="status">请选择目标城</span>
-            <button onClick={back}>上一步</button>
-            <button onClick={cancel}>取消</button>
-          </div>
-        ) : (
+        {!awaitingTarget && (
           <time
             className="shanhe-date"
             dateTime={`${String(game.year).padStart(4, '0')}-${String(game.month).padStart(2, '0')}`}
@@ -297,6 +296,16 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           月末 <ChevronRight size={16} />
         </button>
       </header>
+      {awaitingTarget && (
+        <div className="shanhe-target" role="group" aria-label="选择目标城">
+          <div className="shanhe-target-speaker" role="status">
+            {targetPortrait && <Portrait portrait={targetPortrait} />}
+            <span>{game.officers[targetSpeakerId]?.name} · 选择目标</span>
+          </div>
+          <button onClick={back}>上一步</button>
+          <button onClick={cancel}>取消</button>
+        </div>
+      )}
       <section className="shanhe-world" aria-label="经营地图与城池操作">
         <div className="shanhe-canvas" ref={host} />
         <div className="shanhe-world-controls" ref={controls}>

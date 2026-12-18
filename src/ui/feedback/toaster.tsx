@@ -6,6 +6,7 @@ import type { FeedbackItem } from './queue'
 import { useGameSnapshot, useGameInstance } from '../game-context'
 import { officerPortrait } from '../assets/registry'
 import { feedbackMessages } from './messages'
+import { CampaignCard } from '../battle/campaign-card'
 import '../world/shanhe-dialogs.css'
 
 /** 每个队首单独挂载：台词与报告人只生成一次；多段报告全部结束才消费队列项。 */
@@ -75,6 +76,16 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
   }, [advance, dismiss, item.id, message])
 
   if (!message) return null
+  if (message.campaignCity)
+    return createPortal(
+      <div
+        className="shanhe-message-layer grid place-items-center bg-[#201b14]/45"
+        aria-label="军情提示"
+      >
+        <CampaignCard city={message.campaignCity} subtitle={message.text} />
+      </div>,
+      document.body
+    )
   const speaker = message.speaker
   const portrait = speaker && officerPortrait(speaker.id)
   return createPortal(

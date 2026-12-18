@@ -38,6 +38,17 @@ describe('attackerWinPercent 速算胜率表', () => {
 })
 
 describe('quickResolveCampaign', () => {
+  it('无守军占城产生胜方报告，且不额外消费随机数', () => {
+    const s = createInitialState(1)
+    const result = quickResolveCampaign(s, [4], [], 3, 50)
+    expect(result.events[0]).toEqual({
+      kind: 'campaign-result',
+      winnerLordId: 1,
+      cityId: 3,
+      playerLost: false,
+    })
+    expect(result.state.rng).toEqual(s.rng)
+  })
   it('无守军（defenderIds 空）→ 直接占城、不掷骰（rng 不变）', () => {
     const s = createInitialState(1)
     const out = quickResolveCampaign(s, [4], [], 3, 50).state

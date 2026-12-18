@@ -1,4 +1,4 @@
-import type { BattleState, BattleAction } from '../military/battle-core'
+import type { BattleState, BattleAction, BattleOutcome } from '../military/battle-core'
 import type { Position } from './position'
 import type { CityId, ItemId, OfficerId } from './ids'
 import type { CommandCheck } from './command'
@@ -17,6 +17,16 @@ export type BattleStepEvent = {
   readonly before: BattleState
   readonly after: BattleState
   readonly castSuccess: boolean | null
+  readonly siegeHits?: readonly {
+    readonly attackerId: OfficerId
+    readonly before: BattleState
+    readonly after: BattleState
+  }[]
+}
+export type BattleEndEvent = {
+  readonly kind: 'battle-ended'
+  readonly outcome: BattleOutcome
+  readonly reason: 'player-food' | 'opponent-food' | 'timeout' | 'retreat' | 'field'
 }
 export type BattleDayEvent = {
   readonly kind: 'battle-day'
@@ -30,6 +40,24 @@ export type OutcomeEvent = OutcomePayload & { readonly actorLordId?: OfficerId |
 type OutcomePayload =
   | BattleStepEvent
   | BattleDayEvent
+  | BattleEndEvent
+  | { readonly kind: 'strategy-started'; readonly lordId: OfficerId }
+  | {
+      readonly kind: 'campaign-started'
+      readonly attackerLordId: OfficerId
+      readonly defenderLordId: OfficerId | null
+      readonly cityId: CityId
+      readonly meeting: boolean
+      readonly interactive: boolean
+    }
+  | {
+      readonly kind: 'campaign-result'
+      readonly winnerLordId: OfficerId
+      readonly cityId: CityId
+      readonly playerLost: boolean
+    }
+  | { readonly kind: 'campaign-captives'; readonly officerId: OfficerId; readonly count: number }
+  | { readonly kind: 'campaign-death'; readonly officerId: OfficerId }
   // —— 即时经营（apply 下令时产出）——
   | {
       readonly kind: 'develop-done'

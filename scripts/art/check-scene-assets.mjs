@@ -11,6 +11,7 @@ const sizes = {
   'opening/selection-background.webp': [1672, 941],
   'opening/scroll.webp': [444, 887],
   'battle/forest-tileset.webp': [384, 128],
+  'battle/attack-intro.webp': [960, 640],
   'battle/units.webp': [768, 512],
   'battle/river-tileset-47.webp': [1024, 768],
   'battle/mountain-tileset-10.webp': [640, 256],

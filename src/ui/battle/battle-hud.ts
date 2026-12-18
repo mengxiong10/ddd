@@ -55,10 +55,10 @@ interface HudModel {
   skillPage: number
   rosterSide: 'player' | 'opponent'
   detailId: OfficerId | null
-  intro: boolean
   busy: boolean
   hint: string
   notice: string
+  endReason: string
   anchor: { x: number; y: number }
   settings: BattleSettings
 }
@@ -155,6 +155,12 @@ export class BattleHud {
         this.root.add(image)
       }
     }
+  }
+  private noticeSurface(x: number, y: number, width: number, height: number) {
+    const surface = this.scene.add.graphics()
+    surface.fillStyle(0x273c33, 0.94).fillRect(x, y, width, height)
+    surface.lineStyle(1, GOLD, 0.85).strokeRect(x + 2, y + 2, width - 4, height - 4)
+    this.root.add(surface)
   }
   private button(
     x: number,
@@ -335,7 +341,7 @@ export class BattleHud {
       right -= 8
     }
 
-    if (m.tile && !m.busy && !m.intro && !b.outcome) {
+    if (m.tile && !m.busy && !b.outcome) {
       const map = m.game.battleMaps[b.mapId]!
       const label =
         m.infoOfficerId !== null
@@ -357,20 +363,14 @@ export class BattleHud {
         )
     }
 
-    if (!m.intro && !b.outcome) this.homeButton(bottom)
+    if (!b.outcome) this.homeButton(bottom)
     if (!m.busy && !b.outcome) {
       if (m.draft.kind !== 'idle')
         this.button(64, bottom - 54, 62, '返回', 'back', true, undefined, 44)
     }
     const status = m.notice || m.hint
     if (status && !m.modal && (!b.outcome || m.busy)) {
-      this.text(
-        this.centeredStart(0, 'x'),
-        24,
-        status,
-        m.intro ? 22 : compact ? 13 : 15,
-        m.notice ? RED : INK
-      )
+      this.text(this.centeredStart(0, 'x'), 24, status, compact ? 13 : 15, m.notice ? RED : INK)
         .setPadding(10, 4)
         .setBackgroundColor('#f3e5bf')
         .setWordWrapWidth(
@@ -392,22 +392,31 @@ export class BattleHud {
       const x = this.centeredStart(pw, 'x'),
         y = this.centeredStart(ph, 'y'),
         center = x + pw / 2
-      this.panel(x, y, pw, ph)
+      this.noticeSurface(x, y, pw, ph)
       this.text(
         center,
         y + 42,
         `${m.game.cities[b.targetCityId]?.name ?? ''}之战`,
         19,
-        GREEN
+        PALE_GOLD
       ).setOrigin(0.5)
       this.text(
         center,
-        y + 92,
+        y + 76,
         b.outcome === 'playerWin' ? '我军获胜' : '此战失利',
         32,
-        RED
+        PALE_GOLD
       ).setOrigin(0.5)
-      if (m.notice) this.text(center, y + 124, m.notice, 14, RED).setOrigin(0.5)
+      const opposingCommander = b.mode === 'attack' ? b.defenderCommanderId : b.attackerCommanderId
+      const opposingLord = m.game.officers[opposingCommander]?.lordId
+      const winner =
+        b.outcome === 'playerWin'
+          ? '我方'
+          : opposingLord == null
+            ? '敌方'
+            : (m.game.officers[opposingLord]?.name ?? '敌方')
+      this.text(center, y + 108, `${winner} 战斗胜利`, 16, PALE_GOLD).setOrigin(0.5)
+      if (m.endReason) this.text(center, y + 134, m.endReason, 14, PALE_GOLD).setOrigin(0.5)
       this.button(center - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'red')
     }
   }
@@ -554,7 +563,9 @@ export class BattleHud {
       outerHeight = Math.min(490, h - 24),
       outerX = this.centeredStart(outerWidth, 'x'),
       outerY = this.centeredStart(outerHeight, 'y')
-    this.panel(outerX, outerY, outerWidth, outerHeight)
+    const retreatPrompt = m.modal === 'retreat'
+    if (retreatPrompt) this.noticeSurface(outerX, outerY, outerWidth, outerHeight)
+    else this.panel(outerX, outerY, outerWidth, outerHeight)
     const surface = this.scene.add
       .rectangle(outerX, outerY, outerWidth, outerHeight, 0, 0)
       .setOrigin(0)
@@ -583,11 +594,11 @@ export class BattleHud {
     const backX = x + 14,
       backY = y + 8
     const back = this.button(backX, backY, 44, '', 'close', true, undefined, 44, 'icon')
-    heading.lineStyle(2, 0x354f43)
+    heading.lineStyle(2, retreatPrompt ? 0xf3e5bf : 0x354f43)
     heading.lineBetween(backX + 25, backY + 15, backX + 18, backY + 22)
     heading.lineBetween(backX + 18, backY + 22, backX + 25, backY + 29)
     this.root.add(heading)
-    this.text(x + 64, y + 30, title, 21, GREEN, DISPLAY_FONT)
+    this.text(x + 64, y + 30, title, 21, retreatPrompt ? PALE_GOLD : GREEN, DISPLAY_FONT)
       .setFontStyle('bold')
       .setLetterSpacing(1)
       .setOrigin(0, 0.5)
@@ -600,7 +611,7 @@ export class BattleHud {
     back.on('pointerout', () => tip.setVisible(false))
     const b = m.battle
     if (m.modal === 'retreat') {
-      this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18)
+      this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18, PALE_GOLD)
       this.button(
         x + pw / 2 - 110,
         y + ph - 75,

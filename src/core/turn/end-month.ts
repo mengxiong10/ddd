@@ -42,7 +42,26 @@ export function endMonthWithEvents(state: GameState, config: GameConfig): WithCh
   if (!check.ok) return commandFail(check, state)
   const afterAi = aiTakeTurn(state, config)
   const afterPending = runNonCampaignPending(afterAi, config)
-  return { ok: true, ...step(afterPending, (s) => advanceCampaigns(s, config)) }
+  const lords = [
+    ...new Set(
+      Object.values(state.cities)
+        .map((city) => city.lordId)
+        .filter((id): id is number => id !== null && id !== state.playerLordId)
+    ),
+  ].sort((a, b) => a - b)
+  return {
+    ok: true,
+    ...step(
+      {
+        ...afterPending,
+        events: [
+          ...lords.map((lordId) => ({ kind: 'strategy-started' as const, lordId })),
+          ...afterPending.events,
+        ],
+      },
+      (s) => advanceCampaigns(s, config)
+    ),
+  }
 }
 
 /** 月末（简化包装）：丢弃事件、只取新状态；行为与既往逐字节一致。 */
@@ -102,22 +121,38 @@ export function advanceCampaigns(state: GameState, config: GameConfig): WithEven
   const defenders = defendingOfficers(state, c.targetCityId)
   const attackerLord = state.officers[c.officerIds[0]!]?.lordId
   const defenderLord = state.cities[c.targetCityId]?.lordId
+  const announcement = {
+    kind: 'campaign-started' as const,
+    attackerLordId: attackerLord!,
+    defenderLordId: defenderLord ?? null,
+    cityId: c.targetCityId,
+    meeting: defenders.length > 0,
+    interactive:
+      defenders.length > 0 &&
+      (attackerLord === state.playerLordId || defenderLord === state.playerLordId),
+  }
+  const announced = (result: WithEvents<GameState>): WithEvents<GameState> => ({
+    ...result,
+    events: [announcement, ...result.events],
+  })
 
   if (defenders.length === 0) {
     const resolved = quickResolveCampaign(state, c.officerIds, [], c.targetCityId, c.provisions)
-    return step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config))
+    return announced(step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config)))
   }
   if (attackerLord === state.playerLordId) {
     // 玩家进攻：装好单位后跑第 1 天开头，挂起战斗。
-    return withEvents(
-      startDay({
-        ...state,
-        activeBattle: initBattle(state, c.officerIds, c.targetCityId, c.provisions),
-      })
+    return announced(
+      withEvents(
+        startDay({
+          ...state,
+          activeBattle: initBattle(state, c.officerIds, c.targetCityId, c.provisions),
+        })
+      )
     )
   }
   if (defenderLord === state.playerLordId) {
-    return withEvents({ ...state, pendingDefense: { targetCityId: c.targetCityId } })
+    return announced(withEvents({ ...state, pendingDefense: { targetCityId: c.targetCityId } }))
   }
   // AI vs AI：速算后续跑。
   const resolved = quickResolveCampaign(
@@ -127,7 +162,7 @@ export function advanceCampaigns(state: GameState, config: GameConfig): WithEven
     c.targetCityId,
     c.provisions
   )
-  return step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config))
+  return announced(step(resolved, (s) => advanceCampaigns(dropFirstCampaign(s), config)))
 }
 
 /** 校验玩家选守军（供 canApply）：pendingDefense 非空 + 去重 + ≤10 + 全属该城守军。空数组合法（弃守）。 */

@@ -392,7 +392,8 @@ function applyCastEffect(
   caster: BattleUnit,
   def: SkillDef,
   target: BattleUnit | undefined,
-  rng: Rng
+  rng: Rng,
+  siegeHits: { attackerId: OfficerId; before: BattleState; after: BattleState }[]
 ): {
   weather: Weather
   rng: Rng
@@ -427,7 +428,15 @@ function applyCastEffect(
       const ally = Object.values(units).find(
         (u) => u.status !== 'dead' && u.side === caster.side && samePos(u.pos, p)
       )
-      if (ally) basicAttack(state, map, units, ally, cur)
+      if (ally) {
+        const before = { ...battle, units: { ...units } }
+        basicAttack(state, map, units, ally, cur)
+        siegeHits.push({
+          attackerId: ally.officerId,
+          before,
+          after: { ...battle, units: { ...units } },
+        })
+      }
     }
     return base
   }
@@ -512,6 +521,7 @@ export function applyActResolved(
   units[action.officerId] = acting
 
   let castSuccess: boolean | null = null
+  const siegeHits: { attackerId: OfficerId; before: BattleState; after: BattleState }[] = []
   const term = action.terminal
   if (term.kind === 'attack') {
     const defender = unitAt(battle, term.target)!
@@ -541,7 +551,7 @@ export function applyActResolved(
     rng = rng2
     castSuccess = ok
     if (ok) {
-      const res = applyCastEffect(state, map, battle, units, charged, def, target, rng)
+      const res = applyCastEffect(state, map, battle, units, charged, def, target, rng, siegeHits)
       weather = res.weather
       rng = res.rng
       playerProvisions = res.playerProvisions
@@ -567,6 +577,7 @@ export function applyActResolved(
     before: battle,
     after,
     castSuccess,
+    ...(siegeHits.length && { siegeHits }),
   })
   return withEvents({ ...state, rng, activeBattle: after }, events)
 }

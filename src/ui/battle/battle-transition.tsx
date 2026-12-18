@@ -1,6 +1,7 @@
 import type { ReadonlyGameState } from '../../core'
 import { Portrait } from '../assets/officer-portrait'
 import { officerPortrait } from '../assets/registry'
+import { CampaignCard } from './campaign-card'
 
 /** 战场载入期间保留经营地图，展示本次交战的城池和主将。 */
 export function BattleTransition({
@@ -22,27 +23,23 @@ export function BattleTransition({
 
   return (
     <div
-      className="pointer-events-none absolute z-30"
+      className="absolute inset-0 z-30 grid place-items-center bg-[#201b14]/45"
       style={{
-        top: 'calc(var(--game-safe-top) + 12px)',
-        left: 'calc(var(--game-safe-left) + 12px)',
-        right: 'calc(var(--game-safe-right) + 12px)',
+        paddingTop: 'var(--game-safe-top)',
+        paddingBottom: 'var(--game-safe-bottom)',
+        paddingLeft: 'var(--game-safe-left)',
+        paddingRight: 'var(--game-safe-right)',
       }}
     >
-      <section
-        role={failed ? 'alert' : 'status'}
-        aria-live="polite"
-        className="pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-3 border-2 border-[#b79a5d] bg-[#f0e1bc] px-3 py-2 text-[#354f43] shadow-lg"
+      <CampaignCard
+        city={city}
+        subtitle={`${battle.mode === 'attack' ? '我方进攻' : '我方防守'} · ${commander?.name ?? '主将'} · ${failed ? '战场加载失败' : '战场准备中'}`}
+        artwork={
+          battle.mode !== 'attack' && portrait ? (
+            <Portrait portrait={portrait} className="h-14 w-14 shrink-0" />
+          ) : undefined
+        }
       >
-        {portrait && <Portrait portrait={portrait} className="h-14 w-14 shrink-0" />}
-        <div className="min-w-0">
-          <p className="font-display text-lg font-semibold">
-            {battle.mode === 'attack' ? '我方进攻' : '我方防守'} {city}
-          </p>
-          <p className="text-sm text-[#705b3c]">
-            {commander?.name ?? '主将'} · {failed ? '战场加载失败' : '战场准备中'}
-          </p>
-        </div>
         {failed && (
           <button
             className="min-h-11 border border-[#b79a5d] bg-[#873c2e] px-3 text-[#f8ecc6]"
@@ -51,7 +48,7 @@ export function BattleTransition({
             重试
           </button>
         )}
-      </section>
+      </CampaignCard>
     </div>
   )
 }

@@ -38,7 +38,21 @@ export function resolveCampaignOutcome(
   o: CampaignOutcome
 ): WithEvents<GameState> {
   let next = state
-  const events: OutcomeEvent[] = []
+  const defenderLord = state.cities[o.targetCityId]?.lordId
+  const winnerLord = o.attackerWins ? o.attackerLord : defenderLord
+  const playerInvolved =
+    o.attackerLord === state.playerLordId || defenderLord === state.playerLordId
+  const events: OutcomeEvent[] =
+    winnerLord == null
+      ? []
+      : [
+          {
+            kind: 'campaign-result',
+            winnerLordId: winnerLord,
+            cityId: o.targetCityId,
+            playerLost: playerInvolved && winnerLord !== state.playerLordId,
+          },
+        ]
 
   // 1. 胜方回城：胜方全部参战单位 cityId→目标城（含战中 0 兵未战死者）。
   const winnerIds = o.attackerWins ? o.attackerIds : o.defenderIds
@@ -63,6 +77,18 @@ export function resolveCampaignOutcome(
   const loserIds = o.attackerWins ? o.defenderIds : o.attackerIds
   const defeated = processDefeatedArmy(next, loserIds, o.targetCityId)
   next = defeated.state
+  if (playerInvolved) {
+    events.push(
+      ...defeated.deaths.map((officerId) => ({ kind: 'campaign-death' as const, officerId }))
+    )
+    const playerLost = winnerLord !== state.playerLordId
+    if (playerLost && defeated.captives.length)
+      events.push({
+        kind: 'campaign-captives',
+        officerId: defeated.captives[defeated.captives.length - 1]!,
+        count: defeated.captives.length,
+      })
+  }
 
   // 4. 遭劫君主（按 id 定序）：君主遭劫事件 + 处置（灭亡/挂起/换主）事件。
   for (const lordId of [...defeated.strickenLords].sort((a, b) => a - b)) {
@@ -94,9 +120,16 @@ function processDefeatedArmy(
   state: GameState,
   loserIds: readonly OfficerId[],
   targetCityId: CityId
-): { state: GameState; strickenLords: ReadonlySet<OfficerId> } {
+): {
+  state: GameState
+  strickenLords: ReadonlySet<OfficerId>
+  captives: OfficerId[]
+  deaths: OfficerId[]
+} {
   let next = state
   const strickenLords = new Set<OfficerId>()
+  const captives: OfficerId[] = []
+  const deaths: OfficerId[] = []
 
   for (const id of [...loserIds].sort((a, b) => a - b)) {
     const officer = next.officers[id]
@@ -136,12 +169,14 @@ function processDefeatedArmy(
         officers: { ...next.officers, [id]: { ...officer, cityId: escapeCityId! } },
       }
     } else if (fate === 'capture') {
+      captives.push(id)
       next = {
         ...next,
         officers: { ...next.officers, [id]: { ...officer, cityId: targetCityId, troops: 0 } },
       }
       if (isLord) strickenLords.add(id)
     } else {
+      deaths.push(id)
       // 战死：道具入目标城仓库（已发现）、officer 永久删除。
       const items = { ...next.items }
       for (const item of itemsOfOfficer(next, id)) {
@@ -152,7 +187,7 @@ function processDefeatedArmy(
       if (isLord) strickenLords.add(id)
     }
   }
-  return { state: next, strickenLords }
+  return { state: next, strickenLords, captives, deaths }
 }
 
 /**

@@ -251,7 +251,23 @@ export function reduceBattleWithEvents(
       : action.type === 'endDay'
         ? advanceDay(state, battle)
         : applyActResolved(state, battle, action)
-  return { ok: true, ...result }
+  const ended = result.state.activeBattle
+  if (!ended?.outcome) return { ok: true, ...result }
+  const reason =
+    action.type === 'retreat'
+      ? 'retreat'
+      : ended.day > MAX_DAYS
+        ? 'timeout'
+        : ended.day !== battle.day && ended.playerProvisions <= 0
+          ? 'player-food'
+          : ended.day !== battle.day && ended.opponentProvisions <= 0
+            ? 'opponent-food'
+            : 'field'
+  return {
+    ok: true,
+    ...result,
+    events: [...result.events, { kind: 'battle-ended', outcome: ended.outcome, reason }],
+  }
 }
 
 /** 战斗 reducer（纯，退化包装）：丢弃事件，行为与既往逐字节一致。 */
@@ -287,7 +303,7 @@ export function concludeBattle(state: GameState): WithEvents<GameState> {
   // 攻方君主 = 任一攻方单位对应 Officer 的 lordId（整场不变；占城前 officers 必含且必有主）。
   const attackerLord = officers[attackerIds[0]!]!.lordId!
   const withTroops: GameState = { ...state, officers, activeBattle: null }
-  return resolveCampaignOutcome(withTroops, {
+  const resolved = resolveCampaignOutcome(withTroops, {
     attackerWins,
     attackerLord,
     targetCityId: battle.targetCityId,
@@ -295,4 +311,9 @@ export function concludeBattle(state: GameState): WithEvents<GameState> {
     defenderIds: idsBySide(attackerSide === 'player' ? 'opponent' : 'player'),
     mergedFood: battle.playerProvisions + battle.opponentProvisions,
   })
+  // 交互战斗的胜败已在战场显示，续月末只发送其余战后报告。
+  return {
+    ...resolved,
+    events: resolved.events.filter((event) => event.kind !== 'campaign-result'),
+  }
 }

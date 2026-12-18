@@ -84,13 +84,19 @@ export function createBattleScene(
     private modalBack: BattleModal = null
     private rosterSide: 'player' | 'opponent' = 'player'
     private detailId: OfficerId | null = null
-    private intro = false
     private resuming = false
     private skillPage = 0
     private busy = false
     private skip = false
     private preview: Position | null = null
     private notice = ''
+    private endReason = this.battle.outcome
+      ? this.battle.playerProvisions <= 0
+        ? '我军的粮食消耗完了。'
+        : this.battle.opponentProvisions <= 0
+          ? '敌军的粮食消耗完了。'
+          : ''
+      : ''
     private noticeTimer?: Phaser.Time.TimerEvent
     private settings = readSettings()
     private down: Position | null = null
@@ -152,8 +158,7 @@ export function createBattleScene(
         (p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
           if (this.modal === 'overview') this.hud.scrollRoster(p, dy)
           else if (this.hud.scrollSkills(p, dy)) return
-          else if (!this.intro && !this.modal && !this.battle.outcome)
-            this.zoom(wheelZoomFactor(dy))
+          else if (!this.modal && !this.battle.outcome) this.zoom(wheelZoomFactor(dy))
         }
       )
       this.input.keyboard?.on('keydown-ESC', () => this.command('back'))
@@ -172,7 +177,6 @@ export function createBattleScene(
         this.pending.clear()
       })
       this.render()
-      void this.playIntro()
       // 画布完成首帧后才允许经营地图切换到战场。
       this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
         if (!disposed) onReady()
@@ -228,30 +232,6 @@ export function createBattleScene(
       const unit = this.commander('player')
       if (unit) this.focus(unit.pos)
     }
-    private async playIntro() {
-      if (this.battle.outcome) return
-      this.intro = true
-      this.busy = true
-      const both = [this.commander('opponent'), this.commander('player')]
-      const city = this.state.cities[this.battle.targetCityId]?.name ?? ''
-      const names = both.map((u) => u && this.state.officers[u.officerId]?.name).filter(Boolean)
-      this.notice = [`${city}之战`, names.join(' 对阵 ')].filter(Boolean).join('  ·  ')
-      if (both[0]) this.focus(both[0].pos)
-      this.renderHud()
-      await this.pause(680)
-      if (disposed) return
-      if (!this.skip && both[1]) {
-        const previous = { x: this.world.x, y: this.world.y }
-        this.focus(both[1].pos)
-        const destination = { x: this.world.x, y: this.world.y }
-        this.world.setPosition(previous.x, previous.y)
-        await this.motion(this.world, destination, 420)
-        await this.pause(350)
-      }
-      if (disposed) return
-      this.home()
-      this.finishPlayback()
-    }
     private focus(p: Position) {
       const c = center(p)
       this.world.x = canvasSize(this).width / 2 - c.x * this.world.scaleX
@@ -272,14 +252,7 @@ export function createBattleScene(
     }
     private pointerDown(p: Phaser.Input.Pointer) {
       const point = canvasPoint(this, p)
-      if (
-        this.intro ||
-        this.modal ||
-        this.battle.outcome ||
-        point.y < 0 ||
-        point.y >= this.hud.mapBottom
-      )
-        return
+      if (this.modal || this.battle.outcome || point.y < 0 || point.y >= this.hud.mapBottom) return
       this.down = { x: point.x, y: point.y }
       this.dragged = false
       this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
@@ -288,7 +261,7 @@ export function createBattleScene(
       const point = canvasPoint(this, p)
       this.hud.moveSkillPointer(p)
       if (this.modal === 'overview') this.hud.moveRosterPointer(p)
-      if (!this.down || !p.isDown || this.intro || this.modal || this.battle.outcome) return
+      if (!this.down || !p.isDown || this.modal || this.battle.outcome) return
       const a = this.input.pointer1,
         b = this.input.pointer2
       if (a.isDown && b.isDown) {
@@ -406,7 +379,7 @@ export function createBattleScene(
         for (const resolve of [...this.pending]) resolve()
         return
       }
-      if (c === 'home' && !this.modal && !this.intro && !this.battle.outcome) {
+      if (c === 'home' && !this.modal && !this.battle.outcome) {
         this.home()
         this.renderHud()
         return
@@ -525,6 +498,19 @@ export function createBattleScene(
       this.menu = false
       this.notice = ''
       this.state = sdk.getSnapshot()
+      const ending = result.events.find((e) => e.kind === 'battle-ended')
+      this.endReason =
+        ending?.kind === 'battle-ended'
+          ? (
+              {
+                'player-food': '我军的粮食消耗完了。',
+                'opponent-food': '敌军的粮食消耗完了。',
+                timeout: '进攻方超过战斗期限。',
+                retreat: '我军已撤退。',
+                field: '',
+              } as const
+            )[ending.reason]
+          : ''
       const records = result.events.filter(
         (e): e is BattleStepEvent | BattleDayEvent =>
           e.kind === 'battle-step' || e.kind === 'battle-day'
@@ -542,11 +528,11 @@ export function createBattleScene(
         else await this.playDay(record)
       }
       if (disposed) return
+      if (disposed) return
       this.battle = this.state.activeBattle!
       this.finishPlayback()
     }
     private finishPlayback() {
-      this.intro = false
       this.busy = false
       this.skip = false
       this.notice = ''
@@ -570,7 +556,7 @@ export function createBattleScene(
       const term = action.terminal
       const target = term.kind === 'rest' ? from : (term.target ?? from)
       const name = this.state.officers[actor.officerId]?.name ?? ''
-      this.notice = actor.side === 'player' ? `${name} 行动` : `敌军 · ${name} 行动`
+      this.notice = ''
       this.render()
       if (previewed) this.figures.get(actor.officerId)?.setPosition(...this.point(from))
       else
@@ -580,18 +566,31 @@ export function createBattleScene(
           actor.side === 'player' || this.settings.watchEnemyMovement
         )
       if (disposed) return
+      if (step.siegeHits?.length && !this.skip) {
+        await this.playChanges(before, step.siegeHits[0]!.before, actor.officerId, target)
+        for (const hit of step.siegeHits) {
+          if (disposed || this.skip) break
+          this.battle = hit.before
+          this.render()
+          const attacker = hit.before.units[hit.attackerId]!
+          await this.strike(
+            attacker.pos,
+            target,
+            sdk.query.effectiveTroopType(hit.attackerId) === 'archer'
+          )
+          await this.playChanges(hit.before, hit.after, hit.attackerId, target)
+        }
+        this.battle = after
+        this.render()
+        return
+      }
       if (!this.skip) {
-        if (term.kind === 'rest') {
-          this.notice = `${name} · 休息`
-          this.renderHud()
-        } else if (term.kind === 'cast') {
+        if (term.kind === 'cast') {
           const skill = SKILL_DEFS[term.skillId]!
           this.notice = `${name} · ${skill.name}${step.castSuccess ? '' : '未能奏效'}`
           this.renderHud()
           if (step.castSuccess) await this.spell(from, target, term.skillId)
-        } else {
-          this.notice = `${name} · 攻击`
-          this.renderHud()
+        } else if (term.kind === 'attack') {
           await this.strike(
             from,
             target,
@@ -651,9 +650,12 @@ export function createBattleScene(
           const figure = this.figures.get(u.officerId)
           if (animate && u.status === 'dead' && figure)
             animations.push(this.motion(figure, { alpha: 0, y: figure.y + 10 }, 360))
+          else if (animate && u.status === 'normal') animations.push(this.unitPulse(u.pos))
         }
-        if (u.level > prior.level) this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 30)
-        else if (u.experience > prior.experience)
+        if (u.level > prior.level) {
+          this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 30)
+          if (animate) animations.push(this.unitPulse(u.pos))
+        } else if (u.experience > prior.experience)
           this.float(u.pos, `经验 +${u.experience - prior.experience}`, '#8b662b', 30)
       }
       const weather = before.weather !== after.weather && actorId !== undefined
@@ -671,6 +673,14 @@ export function createBattleScene(
       if (changed || weather || revealed || (!showNumbers && actorId !== undefined))
         animations.push(this.pause(changed ? FLOAT_DURATION : 390))
       await Promise.all(animations)
+      if (disposed || this.skip) return
+    }
+    private async unitPulse(pos: Position) {
+      const point = center(pos)
+      const ring = this.add.circle(point.x, point.y, 14).setStrokeStyle(2, 0xb18b43, 0.85)
+      this.effects.add(ring)
+      await this.motion(ring, { scaleX: 2.4, scaleY: 2.4, alpha: 0 }, 420)
+      if (ring.scene) ring.destroy()
     }
     private async playDay(step: BattleDayEvent) {
       const { before, after } = step
@@ -1042,10 +1052,10 @@ export function createBattleScene(
         skillPage: this.skillPage,
         rosterSide: this.rosterSide,
         detailId: this.detailId,
-        intro: this.intro,
         busy: this.busy,
         hint,
         notice: this.notice,
+        endReason: this.endReason,
         anchor: {
           x: this.world.x + c.x * this.world.scaleX,
           y: this.world.y + c.y * this.world.scaleY,

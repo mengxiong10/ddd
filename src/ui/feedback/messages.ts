@@ -93,6 +93,7 @@ interface FeedbackMessage {
   readonly text: string
   readonly speaker: { readonly id: OfficerId; readonly name: string } | null
   readonly duration: number
+  readonly campaignCity?: string
 }
 
 const STATUS_TEXT = { famine: '饥荒', drought: '旱灾', flood: '水灾', riot: '暴动' } as const
@@ -172,6 +173,46 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
   }
 
   const event = payload.event
+  const lordName = (id: OfficerId) => (isPlayerLord(id) ? '我方' : officerName(id))
+  switch (event.kind) {
+    case 'strategy-started':
+      return [{ ...notice(`${officerName(event.lordId)} 策略中……`), duration: 500 }]
+    case 'campaign-started': {
+      if (event.interactive) return []
+      const attacker = lordName(event.attackerLordId)
+      const opponent =
+        event.meeting && event.defenderLordId !== null
+          ? ` · 对阵${officerName(event.defenderLordId)}军`
+          : ''
+      return [
+        {
+          ...notice(`${attacker}${T.STR_ATTACKC}${cityName(event.cityId)}${opponent}`),
+          campaignCity: cityName(event.cityId),
+        },
+      ]
+    }
+    case 'campaign-result':
+      return [
+        {
+          ...notice(
+            isPlayerLord(event.winnerLordId)
+              ? `${T.STR_OURS}${T.STR_WON}`
+              : event.playerLost
+                ? `${T.STR_OURS}${T.STR_LOST}`
+                : `${officerName(event.winnerLordId)}${T.STR_WON}`
+          ),
+          campaignCity: cityName(event.cityId),
+        },
+      ]
+    case 'campaign-captives':
+      return [
+        notice(
+          officerName(event.officerId) + (event.count > 1 ? T.STR_CAV_NOTE2 : T.STR_CAV_NOTE1)
+        ),
+      ]
+    case 'campaign-death':
+      return [notice(officerName(event.officerId) + T.STR_PERSONOVER)]
+  }
   // 月末命令使用执行当时势力；后续易主/被俘不会反向隐藏此前的报告。
   const actorIsPlayer = (id: OfficerId) =>
     event.actorLordId !== undefined ? isPlayerLord(event.actorLordId) : ownedBy(id)
@@ -296,6 +337,7 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
       return [notice(officerName(event.lordId) + T.STR_OVER)]
     case 'battle-step':
     case 'battle-day':
+    case 'battle-ended':
     case 'battle-attack':
     case 'city-recovered':
       return []

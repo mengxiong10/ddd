@@ -102,6 +102,7 @@ export function officerPortrait(id: OfficerId): OfficerPortrait | null {
 
 /** 25：独立战斗地形图集及六类兵种图集。 */
 export const BATTLE_ART = {
+  attackIntro: artUrl('battle/attack-intro.webp'),
   terrain: {
     plain: artUrl('battle/plain.webp'),
     grass: artUrl('battle/grass.webp'),

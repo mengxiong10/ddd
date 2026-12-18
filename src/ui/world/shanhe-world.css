@@ -340,8 +340,9 @@
 }
 .shanhe-target {
   position: absolute;
-  left: calc(50% + (var(--game-safe-right) - var(--game-safe-left)) / 2);
-  top: 0;
+  left: calc(50% + (var(--game-safe-left) - var(--game-safe-right)) / 2);
+  bottom: max(12px, var(--game-safe-bottom));
+  z-index: 5;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -357,6 +358,15 @@
 .shanhe-target span {
   font-size: 13px;
   margin-inline: 4px;
+}
+.shanhe-target-speaker {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.shanhe-target-speaker .officer-portrait {
+  width: 36px;
+  height: 36px;
 }
 .shanhe-target button {
   min-width: 48px;
@@ -592,14 +602,4 @@
 
 .shanhe-form-body .game-button {
   padding-inline: 17px;
-}
-
-@media (max-width: 740px) {
-  .shanhe-selecting-target .shanhe-title {
-    visibility: hidden;
-  }
-  .shanhe-selecting-target .shanhe-target {
-    left: 0;
-    transform: none;
-  }
 }

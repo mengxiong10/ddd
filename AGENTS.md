@@ -100,6 +100,7 @@ spec-init → spec-prd（PRD）→ spec-dev（开发文档+质量自检）→ sp
 
 | PWA 与版本发布 pwa-release | specs/34-pwa-release/prd.md | specs/34-pwa-release/dev.md | done |
 | 手动存档 manual-saves | specs/35-manual-saves/prd.md | specs/35-manual-saves/dev.md | done |
+| 经营与战斗提示补齐 presentation-completion | specs/36-presentation-completion/prd.md | specs/36-presentation-completion/dev.md | done |
 
 状态：draft（写 PRD 中）→ ready（开发文档已批准）→ done（已实现）
 

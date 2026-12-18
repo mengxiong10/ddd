@@ -64,6 +64,34 @@ function makeBattle(units: BattleUnit[], over: Partial<BattleState> = {}): Battl
 }
 const withBattle = (s: GameState, b: BattleState): GameState => ({ ...s, activeBattle: b })
 
+describe('战斗提示事实', () => {
+  it('撤退返回明确结局，保留原有随机数', () => {
+    const s = createInitialState(1)
+    const b = initBattle(s, [4, 5], 3, 120)
+    const result = reduceBattleWithEvents(withBattle(s, b), { type: 'retreat' })
+    expect(result.events).toEqual([
+      { kind: 'battle-ended', outcome: 'playerLose', reason: 'retreat' },
+    ])
+    expect(result.state.rng).toEqual(s.rng)
+  })
+
+  it('日界超时携带原因', () => {
+    const s = createInitialState(1)
+    const b = initBattle(s, [4, 5], 3, 120)
+    const units = Object.fromEntries(
+      Object.entries(b.units).map(([id, u]) => [id, { ...u, acted: true }])
+    )
+    const result = reduceBattleWithEvents(withBattle(s, { ...b, day: 30, units }), {
+      type: 'endDay',
+    })
+    expect(result.events.at(-1)).toEqual({
+      kind: 'battle-ended',
+      outcome: 'playerLose',
+      reason: 'timeout',
+    })
+  })
+})
+
 describe('initBattle 玩家进攻许昌', () => {
   const s = createInitialState(1)
   const b = initBattle(s, [4, 5], 3, 120)
@@ -378,11 +406,16 @@ describe('reduceBattle cast 施法（诸葛亮 intel100 → seed1 必中、seed2
       unit(5, 'player', { x: 7, y: 5 }),
       unit(7, 'opponent', { x: 6, y: 5 }, 500),
     ])
-    const nb = reduceBattle(withBattle(s, b), {
+    const result = reduceBattleWithEvents(withBattle(s, b), {
       type: 'act',
       officerId: 2,
       terminal: { kind: 'cast', skillId: 27, target: { x: 6, y: 5 } },
-    }).activeBattle!
+    })
+    const nb = result.state.activeBattle!
+    const step = result.events.find((event) => event.kind === 'battle-step')
+    expect(step?.kind === 'battle-step' && step.siegeHits?.map((hit) => hit.attackerId)).toEqual([
+      4, 5,
+    ])
     expect(nb.units[7]!.troops).toBeLessThan(500)
     expect(nb.units[4]!.experience).toBeGreaterThan(0)
     expect(nb.units[5]!.experience).toBeGreaterThan(0)

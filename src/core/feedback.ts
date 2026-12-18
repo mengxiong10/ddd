@@ -40,6 +40,9 @@ export function feedbackContext(
             'lordId',
             'oldLordId',
             'newLordId',
+            'attackerLordId',
+            'defenderLordId',
+            'winnerLordId',
             'reporterId',
           ].includes(key)
         )

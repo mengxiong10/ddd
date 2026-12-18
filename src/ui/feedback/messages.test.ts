@@ -41,6 +41,57 @@ const issuedItem = (action: Action): FeedbackItem => ({
 afterEach(() => vi.restoreAllMocks())
 
 describe('原版经营消息', () => {
+  it('自动交战合并出征提示，战后俘虏使用单复数文案', () => {
+    const messages = feedbackMessages(
+      eventItem({
+        kind: 'campaign-started',
+        attackerLordId: 1,
+        defenderLordId: 6,
+        cityId: 3,
+        meeting: true,
+        interactive: false,
+      }),
+      game
+    )
+    expect(messages.map((m) => m.text)).toEqual(['我方军队进攻许昌 · 对阵曹操军'])
+    expect(messages[0]?.campaignCity).toBe('许昌')
+    expect(
+      feedbackMessages(
+        eventItem({
+          kind: 'campaign-started',
+          attackerLordId: 1,
+          defenderLordId: 6,
+          cityId: 3,
+          meeting: true,
+          interactive: true,
+        }),
+        game
+      )
+    ).toEqual([])
+    expect(
+      feedbackMessages(
+        eventItem({
+          kind: 'campaign-started',
+          attackerLordId: 1,
+          defenderLordId: null,
+          cityId: 3,
+          meeting: false,
+          interactive: false,
+        }),
+        game
+      )[0]?.text
+    ).toBe('我方军队进攻许昌')
+    expect(
+      feedbackMessages(
+        eventItem({
+          kind: 'campaign-captives',
+          officerId: 4,
+          count: 2,
+        }),
+        game
+      )[0]?.text
+    ).toBe('关羽 等成为俘虏')
+  })
   it('侦察己方、移动空城与粮草不足使用原版校验原文', () => {
     expect(reasonText('target-not-enemy-city')).toBe('我方城池')
     expect(reasonText('food-insufficient')).toBe('粮草不足')
