@@ -211,37 +211,3 @@ export function SaveDialog({
     </Dialog>
   )
 }
-
-export function EndGameDialog({ onClose }: { onClose(): void }) {
-  const { endGame } = useGameLifecycle()
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent
-        className="save-paper save-paper--world save-paper--confirm"
-        overlayClassName="save-overlay"
-        style={paperStyle}
-        aria-describedby="end-game-description"
-      >
-        <DialogTitle>结束游戏</DialogTitle>
-        <p id="end-game-description" className="save-confirm-text">
-          未保存的进度将丢失。
-          <br />
-          是否结束游戏并返回首页？
-        </p>
-        <div className="save-actions">
-          <button className="save-button" onClick={onClose} autoFocus>
-            继续游戏
-          </button>
-          <button className="save-button save-button--primary" onClick={endGame}>
-            结束游戏
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}

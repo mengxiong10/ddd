@@ -205,7 +205,7 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
   const lordName = (id: OfficerId) => (isPlayerLord(id) ? '我方' : officerName(id))
   switch (event.kind) {
     case 'strategy-started':
-      return [{ ...notice(`${officerName(event.lordId)} 策略中……`), duration: 500 }]
+      return [{ ...notice(`${officerName(event.lordId)} 策略中……`), duration: 200 }]
     case 'campaign-started': {
       if (event.interactive) return []
       const attacker = lordName(event.attackerLordId)

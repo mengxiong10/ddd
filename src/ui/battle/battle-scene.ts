@@ -37,6 +37,7 @@ const same = (a: Position, b: Position) => a.x === b.x && a.y === b.y
 const center = (p: Position) => ({ x: (p.x + 0.5) * TILE, y: (p.y + 0.5) * TILE })
 const SETTINGS_KEY = 'shanhe-battle-presentation'
 const FLOAT_DURATION = 1100
+const SELECTION_PULSE_DURATION = 1000
 function readSettings(): BattleSettings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
@@ -70,7 +71,9 @@ export function createBattleScene(
     private battle: BattleState = this.state.activeBattle!
     private world!: Phaser.GameObjects.Container
     private route!: Phaser.GameObjects.Graphics
-    private markers!: Phaser.GameObjects.Graphics
+    private markers!: Phaser.GameObjects.Container
+    private mapMarks: Phaser.GameObjects.Graphics[] = []
+    private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     private units!: Phaser.GameObjects.Container
     private effects!: Phaser.GameObjects.Container
     private figures = new Map<OfficerId, Phaser.GameObjects.Container>()
@@ -145,7 +148,7 @@ export function createBattleScene(
       this.route = this.add.graphics()
       this.units = this.add.container(0, 0)
       this.effects = this.add.container(0, 0)
-      this.markers = this.add.graphics()
+      this.markers = this.add.container(0, 0)
       this.world.add([this.route, this.units, this.markers, this.effects])
       this.maskShape = this.add.graphics()
       this.world.setMask(this.maskShape.createGeometryMask())
@@ -155,8 +158,6 @@ export function createBattleScene(
       if (commander && !this.battle.outcome) {
         this.selected = commander.officerId
         this.tile = commander.pos
-        if (selectableReason(sdk, this.battle, commander.officerId).ok)
-          this.draft = { kind: 'unit', officerId: commander.officerId }
       }
       this.layout(true)
       this.input.addPointer(1)
@@ -344,7 +345,7 @@ export function createBattleScene(
       if (this.menu) return
       if (this.draft.kind === 'attack' || this.draft.kind === 'cast') {
         const origin = this.draft.moveTo ?? this.battle.units[this.draft.officerId]!.pos
-        if (this.draft.kind === 'attack' && same(p, origin)) {
+        if (same(p, origin)) {
           this.draft =
             this.draft.moveTo === undefined
               ? { kind: 'unit', officerId: this.draft.officerId }
@@ -921,7 +922,8 @@ export function createBattleScene(
       this.renderHud()
     }
     private drawMapMarks() {
-      const markers = this.markers.clear()
+      this.markers.removeAll(true)
+      this.mapMarks = []
       const route = this.route.clear()
       const draft = this.draft
       if (draft.kind === 'idle') return
@@ -932,20 +934,19 @@ export function createBattleScene(
           draft.officerId
         )) {
           if (!previous) continue
-          const { x, y } = center(position)
           const angle = Math.atan2(position.y - previous.y, position.x - previous.x)
-          markers.save().translateCanvas(x, y).rotateCanvas(angle)
-          markers.beginPath()
-          markers.moveTo(-15, -4)
-          markers.lineTo(1, -4)
-          markers.lineTo(1, -11)
-          markers.lineTo(15, 0)
-          markers.lineTo(1, 11)
-          markers.lineTo(1, 4)
-          markers.lineTo(-15, 4)
-          markers.closePath()
-          markers.fillStyle(0x355969).fillPath().lineStyle(2, 0xf9f1d8).strokePath()
-          markers.restore()
+          const graphic = this.add.graphics()
+          graphic.beginPath()
+          graphic.moveTo(-15, -3)
+          graphic.lineTo(1, -3)
+          graphic.lineTo(1, -10)
+          graphic.lineTo(15, 0)
+          graphic.lineTo(1, 10)
+          graphic.lineTo(1, 3)
+          graphic.lineTo(-15, 3)
+          graphic.closePath()
+          graphic.fillStyle(0x44675e).fillPath().lineStyle(1.3, 0xf6edcf).strokePath()
+          this.addMapMark(graphic, position, 'move', angle)
         }
       }
       if (draft.kind === 'attack' || draft.kind === 'cast') {
@@ -955,12 +956,12 @@ export function createBattleScene(
         const tiles = attack
           ? sdk.query.attackableTiles(map, from, sdk.query.effectiveTroopType(draft.officerId))
           : sdk.query.skillTargetTiles(map, from, draft.skillId)
-        for (const tile of tiles) this.drawTargetMark(tile, attack)
+        for (const tile of tiles) this.drawTargetMark(tile, draft.kind)
       }
       if (draft.moveTo) {
         const path = sdk.query.movementPath(this.battle, draft.officerId, draft.moveTo)
         if (path.length < 2) return
-        route.lineStyle(2 / this.world.scaleX, 0x526f79, 0.75).beginPath()
+        route.lineStyle(2 / this.world.scaleX, 0x44675e, 0.75).beginPath()
         const start = center(path[0]!)
         route.moveTo(start.x, start.y)
         for (const tile of path.slice(1)) {
@@ -970,34 +971,44 @@ export function createBattleScene(
         route.strokePath()
       }
     }
-    private drawTargetMark(tile: Position, attack: boolean) {
+    private addMapMark(
+      graphic: Phaser.GameObjects.Graphics,
+      tile: Position,
+      kind: 'move' | 'attack' | 'cast',
+      angle = 0
+    ) {
       const { x, y } = center(tile)
-      const g = this.markers
-      g.save().translateCanvas(x, y)
-      const size = Math.min(2.4, Math.max(1.4, 1 / this.world.scaleX))
-      g.scaleCanvas(size, size)
-      if (attack) {
-        for (const angle of [-Math.PI / 4, Math.PI / 4]) {
-          g.save().rotateCanvas(angle)
-          // 墨色轮廓分开两把剑，剑锋、护手和剑柄各自可辨。
-          g.fillStyle(0x443a2c)
-            .fillTriangle(-3, 4, 3, 4, 0, -13)
-            .fillRect(-6, 3, 12, 3)
-            .fillRect(-2, 5, 4, 6)
-            .fillCircle(0, 11, 2.5)
-          g.fillStyle(0xf9f1d8)
-            .fillTriangle(-1.8, 3, 1.8, 3, 0, -10)
-            .fillRect(-5, 4, 10, 1.5)
-            .fillRect(-0.9, 6, 1.8, 4)
-            .fillCircle(0, 11, 1.2)
-          g.lineStyle(0.8, 0xb29a70).lineBetween(0, -8, 0, 2)
-          g.restore()
-        }
-      } else {
-        g.lineStyle(1.6, 0xf9f1d8).strokeRoundedRect(-6, -10, 12, 20, 2)
-        g.lineBetween(-3, -4, 3, -4).lineBetween(0, -6, 0, 5).lineBetween(-3, 2, 3, 2)
+      this.markers.add(graphic)
+      graphic.setPosition(x, y).setRotation(angle)
+      if (kind !== 'move') this.mapMarks.push(graphic)
+    }
+    private drawTargetMark(tile: Position, kind: 'attack' | 'cast') {
+      const g = this.add.graphics()
+      for (const angle of [-Math.PI / 4, Math.PI / 4]) {
+        g.save().rotateCanvas(angle)
+        g.beginPath()
+        g.moveTo(0, -14)
+        g.lineTo(5, -4)
+        g.lineTo(1.5, -6)
+        g.lineTo(1.5, 9)
+        g.lineTo(-1.5, 9)
+        g.lineTo(-1.5, -6)
+        g.lineTo(-5, -4)
+        g.closePath()
+        g.fillStyle(0xa64b38).fillPath().lineStyle(1.1, 0xf6edcf).strokePath()
+        g.lineStyle(0.8, 0xedc991).lineBetween(0, -10, 0, -4)
+        g.restore()
       }
-      g.restore()
+      this.addMapMark(g, tile, kind)
+    }
+    update(time: number) {
+      if (!this.loaded) return
+      const still = this.reducedMotion.matches
+      const wave = still ? 1 : (1 - Math.cos((time * Math.PI) / SELECTION_PULSE_DURATION)) / 2
+      const size = Math.min(2.4, Math.max(1.4, 1 / this.world.scaleX))
+      for (const graphic of this.mapMarks) {
+        graphic.setScale(size).setAlpha(0.6 + wave * 0.4)
+      }
     }
     private positionFlag(flag: Phaser.GameObjects.Graphics, flipped: boolean) {
       flag.setPosition(0, 0).setScale(flipped ? 1 : -1, 1)
@@ -1035,7 +1046,7 @@ export function createBattleScene(
               alpha: 1,
               scaleX: 1.18,
               scaleY: 1.18,
-              duration: 1000,
+              duration: SELECTION_PULSE_DURATION,
               ease: 'Sine.easeInOut',
               yoyo: true,
               repeat: -1,

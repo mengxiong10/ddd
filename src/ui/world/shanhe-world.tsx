@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ChevronLeft, ChevronRight, Coins, Wheat } from 'lucide-react'
-import { useCurrentGame, useGameInstance } from '../game-context'
+import { useCurrentGame, useGameInstance, useGameLifecycle } from '../game-context'
 import { useFeedback } from '../feedback/provider'
 import { type Action, type CityId } from '../../core'
 import { COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
@@ -39,7 +39,7 @@ import {
 import { CommandForm, CityDetails } from './command-form'
 import { gameSafeArea } from '../phaser-viewport'
 import { canSaveGame } from '../../saves'
-import { EndGameDialog, SaveDialog } from '../save-dialog'
+import { SaveDialog } from '../save-dialog'
 import '../components/ui/game-button.css'
 import './shanhe-world.css'
 
@@ -52,9 +52,10 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const portrait = officerPortrait(game.playerLordId)
   const { dispatch, feedback } = useFeedback()
   const sdk = useGameInstance()
+  const { endGame } = useGameLifecycle()
   const { canDispatch, query } = sdk
   const [monthMenu, setMonthMenu] = useState(false)
-  const [sessionDialog, setSessionDialog] = useState<'save' | 'end' | null>(null)
+  const [sessionDialog, setSessionDialog] = useState<'save' | null>(null)
   const saveReady = canSaveGame(game, feedback.length > 0)
   const host = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
@@ -278,7 +279,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 disabled={!saveReady || sessionDialog !== null}
                 onClick={() => {
                   cancel()
-                  setSessionDialog('end')
+                  endGame()
                 }}
               >
                 结束游戏
@@ -540,9 +541,6 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           feedbackPending={feedback.length > 0}
           onClose={() => setSessionDialog(null)}
         />
-      )}
-      {active && sessionDialog === 'end' && (
-        <EndGameDialog onClose={() => setSessionDialog(null)} />
       )}
     </main>
   )

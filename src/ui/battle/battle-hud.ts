@@ -114,17 +114,14 @@ export class BattleHud {
   private get compact() {
     return this.size.width < 1000 || this.size.height < 550
   }
-  private get stackedHeader() {
-    return this.size.width < 700
-  }
   private get headerHeight() {
-    return this.stackedHeader ? 96 : this.compact ? 52 : 62
+    return 56
   }
   get mapTop() {
     return gameSafeArea().top
   }
   get controlsBottom() {
-    return gameSafeArea().top + this.headerHeight
+    return gameSafeArea().top
   }
   get mapBottom() {
     return canvasSize(this.scene).height - gameSafeArea().bottom
@@ -278,9 +275,9 @@ export class BattleHud {
     if (!enabled) frame.setAlpha(0.65)
     return bg
   }
-  private homeButton(bottom: number) {
-    const x = 12,
-      y = bottom - 54
+  private homeButton() {
+    const x = this.size.width - 56,
+      y = 10
     const button = this.button(x, y, 44, '', 'home', true, undefined, 44, 'icon')
     const icon = this.scene.add.graphics().lineStyle(2, 0xffffff)
     icon.strokeCircle(x + 22, y + 22, 8)
@@ -289,7 +286,7 @@ export class BattleHud {
     icon.lineBetween(x + 9, y + 22, x + 16, y + 22)
     icon.lineBetween(x + 28, y + 22, x + 35, y + 22)
     this.root.add(icon)
-    const tip = this.text(x + 22, y - 12, '归阵', 13, PALE_GOLD)
+    const tip = this.text(x + 22, y + 56, '归阵', 13, PALE_GOLD)
       .setBackgroundColor('#65472e')
       .setPadding(6, 2)
       .setOrigin(0.5)
@@ -310,24 +307,23 @@ export class BattleHud {
     const b = m.battle
     this.header(m)
 
-    if (!b.outcome) this.homeButton(h)
+    if (!b.outcome) this.homeButton()
     const status = m.notice || m.hint
-    let menuBottom = h
+    const menuBottom = h - 90
     if (status && !m.modal && (!b.outcome || m.busy)) {
       const center = w / 2
-      const left = b.outcome ? 12 : 64
-      const maxWidth = Math.max(100, w - 2 * left)
+      const maxWidth = Math.max(100, w - (b.outcome ? 24 : 120))
       const text = this.text(center, 0, status, compact ? 14 : 16, m.notice ? RED : INK)
         .setWordWrapWidth(maxWidth - 24, true)
         .setOrigin(0.5)
       const width = text.width + 24
       const height = Math.max(34, text.height + 8)
-      const top = h - 10 - height
+      const top = 10
       this.panel(center - width / 2, top, width, height)
       text.setY(top + height / 2)
       this.root.bringToTop(text)
       this.menuSurface(center - width / 2, top, width, height)
-      menuBottom = top
+      // 留出顶部提示区域供菜单避让。
     }
 
     if (m.menu && m.draft.kind !== 'idle' && !m.busy && !m.modal) this.actionMenu(m, menuBottom)
@@ -370,19 +366,13 @@ export class BattleHud {
     }
   }
   private header(m: HudModel) {
-    const { width } = this.size
-    const { compact, stackedHeader, headerHeight } = this
-    const controlsY = stackedHeader ? 48 : (headerHeight - 44) / 2
-    const statusY = stackedHeader ? 24 : headerHeight / 2
-    const art = this.scene.add.graphics()
-    this.root.add(art)
-
-    let right = width - 12
+    const { width, height } = this.size
+    const { compact } = this
     const buttonWidth = m.busy ? 68 : compact ? 82 : 112
-    right -= buttonWidth
+    const buttonY = height - 54
     this.button(
-      right,
-      controlsY,
+      width - 12 - buttonWidth,
+      buttonY,
       buttonWidth,
       m.busy ? '跳过' : '结束当日',
       m.busy ? 'skip' : 'endDay',
@@ -393,21 +383,62 @@ export class BattleHud {
       compact ? 14 : 17
     )
 
-    const textSize = width < 400 ? 12 : compact ? 14 : 18
-    let left = compact ? 20 : 26
+    const b = m.battle
+    const items: { label: string; command: string; value?: number }[] = [
+      { label: '三国·山河', command: 'settings' },
+      { label: `第${b.day}日`, command: 'overview' },
+      { label: `粮草 ${b.playerProvisions}`, command: 'overview' },
+      { label: WEATHER_LABEL[b.weather], command: 'weather' },
+    ]
+    if (m.tile && !b.outcome) {
+      if (m.infoOfficerId !== null) {
+        const officer = m.game.officers[m.infoOfficerId]
+        const unit = b.units[m.infoOfficerId]
+        if (officer && unit)
+          items.push({
+            label: `${officer.name} · ${unit.troops}`,
+            command: 'detail',
+            value: m.infoOfficerId,
+          })
+      } else {
+        const map = m.game.battleMaps[b.mapId]!
+        items.push({
+          label: TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]!,
+          command: 'detail',
+        })
+      }
+    }
+
+    const frame = this.scene.add.graphics()
+    this.root.add(frame)
+    const frameIndex = this.root.getIndex(frame)
     const separators = this.scene.add.graphics()
     this.root.add(separators)
-    const divider = () => {
-      const gap = width < 400 ? 4 : compact ? 6 : 16
-      left += gap
-      separators.lineStyle(1, EDGE, 0.45).lineBetween(left, statusY - 12, left, statusY + 12)
-      left += gap
-    }
-    const activate = (text: Phaser.GameObjects.Text, command: string, value?: number) => {
-      if (!m.busy && !m.battle.outcome) {
+    const textSize = width < 400 ? 12 : compact ? 14 : 18
+    const gap = width < 400 ? 7 : compact ? 10 : 22
+    const rowHeight = 32
+    const maxRight = width - buttonWidth - 24
+    let x = 18
+    let row = 0
+    const labels: { text: Phaser.GameObjects.Text; row: number }[] = []
+    for (const item of items) {
+      const text = this.text(0, 0, item.label, textSize, INK, DISPLAY_FONT).setOrigin(0, 0.5)
+      if (item.command === 'settings') text.setFontStyle('bold')
+      if (x > 18 && x + gap + text.width > maxRight) {
+        row++
+        x = 18
+      }
+      if (x > 18) {
+        separators.lineStyle(1, EDGE, 0.45).lineBetween(x + gap / 2, -10, x + gap / 2, 10)
+        x += gap
+      }
+      text.setX(x)
+      labels.push({ text, row })
+      x += text.width
+      if (!m.busy && !b.outcome) {
         const hit = this.scene.add
-          .rectangle(text.x, statusY - 22, text.width, 44, 0, 0)
-          .setOrigin(0)
+          .rectangle(text.x, 0, text.width, 30, 0, 0)
+          .setOrigin(0, 0.5)
           .setInteractive({ useHandCursor: true })
         this.root.add(hit)
         hit.on('pointerover', () => text.setColor(RED))
@@ -416,64 +447,40 @@ export class BattleHud {
           'pointerdown',
           (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
             event.stopPropagation()
-            this.callbacks.command(command, value)
+            this.callbacks.command(item.command, item.value)
           }
         )
+        hit.setData('hudRow', row)
       }
     }
-    const status = (label: string, command?: string, value?: number) => {
-      const text = this.text(left, statusY, label, textSize, INK, DISPLAY_FONT).setOrigin(0, 0.5)
-      if (command) activate(text, command, value)
-      left += text.width
+    const panelHeight = (row + 1) * rowHeight + 8
+    const top = height - 8 - panelHeight
+    let right = 0
+    for (const entry of labels) {
+      const y = top + 4 + rowHeight / 2 + entry.row * rowHeight
+      entry.text.setY(y)
+      right = Math.max(right, entry.text.x + entry.text.width)
     }
-
-    {
-      const brand = this.text(
-        left,
-        statusY,
-        '三国·山河',
-        compact ? textSize : 26,
-        INK,
-        DISPLAY_FONT
-      )
-        .setOrigin(0, 0.5)
-        .setFontStyle('bold')
-      activate(brand, 'settings')
-      left += brand.width
-      if (!compact) {
-        left += 9
-        separators.fillStyle(CINNABAR).fillRect(left, statusY - 10, 16, 20)
-        this.text(left + 8, statusY, '印', 11, PALE_GOLD, DISPLAY_FONT).setOrigin(0.5)
-        left += 16
+    for (const child of this.root.list) {
+      if (child instanceof Phaser.GameObjects.Rectangle && child.getData('hudRow') !== undefined)
+        child.setY(top + 4 + rowHeight / 2 + child.getData('hudRow') * rowHeight)
+    }
+    // 分隔线按各行的位置绘制。
+    separators.clear()
+    labels.forEach((entry, i) => {
+      if (i && labels[i - 1]!.row === entry.row) {
+        const sx = entry.text.x - gap / 2
+        separators
+          .lineStyle(1, EDGE, 0.45)
+          .lineBetween(sx, entry.text.y - 10, sx, entry.text.y + 10)
       }
-      divider()
-    }
-    const b = m.battle
-    status(`第${b.day}日`, 'overview')
-    divider()
-    status(`粮草 ${b.playerProvisions}`, 'overview')
-    divider()
-    status(WEATHER_LABEL[b.weather], 'weather')
-    if (m.tile && !b.outcome) {
-      divider()
-      if (m.infoOfficerId !== null) {
-        const officer = m.game.officers[m.infoOfficerId]
-        const unit = b.units[m.infoOfficerId]
-        if (officer && unit) {
-          status(`${officer.name} · ${unit.troops}`, 'detail', m.infoOfficerId)
-        }
-      } else {
-        const map = m.game.battleMaps[b.mapId]!
-        status(TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!], 'detail')
-      }
-    }
-    const statusHeight = stackedHeader ? 40 : headerHeight - 8
-    art.fillStyle(PAPER).fillRect(8, 4, left + 4, statusHeight)
+    })
+    frame.fillStyle(PAPER).fillRect(8, top, right, panelHeight)
     this.root.addAt(
       this.scene.add
-        .nineslice(8, 4, 'ui-panel-frame', undefined, left + 4, statusHeight, 12, 12, 12, 12)
+        .nineslice(8, top, 'ui-panel-frame', undefined, right, panelHeight, 12, 12, 12, 12)
         .setOrigin(0),
-      1
+      frameIndex + 1
     )
   }
 
@@ -487,7 +494,7 @@ export class BattleHud {
     const { width: w } = this.size
     const draft = m.draft
     if (draft.kind === 'idle') return
-    const top = this.headerHeight
+    const top = this.headerHeight + (m.notice || m.hint ? 34 : 0)
     const available = bottom - top - 16
     const rowHeight = Math.min(44, Math.floor((available - 14) / 4))
     const mainHeight = rowHeight * 4 + 14

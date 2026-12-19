@@ -28,10 +28,10 @@ describe('command-draft', () => {
       develop: [
         'reclaim',
         'commerce',
-        'patrol',
-        'govern',
-        'trade',
         'search',
+        'govern',
+        'patrol',
+        'trade',
         'banquet',
         'move',
         'transport',
