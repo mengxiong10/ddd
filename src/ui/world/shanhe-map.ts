@@ -129,6 +129,7 @@ export function createShanheMap(
     create() {
       if (destroyed || failed) return
       prepareCityTextures(this)
+      this.add.rectangle(0, 0, WIDTH, HEIGHT, 0xeee1c4).setOrigin(0)
       this.add.image(0, 0, 'shanhe-map').setOrigin(0).setDisplaySize(WIDTH, HEIGHT)
       this.roads = this.add.graphics()
       this.cities = this.add.container(0, 0)
@@ -275,10 +276,11 @@ export function createShanheMap(
       if (!ready) return
       dirty = false
       this.selectionPulse?.remove()
+      this.selectionPulse = null
       this.roads.clear()
       this.cities.removeAll(true)
       const compact = this.compactOverview()
-      // 道路始终在城池之下。粗暗边 + 浅土色路面，让转弯看起来像地图上的道路。
+      // 参考舆图的细墨点线；仍使用同一邻接与避让曲线，始终画在城池之下。
       for (const road of roadsForMap(model.game.cities, model.game.adjacency)) {
         const vector = (point: MenuPoint) => new Phaser.Math.Vector2(point.x, point.y)
         const points = new Phaser.Curves.CubicBezier(
@@ -286,9 +288,9 @@ export function createShanheMap(
           vector(road.control1),
           vector(road.control2),
           vector(road.end)
-        ).getSpacedPoints(30)
-        this.roads.lineStyle(4.5, 0x645638, 0.36).strokePoints(points, false)
-        this.roads.lineStyle(2.2, 0xd5b982, 0.95).strokePoints(points, false)
+        ).getDistancePoints(7)
+        this.roads.fillStyle(0x766449, 0.72)
+        for (const point of points) this.roads.fillCircle(point.x, point.y, 1.65)
       }
       for (const city of Object.values(model.game.cities).sort((a, b) => a.id - b.id)) {
         const p = position(city.x, city.y)
@@ -301,18 +303,24 @@ export function createShanheMap(
         const highlighted =
           city.id === model.selectedCityId || model.targetCityIds?.includes(city.id)
         if (highlighted) {
+          const selected = city.id === model.selectedCityId
           const halo = this.add
-            .ellipse(0, 17, 80, 35, 0xf4d47b, 0.26)
-            .setStrokeStyle(1.5, 0xcaa153, 0.95)
+            .ellipse(0, 17, 80, 35, selected ? 0xf2ad35 : 0xf4d47b, selected ? 0.42 : 0.26)
+            .setStrokeStyle(selected ? 3 : 1.5, selected ? 0xb43f25 : 0xcaa153, 0.95)
           node.add(halo)
           if (
             city.id === model.selectedCityId &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches
           ) {
+            // 与全屏入口保持相同的两秒缩放、明暗呼吸节奏。
+            halo.setAlpha(0.45).setScale(0.82)
             this.selectionPulse = this.tweens.add({
               targets: halo,
-              alpha: 0.55,
-              duration: 1300,
+              alpha: 1,
+              scaleX: 1.18,
+              scaleY: 1.18,
+              duration: 1000,
+              ease: 'Sine.easeInOut',
               yoyo: true,
               repeat: -1,
             })
@@ -387,7 +395,7 @@ export function createShanheMap(
               .setAlpha(1)
           )
         }
-        if (model.targetCityIds && !model.targetCityIds.includes(city.id)) node.setAlpha(0.38)
+        if (model.targetCityIds && !model.targetCityIds.includes(city.id)) node.setAlpha(0.62)
         this.cities.add(node)
       }
     }

@@ -24,9 +24,13 @@ const INK = '#382d20',
   BLUE = 0x355e75,
   CINNABAR = 0xa34d37
 
+const EDGE = 0x856a47
+const PAPER = 0xf1e4c5
+const OCHRE = 0xb88b42
+
 const ROSTER_ROW_HEIGHT = 40
 const DISPLAY_FONT =
-  '"Noto Serif SC", "Songti SC", "STSong", "SimSun", "Source Han Serif SC", serif'
+  '"Shanhe UI Serif", "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Source Han Serif SC", serif'
 const BODY_FONT = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
 
 const MAP_COLORS: Record<Terrain, number> = {
@@ -111,11 +115,20 @@ export class BattleHud {
   private get compact() {
     return this.size.width < 1000 || this.size.height < 550
   }
-  get footer() {
-    return this.compact ? 52 : 60
+  private get stackedHeader() {
+    return this.size.width < 500
+  }
+  private get headerHeight() {
+    return this.stackedHeader ? 96 : this.compact ? 52 : 62
+  }
+  get mapTop() {
+    return gameSafeArea().top
+  }
+  get controlsBottom() {
+    return gameSafeArea().top + this.headerHeight
   }
   get mapBottom() {
-    return canvasSize(this.scene).height - gameSafeArea().bottom - this.footer
+    return canvasSize(this.scene).height - gameSafeArea().bottom
   }
   constructor(
     private scene: Phaser.Scene,
@@ -135,32 +148,36 @@ export class BattleHud {
     this.root.add(text)
     return text
   }
-  private panel(x: number, y: number, width: number, height: number, alpha = 0.98) {
-    const texture = this.scene.textures.get('battle-scroll')
-    const source = texture.getSourceImage()
-    const sx = [0, 45, source.width - 45, source.width]
-    const sy = [0, 55, source.height - 55, source.height]
-    const dx = [x, x + 12, x + width - 12, x + width]
-    const dy = [y, y + 20, y + height - 20, y + height]
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 3; col++) {
-        const key = `paper-${row}-${col}`
-        if (!texture.has(key))
-          texture.add(key, 0, sx[col]!, sy[row]!, sx[col + 1]! - sx[col]!, sy[row + 1]! - sy[row]!)
-        const image = this.scene.add
-          .image(dx[col]!, dy[row]!, 'battle-scroll', key)
-          .setOrigin(0)
-          .setDisplaySize(dx[col + 1]! - dx[col]!, dy[row + 1]! - dy[row]!)
-          .setAlpha(alpha)
-        this.root.add(image)
-      }
-    }
-  }
-  private noticeSurface(x: number, y: number, width: number, height: number) {
-    const surface = this.scene.add.graphics()
-    surface.fillStyle(0x273c33, 0.94).fillRect(x, y, width, height)
-    surface.lineStyle(1, GOLD, 0.85).strokeRect(x + 2, y + 2, width - 4, height - 4)
-    this.root.add(surface)
+  private panel(x: number, y: number, width: number, height: number, shadow = true) {
+    const frame = this.scene.add.graphics()
+    if (shadow)
+      frame.fillStyle(0x362919, 0.24).fillRoundedRect(x + 3, y + 4, width - 2, height - 2, 4)
+    frame.fillStyle(PAPER).fillPoints(
+      [
+        { x: x + 4, y },
+        { x: x + width - 4, y },
+        { x: x + width, y: y + 4 },
+        { x: x + width, y: y + height - 4 },
+        { x: x + width - 4, y: y + height },
+        { x: x + 4, y: y + height },
+        { x, y: y + height - 4 },
+        { x, y: y + 4 },
+      ].map((point) => new Phaser.Math.Vector2(point.x, point.y)),
+      true
+    )
+    this.root.add(frame)
+    this.root.add(
+      this.scene.add
+        .nineslice(x, y, 'ui-panel-frame', undefined, width, height, 12, 12, 12, 12)
+        .setOrigin(0)
+    )
+    if (height > 80)
+      this.root.add(
+        this.scene.add
+          .image(x + width - 14, y + 14, 'ui-menu-cloud')
+          .setOrigin(1, 0)
+          .setAlpha(0.65)
+      )
   }
   private button(
     x: number,
@@ -171,48 +188,69 @@ export class BattleHud {
     enabled = true,
     value?: number,
     height = 40,
-    variant: 'green' | 'red' | 'paper' | 'tab' | 'activeTab' | 'icon' = 'paper',
+    variant: 'primary' | 'paper' | 'tab' | 'activeTab' | 'icon' | 'row' = 'paper',
     fontSize?: number
   ) {
     const activeTab = variant === 'activeTab'
     const tab = activeTab || variant === 'tab'
     const icon = variant === 'icon'
-    const dark = activeTab || variant === 'green' || variant === 'red'
-    const fill = variant === 'red' ? 0x873c2e : dark ? 0x354f43 : tab ? 0xe9d7af : 0xf8ecc6
-    const bg = this.scene.add.rectangle(x, y, width, height, fill).setOrigin(0).setName(command)
-    if (icon) bg.setFillStyle(fill, 0)
-    else {
-      if (variant === 'paper') bg.setFillStyle(fill, 0.2)
-      bg.setStrokeStyle(1, GOLD, tab && !activeTab ? 0.55 : 1)
+    const primary = variant === 'primary'
+    const fill = 0xf6ebd3
+    const bg = this.scene.add.rectangle(x, y, width, height, 0, 0).setOrigin(0).setName(command)
+    const frame = this.scene.add.graphics()
+    const framed = !icon && !tab && (variant !== 'row' || command !== 'cast')
+    const paint = (hover: boolean) => {
+      frame.clear()
+      if (icon && !hover) return
+      frame
+        .fillStyle(hover || activeTab ? 0xead3ae : fill, framed || hover || activeTab ? 1 : 0)
+        .fillRect(x, y, width, height)
+      if (!framed && !icon)
+        frame
+          .lineStyle(1, GOLD, 0.35)
+          .lineBetween(x + 6, y + height - 1, x + width - 6, y + height - 1)
+      if (hover && framed)
+        frame.lineStyle(1, CINNABAR, 0.6).strokeRect(x + 1, y + 1, width - 2, height - 2)
+      if (activeTab) frame.fillStyle(CINNABAR).fillRect(x, y, 3, height)
     }
-    this.root.add(bg)
-    if (!icon && (activeTab || !tab)) {
-      const frame = this.scene.add.graphics()
-      if (activeTab) frame.fillStyle(0xa45236).fillRect(x, y + height - 3, width, 3)
-      else frame.lineStyle(1, GOLD, 0.45).strokeRect(x + 3, y + 3, width - 6, height - 6)
-      this.root.add(frame)
-    }
-    if (label)
-      this.text(
-        x + width / 2,
-        y + height / 2,
-        label,
-        fontSize ??
-          (tab ? Math.min(17, Math.max(10, (width - 12) / label.length)) : height <= 34 ? 13 : 16),
-        dark ? PALE_GOLD : INK,
-        DISPLAY_FONT
+    paint(false)
+    this.root.add(frame)
+    if (framed)
+      this.root.add(
+        this.scene.add
+          .nineslice(x, y, 'ui-command-frame', undefined, width, height, 8, 8, 8, 8)
+          .setOrigin(0)
+          .setAlpha(enabled ? 1 : 0.5)
       )
-        .setOrigin(0.5)
-        .setAlpha(enabled ? 1 : 0.6)
+    this.root.add(bg)
+    const caption = label
+      ? this.text(
+          x + width / 2,
+          y + height / 2,
+          label,
+          fontSize ??
+            (tab
+              ? Math.min(17, Math.max(10, (width - 12) / label.length))
+              : height <= 34
+                ? 13
+                : 16),
+          primary || activeTab ? RED : command === 'cancel' ? '#88765c' : INK,
+          DISPLAY_FONT
+        )
+          .setOrigin(0.5)
+          .setAlpha(enabled ? 1 : 0.6)
+      : null
     bg.setInteractive({ useHandCursor: enabled })
     bg.on('pointerover', () => {
-      if (enabled)
-        bg.setFillStyle(
-          variant === 'red' ? 0xa04a37 : dark ? 0x496355 : 0xa14c35,
-          icon ? 0.7 : variant === 'paper' ? 0.3 : 1
-        )
+      if (enabled) {
+        paint(true)
+        caption?.setColor(RED)
+      }
     })
-    bg.on('pointerout', () => bg.setFillStyle(fill, icon ? 0 : variant === 'paper' ? 0.2 : 1))
+    bg.on('pointerout', () => {
+      paint(false)
+      caption?.setColor(primary || activeTab ? RED : command === 'cancel' ? '#88765c' : INK)
+    })
     if (command === 'skill') {
       bg.on(
         'pointerdown',
@@ -238,23 +276,15 @@ export class BattleHud {
           if (enabled) this.callbacks.command(command, value)
         }
       )
-    if (!enabled) bg.setAlpha(0.65)
+    if (!enabled) frame.setAlpha(0.65)
     return bg
   }
   private homeButton(bottom: number) {
     const x = 12,
       y = bottom - 54
-    const button = this.button(x, y, 44, '', 'home', true, undefined, 44, 'green')
-    const cx = x + 22,
-      cy = y + 22
-    const icon = this.scene.add.graphics().lineStyle(1.5, 0xf3e5bf)
-    icon.strokeCircle(cx, cy, 8)
-    icon.lineBetween(cx - 12, cy, cx - 5, cy).lineBetween(cx + 5, cy, cx + 12, cy)
-    icon.lineBetween(cx, cy - 12, cx, cy - 5).lineBetween(cx, cy + 5, cx, cy + 12)
-    icon.fillStyle(0xf3e5bf).fillCircle(cx, cy, 2)
-    this.root.add(icon)
+    const button = this.button(x, y, 44, '归阵', 'home', true, undefined, 44, 'paper', 14)
     const tip = this.text(x + 22, y - 12, '归阵', 13, PALE_GOLD)
-      .setBackgroundColor(GREEN)
+      .setBackgroundColor('#65472e')
       .setPadding(6, 2)
       .setOrigin(0.5)
       .setVisible(false)
@@ -271,119 +301,33 @@ export class BattleHud {
     this.root.removeAll(true)
     const { width: w, height: h } = this.size
     const { compact } = this
-    const bottom = h - this.footer
     const b = m.battle
-    const bar = this.scene.add.graphics()
-    bar
-      .fillStyle(0x354f43)
-      .fillGradientStyle(0x354f43, 0x405445, 0x263b32, 0x293c33)
-      .fillRect(-safe.left, bottom, w + safe.left + safe.right, this.footer + safe.bottom)
-    bar.lineStyle(1, GOLD).lineBetween(-safe.left, bottom, w + safe.right, bottom)
-    bar.lineStyle(1, GOLD, 0.35).lineBetween(-safe.left, bottom + 3, w + safe.right, bottom + 3)
-    this.root.add(bar)
-    const textY = bottom + this.footer / 2
-    const textSize = compact ? 15 : 18
-    const day = this.text(
-      16,
-      textY,
-      `第 ${b.day} 日 · `,
-      textSize,
-      PALE_GOLD,
-      DISPLAY_FONT
-    ).setOrigin(0, 0.5)
-    const weather = this.text(
-      day.x + day.width,
-      textY,
-      WEATHER_LABEL[b.weather],
-      textSize,
-      PALE_GOLD,
-      DISPLAY_FONT
-    ).setOrigin(0, 0.5)
-    weather
-      .setInteractive({ useHandCursor: true })
-      .on(
-        'pointerdown',
-        (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
-          e.stopPropagation()
-          this.callbacks.command('weather')
-        }
-      )
-    const food = this.text(
-      weather.x + weather.width,
-      textY,
-      ` · 我军粮 ${b.playerProvisions}`,
-      textSize,
-      PALE_GOLD,
-      DISPLAY_FONT
-    ).setOrigin(0, 0.5)
+    this.header(m)
 
-    const controls = m.busy
-      ? ([['跳过', 'skip', 76, 'paper']] as const)
-      : ([
-          ['战况', 'overview', 64, 'green'],
-          ['军令', 'settings', 64, 'green'],
-          ['结束当日', 'endDay', 98, 'red'],
-        ] as const)
-    let right = w - 12
-    for (const [label, cmd, width, color] of [...controls].reverse()) {
-      right -= width
-      this.button(
-        right,
-        bottom + (this.footer - 44) / 2,
-        width,
-        label,
-        cmd,
-        !b.outcome || m.busy,
-        undefined,
-        44,
-        color
-      )
-      right -= 8
-    }
+    if (!b.outcome) this.homeButton(h)
+    if (!m.busy && !b.outcome && m.draft.kind !== 'idle')
+      this.button(64, h - 54, 62, '返回', 'back', true, undefined, 44)
 
-    if (m.tile && !m.busy && !b.outcome) {
-      const map = m.game.battleMaps[b.mapId]!
-      const label =
-        m.infoOfficerId !== null
-          ? m.game.officers[m.infoOfficerId]?.name
-          : TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]
-      const x = Math.ceil(food.x + food.width + 12)
-      const width = Math.min(180, right - x)
-      if (label && width >= 44)
-        this.button(
-          x,
-          bottom + (this.footer - 40) / 2,
-          width,
-          label,
-          'detail',
-          true,
-          m.infoOfficerId ?? undefined,
-          40,
-          'green'
-        )
-    }
-
-    if (!b.outcome) this.homeButton(bottom)
-    if (!m.busy && !b.outcome) {
-      if (m.draft.kind !== 'idle')
-        this.button(64, bottom - 54, 62, '返回', 'back', true, undefined, 44)
-    }
     const status = m.notice || m.hint
+    let menuBottom = h
     if (status && !m.modal && (!b.outcome || m.busy)) {
-      this.text(this.centeredStart(0, 'x'), 24, status, compact ? 13 : 15, m.notice ? RED : INK)
-        .setPadding(10, 4)
-        .setBackgroundColor('#f3e5bf')
-        .setWordWrapWidth(
-          Math.max(
-            1,
-            2 * Math.min(this.centeredStart(0, 'x'), w - this.centeredStart(0, 'x')) - 24
-          ),
-          true
-        )
-        .setOrigin(0.5, 0)
+      const center = w / 2
+      const left = b.outcome ? 12 : m.draft.kind === 'idle' ? 64 : 134
+      const maxWidth = Math.max(100, w - 2 * left)
+      const text = this.text(center, 0, status, compact ? 14 : 16, m.notice ? RED : INK)
+        .setWordWrapWidth(maxWidth - 24, true)
+        .setOrigin(0.5)
+      const width = text.width + 24
+      const height = Math.max(34, text.height + 8)
+      const top = h - 10 - height
+      this.panel(center - width / 2, top, width, height)
+      text.setY(top + height / 2)
+      this.root.bringToTop(text)
+      this.menuSurface(center - width / 2, top, width, height)
+      menuBottom = top
     }
 
-    if (m.menu && m.draft.kind !== 'idle' && !m.busy) this.actionMenu(m, bottom)
+    if (m.menu && m.draft.kind !== 'idle' && !m.busy && !m.modal) this.actionMenu(m, menuBottom)
     if (m.modal) this.modal(m, compact)
     if (b.outcome && !m.busy) {
       this.scrim()
@@ -392,20 +336,22 @@ export class BattleHud {
       const x = this.centeredStart(pw, 'x'),
         y = this.centeredStart(ph, 'y'),
         center = x + pw / 2
-      this.noticeSurface(x, y, pw, ph)
+      this.panel(x, y, pw, ph)
       this.text(
         center,
         y + 42,
         `${m.game.cities[b.targetCityId]?.name ?? ''}之战`,
         19,
-        PALE_GOLD
+        INK,
+        DISPLAY_FONT
       ).setOrigin(0.5)
       this.text(
         center,
         y + 76,
         b.outcome === 'playerWin' ? '我军获胜' : '此战失利',
         32,
-        PALE_GOLD
+        b.outcome === 'playerWin' ? INK : RED,
+        DISPLAY_FONT
       ).setOrigin(0.5)
       const opposingCommander = b.mode === 'attack' ? b.defenderCommanderId : b.attackerCommanderId
       const opposingLord = m.game.officers[opposingCommander]?.lordId
@@ -415,9 +361,142 @@ export class BattleHud {
           : opposingLord == null
             ? '敌方'
             : (m.game.officers[opposingLord]?.name ?? '敌方')
-      this.text(center, y + 108, `${winner} 战斗胜利`, 16, PALE_GOLD).setOrigin(0.5)
-      if (m.endReason) this.text(center, y + 134, m.endReason, 14, PALE_GOLD).setOrigin(0.5)
-      this.button(center - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'red')
+      this.text(center, y + 108, `${winner} 战斗胜利`, 16, INK).setOrigin(0.5)
+      if (m.endReason) this.text(center, y + 134, m.endReason, 14, INK).setOrigin(0.5)
+      this.button(center - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'primary')
+    }
+  }
+  private header(m: HudModel) {
+    const { width } = this.size
+    const { compact, stackedHeader, headerHeight } = this
+    const controlsY = stackedHeader ? 48 : (headerHeight - 44) / 2
+    const statusY = stackedHeader ? 24 : headerHeight / 2
+    const art = this.scene.add.graphics()
+    this.root.add(art)
+
+    let right = width - 12
+    const controls = m.busy
+      ? ([['跳过', 'skip', 68]] as const)
+      : ([
+          ['战况', 'overview', compact ? 52 : 72],
+          ['军令', 'settings', compact ? 52 : 72],
+          ['结束当日', 'endDay', compact ? 82 : 112],
+        ] as const)
+    for (const [label, command, buttonWidth] of [...controls].reverse()) {
+      right -= buttonWidth
+      this.button(
+        right,
+        controlsY,
+        buttonWidth,
+        label,
+        command,
+        !m.battle.outcome || m.busy,
+        undefined,
+        44,
+        command === 'endDay' ? 'primary' : 'paper',
+        compact ? 14 : 17
+      )
+      right -= compact ? 5 : 8
+    }
+
+    const textSize = compact ? 14 : 18
+    let left = compact ? 12 : 22
+    const separators = this.scene.add.graphics()
+    this.root.add(separators)
+    const divider = () => {
+      left += compact ? 6 : 16
+      separators.lineStyle(1, EDGE, 0.45).lineBetween(left, statusY - 12, left, statusY + 12)
+      left += compact ? 6 : 16
+    }
+    const status = (label: string) => {
+      const text = this.text(left, statusY, label, textSize, INK, DISPLAY_FONT).setOrigin(0, 0.5)
+      left += text.width
+    }
+
+    if (!compact) {
+      const brand = this.text(left, statusY, '三国·山河', 26, INK, DISPLAY_FONT)
+        .setOrigin(0, 0.5)
+        .setFontStyle('bold')
+      left += brand.width + 9
+      separators.fillStyle(CINNABAR).fillRect(left, statusY - 10, 16, 20)
+      this.text(left + 8, statusY, '印', 11, PALE_GOLD, DISPLAY_FONT).setOrigin(0.5)
+      left += 16
+      divider()
+    }
+    const b = m.battle
+    status(compact ? `第${b.day}日` : `第 ${b.day} 日`)
+    divider()
+    const weatherWidth = compact ? 44 : 54
+    this.button(left, statusY - 22, weatherWidth, '', 'weather', true, undefined, 44, 'icon')
+    const clear = b.weather === 'clear'
+    const weatherCenter = left + weatherWidth / 2
+    this.text(
+      weatherCenter + (clear ? 7 : 0),
+      statusY,
+      WEATHER_LABEL[b.weather],
+      textSize,
+      INK,
+      DISPLAY_FONT
+    ).setOrigin(0.5)
+    if (clear) {
+      const sun = this.scene.add.graphics()
+      this.root.add(sun)
+      const x = weatherCenter - 10
+      sun.fillStyle(OCHRE).fillCircle(x, statusY, 4)
+      sun.lineStyle(1, OCHRE)
+      for (let ray = 0; ray < 8; ray++) {
+        const a = (Math.PI * ray) / 4
+        sun.lineBetween(
+          x + 5 * Math.cos(a),
+          statusY + 5 * Math.sin(a),
+          x + 7 * Math.cos(a),
+          statusY + 7 * Math.sin(a)
+        )
+      }
+    }
+    left += weatherWidth
+    divider()
+    status(`粮草 ${b.playerProvisions}`)
+    const statusHeight = stackedHeader ? 40 : headerHeight - 8
+    art.fillStyle(PAPER).fillRect(8, 4, left + 4, statusHeight)
+    this.root.addAt(
+      this.scene.add
+        .nineslice(8, 4, 'ui-panel-frame', undefined, left + 4, statusHeight, 12, 12, 12, 12)
+        .setOrigin(0),
+      1
+    )
+
+    if (m.tile && !m.busy && !b.outcome) {
+      const map = m.game.battleMaps[b.mapId]!
+      const label =
+        m.infoOfficerId !== null
+          ? `${m.game.officers[m.infoOfficerId]?.name} · ${m.battle.units[m.infoOfficerId]?.troops ?? 0}`
+          : TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]
+      const detailX = stackedHeader ? 12 : left + 10
+      const buttonWidth = Math.min(right - detailX, compact ? 156 : 184)
+      if (label && buttonWidth >= 44) {
+        const portrait = m.infoOfficerId === null ? null : officerPortrait(m.infoOfficerId)
+        const withPortrait =
+          portrait && buttonWidth >= 100 && this.scene.textures.exists(portrait.key)
+        this.button(
+          detailX,
+          controlsY,
+          buttonWidth,
+          withPortrait ? `  ${label} ›` : `${label} ›`,
+          'detail',
+          true,
+          m.infoOfficerId ?? undefined,
+          44,
+          'paper',
+          compact ? 14 : 17
+        )
+        if (withPortrait)
+          this.root.add(
+            this.scene.add
+              .image(detailX + 18, controlsY + 22, portrait.key, portrait.frame)
+              .setDisplaySize(38, 38)
+          )
+      }
     }
   }
   private menuX(anchor: number, width: number) {
@@ -430,8 +509,10 @@ export class BattleHud {
     const { width: w } = this.size
     const draft = m.draft
     if (draft.kind === 'idle') return
-    const rowHeight = Math.min(42, Math.floor((bottom - 56) / 4))
-    const mainHeight = rowHeight * 4 + 40
+    const top = this.headerHeight
+    const available = bottom - top - 16
+    const rowHeight = Math.min(44, Math.floor((available - 14) / 4))
+    const mainHeight = rowHeight * 4 + 14
     const mainWidth = 152
     const submenuWidth = Math.min(310, Math.max(180, w - mainWidth - 40))
     const cascading = draft.kind === 'cast-pick-skill'
@@ -445,7 +526,7 @@ export class BattleHud {
           opensRight ? w - mainWidth - submenuWidth - 12 : w - mainWidth - 8
         )
       : initialX
-    const mainY = Math.max(7, Math.min(bottom - mainHeight - 7, m.anchor.y - 55))
+    const mainY = Math.max(top + 8, Math.min(bottom - mainHeight - 8, m.anchor.y - 55))
     if (draft.kind === 'unit' || cascading) {
       this.panel(mainX, mainY, mainWidth, mainHeight)
       this.menuSurface(mainX, mainY, mainWidth, mainHeight)
@@ -457,29 +538,29 @@ export class BattleHud {
       ]
       rows.forEach(([label, command], i) =>
         this.button(
-          mainX + 16,
-          mainY + 20 + i * rowHeight,
-          mainWidth - 32,
-          label!,
+          mainX + 7,
+          mainY + 7 + i * rowHeight,
+          mainWidth - 14,
+          command === 'cast' ? `${label}  ›` : label!,
           command!,
           true,
           undefined,
-          rowHeight - 2,
-          cascading && command === 'cast' ? 'red' : 'green',
+          rowHeight,
+          cascading && command === 'cast' ? 'activeTab' : 'row',
           this.size.height < 550 ? 14 : undefined
         )
       )
     }
     if (draft.kind === 'cast-pick-skill') {
       const choices = skillChoices(m.sdk, m.battle, draft)
-      const rows = Math.max(1, Math.min(6, choices.length || 1, Math.floor((bottom - 56) / 42)))
+      const rows = Math.max(1, Math.min(6, choices.length || 1, Math.floor((available - 14) / 44)))
       const offset = Math.min(m.skillPage, Math.max(0, choices.length - rows))
       this.skillOffset = offset
       this.skillMaxOffset = Math.max(0, choices.length - rows)
-      const ph = rows * 42 + 40,
+      const ph = rows * 44 + 14,
         pw = submenuWidth
       const x = opensRight ? mainX + mainWidth + 4 : mainX - submenuWidth - 4,
-        y = Math.max(8, Math.min(bottom - ph - 8, m.anchor.y - 35))
+        y = Math.max(top + 8, Math.min(bottom - ph - 8, m.anchor.y - 35))
       this.panel(x, y, pw, ph)
       this.menuSurface(x, y, pw, ph)
       this.skillBounds = new Phaser.Geom.Rectangle(x, y, pw, ph)
@@ -490,15 +571,15 @@ export class BattleHud {
             ? reasonText(c.reason)
             : '无合适目标'
         this.button(
-          x + 16,
-          y + 20 + i * 42,
-          pw - 32,
+          x + 7,
+          y + 7 + i * 44,
+          pw - 14,
           `${c.def.name}  ·  ${suffix}`,
           'skill',
           c.enabled,
           c.def.id,
-          40,
-          'green',
+          44,
+          'paper',
           this.size.height < 550 ? 14 : undefined
         )
       })
@@ -544,7 +625,7 @@ export class BattleHud {
     const safe = gameSafeArea()
     const size = canvasSize(this.scene)
     const bg = this.scene.add
-      .rectangle(-safe.left, -safe.top, size.width, size.height, 0, 0)
+      .rectangle(-safe.left, -safe.top, size.width, size.height, 0x32281a, 0.2)
       .setOrigin(0)
     bg.setInteractive()
     bg.on(
@@ -559,13 +640,21 @@ export class BattleHud {
   private modal(m: HudModel, compact: boolean) {
     this.scrim(true)
     const { width: w, height: h } = this.size
-    const outerWidth = Math.min(660, w - 32),
-      outerHeight = Math.min(490, h - 24),
+    const [preferredWidth, preferredHeight] = (
+      {
+        overview: [660, 490],
+        detail: [576, 320],
+        weather: [520, 268],
+        settings: [466, 268],
+        retreat: [416, 228],
+      } as const
+    )[m.modal!]
+    const outerWidth = Math.min(preferredWidth, w - 32),
+      outerHeight = Math.min(preferredHeight, h - 24),
       outerX = this.centeredStart(outerWidth, 'x'),
       outerY = this.centeredStart(outerHeight, 'y')
     const retreatPrompt = m.modal === 'retreat'
-    if (retreatPrompt) this.noticeSurface(outerX, outerY, outerWidth, outerHeight)
-    else this.panel(outerX, outerY, outerWidth, outerHeight)
+    this.panel(outerX, outerY, outerWidth, outerHeight)
     const surface = this.scene.add
       .rectangle(outerX, outerY, outerWidth, outerHeight, 0, 0)
       .setOrigin(0)
@@ -594,16 +683,16 @@ export class BattleHud {
     const backX = x + 14,
       backY = y + 8
     const back = this.button(backX, backY, 44, '', 'close', true, undefined, 44, 'icon')
-    heading.lineStyle(2, retreatPrompt ? 0xf3e5bf : 0x354f43)
+    heading.lineStyle(2, EDGE)
     heading.lineBetween(backX + 25, backY + 15, backX + 18, backY + 22)
     heading.lineBetween(backX + 18, backY + 22, backX + 25, backY + 29)
     this.root.add(heading)
-    this.text(x + 64, y + 30, title, 21, retreatPrompt ? PALE_GOLD : GREEN, DISPLAY_FONT)
+    this.text(x + 64, y + 30, title, 21, retreatPrompt ? RED : GREEN, DISPLAY_FONT)
       .setFontStyle('bold')
       .setLetterSpacing(1)
       .setOrigin(0, 0.5)
     const tip = this.text(backX + 22, backY + 43, '返回', 13, PALE_GOLD)
-      .setBackgroundColor(GREEN)
+      .setBackgroundColor('#65472e')
       .setPadding(6, 2)
       .setOrigin(0.5, 0)
       .setVisible(false)
@@ -611,17 +700,17 @@ export class BattleHud {
     back.on('pointerout', () => tip.setVisible(false))
     const b = m.battle
     if (m.modal === 'retreat') {
-      this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18, PALE_GOLD)
+      this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18, INK)
       this.button(
         x + pw / 2 - 110,
-        y + ph - 75,
+        y + ph - 61,
         220,
         '确认撤退',
         'confirmRetreat',
         true,
         undefined,
         44,
-        'red'
+        'primary'
       )
     } else if (m.modal === 'settings') {
       const controls = [
@@ -629,9 +718,9 @@ export class BattleHud {
         [`敌军移动：${m.settings.watchEnemyMovement ? '观看' : '略过'}`, 'watchEnemyMovement'],
       ]
       controls.forEach(([label, cmd], i) =>
-        this.button(x + 24, y + 62 + i * 42, pw - 48, label!, cmd!, true, undefined, 38)
+        this.button(x + 24, y + 62 + i * 50, pw - 48, label!, cmd!, true, undefined, 44)
       )
-      this.button(x + 24, y + ph - 44, 132, '全军撤退', 'retreat', true, undefined, 40)
+      this.button(x + 24, y + ph - 44, 132, '全军撤退', 'retreat', true, undefined, 44)
     } else if (m.modal === 'weather') {
       const skills = Object.values(SKILL_DEFS)
       const unavailable = skills.filter(
@@ -655,13 +744,13 @@ export class BattleHud {
         `无法施展：${names(unavailable)}`,
         compact ? 13 : 15
       ).setWordWrapWidth(pw - 48, true)
-      this.text(x + 24, y + 160, `效果减弱：${names(reduced)}`, compact ? 13 : 15).setWordWrapWidth(
+      this.text(x + 24, y + 145, `效果减弱：${names(reduced)}`, compact ? 13 : 15).setWordWrapWidth(
         pw - 48,
         true
       )
       this.text(
         x + 24,
-        y + 215,
+        y + 187,
         '天气每天开始时变化，也可通过天变改变。',
         compact ? 12 : 14
       ).setWordWrapWidth(pw - 48, true)
@@ -671,23 +760,44 @@ export class BattleHud {
         eff = m.sdk.query.effectiveOfficer(o.id)
       const map = m.game.battleMaps[b.mapId]!
       const portrait = officerPortrait(o.id)
-      if (portrait && this.scene.textures.exists(portrait.key))
+      const side = compact ? 108 : 124
+      const contentX = x + side + 28
+      if (portrait && this.scene.textures.exists(portrait.key)) {
         this.root.add(
           this.scene.add
-            .image(x + pw - (compact ? 70 : 114), y + 136, portrait.key, portrait.frame)
-            .setDisplaySize(compact ? 90 : 150, compact ? 90 : 150)
+            .image(x + 16 + side / 2, y + 82 + side / 2, portrait.key, portrait.frame)
+            .setDisplaySize(side, side)
         )
+      } else this.text(x + 48, y + 104, o.name[0]!, 38, GREEN, DISPLAY_FONT)
+      this.text(contentX, y + 66, o.name, 25, GREEN, DISPLAY_FONT)
       this.text(
-        x + 24,
-        y + 70,
-        `${o.name}  ·  ${TROOP_LABEL[m.sdk.query.effectiveTroopType(o.id)]}  ·  ${u.side === 'player' ? '我军' : '敌军'}`,
-        22
+        contentX,
+        y + 104,
+        `${TROOP_LABEL[m.sdk.query.effectiveTroopType(o.id)]} · ${u.side === 'player' ? '我军' : '敌军'}`,
+        14,
+        '#705b3c'
       )
+      const stats = [
+        ['兵力', String(u.troops)],
+        ['计谋', `${u.mp}/${u.maxMp}`],
+        ['武力', String(eff.force)],
+        ['智力', String(eff.intelligence)],
+        ['等级', String(u.level)],
+        ['移动', String(m.sdk.query.officerMovement(o.id))],
+      ]
+      const column = (pw - side - 52) / 2
+      stats.forEach(([label, value], index) => {
+        const sx = contentX + (index % 2) * column
+        const sy = y + 136 + Math.floor(index / 2) * 29
+        this.text(sx, sy, label!, 13, '#705b3c')
+        this.text(sx + 42, sy, value!, compact ? 15 : 17, INK, DISPLAY_FONT)
+      })
       this.text(
-        x + 24,
-        y + 115,
-        `等级 ${u.level}     兵力 ${u.troops}     MP ${u.mp}/${u.maxMp}\n武力 ${eff.force}     智力 ${eff.intelligence}     移动 ${m.sdk.query.officerMovement(o.id)}\n状态 ${BATTLE_STATUS_LABEL[u.status]}${u.status === 'dead' ? '' : u.acted ? ' · 本日已行动' : ' · 尚未行动'}\n所在地形：${TERRAIN_LABEL[map.tiles[u.pos.y * map.width + u.pos.x]!]}`,
-        compact ? 14 : 18
+        x + 20,
+        y + 234,
+        `${BATTLE_STATUS_LABEL[u.status]}${u.status === 'dead' ? '' : u.acted ? ' · 本日已行动' : ' · 尚未行动'}  /  ${TERRAIN_LABEL[map.tiles[u.pos.y * map.width + u.pos.x]!]}`,
+        13,
+        '#705b3c'
       )
     } else if (m.modal === 'overview') {
       this.overview(m, x, y, pw, ph)

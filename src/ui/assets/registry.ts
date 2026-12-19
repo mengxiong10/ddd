@@ -37,6 +37,10 @@ export const SHANHE_ART = {
   landscape: artUrl('shanhe/china-map-detailed.webp'),
   scroll: artUrl('shanhe/scroll.webp'),
   cityAtlas: artUrl('shanhe/cities.webp'),
+  panelFrame: artUrl('shanhe/panel-frame.svg'),
+  commandFrame: artUrl('shanhe/command-frame.svg'),
+  menuCloud: artUrl('shanhe/menu-cloud.svg'),
+  uiSerif: artUrl('shanhe/ui-serif.woff2'),
 } as const
 
 // 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。
@@ -49,7 +53,13 @@ export function decodedWorldImage(url: string): HTMLImageElement | undefined {
 
 /** 预加载不阻塞开局；失败留给场景正常加载并显示现有错误提示。 */
 export function preloadWorldImages(): void {
-  for (const url of [SHANHE_ART.landscape, SHANHE_ART.cityAtlas]) {
+  for (const url of [
+    SHANHE_ART.landscape,
+    SHANHE_ART.cityAtlas,
+    SHANHE_ART.panelFrame,
+    SHANHE_ART.commandFrame,
+    SHANHE_ART.menuCloud,
+  ]) {
     if (worldImages.has(url) || warmingWorldImages.has(url)) continue
     const image = new Image()
     image.src = url

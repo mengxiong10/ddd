@@ -22,17 +22,30 @@ type OfficerTableProps = SingleProps | MultiProps | (Common & { readonly mode: '
 export function OfficerTable(props: OfficerTableProps) {
   const { query } = useGameInstance()
   const { game, officers } = props
+  const local =
+    props.mode === 'single' &&
+    officers.every((o) => o.cityId === officers[0]?.cityId && o.lordId === officers[0]?.lordId)
   if (!officers.length) return <p className="shanhe-empty">{props.emptyText ?? '暂无可选武将。'}</p>
   return (
     <div className="shanhe-roster" tabIndex={0} aria-label="武将名册">
+      {local && (
+        <p className="shanhe-roster-summary">
+          {game.cities[officers[0]!.cityId!]?.name ?? '在野'} ·{' '}
+          {game.officers[officers[0]!.lordId!]?.name ?? '在野'}麾下 · {officers.length} 名武将
+        </p>
+      )}
       <table
-        className={`shanhe-officer-table${props.mode === 'multi' ? ' is-multi' : ''}`}
+        className={`shanhe-officer-table${props.mode === 'multi' ? ' is-multi' : ''}${local ? ' is-local' : ''}`}
         aria-label="武将名册"
       >
         <colgroup>
           <col className="officer-name-col" />
-          <col className="officer-place-col" />
-          <col className="officer-place-col" />
+          {!local && (
+            <>
+              <col className="officer-place-col" />
+              <col className="officer-place-col" />
+            </>
+          )}
           <col className="officer-stat-col" />
           <col className="officer-stat-col" />
           <col className="officer-stat-col" />
@@ -43,13 +56,21 @@ export function OfficerTable(props: OfficerTableProps) {
         </colgroup>
         <thead>
           <tr>
-            {['武将', '归属', '城市', '武', '智', '体力', '忠诚', '兵力', '兵种', '装备'].map(
-              (label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              )
-            )}
+            {[
+              '武将',
+              ...(!local ? ['归属', '城市'] : []),
+              '武',
+              '智',
+              '体力',
+              '忠诚',
+              '兵力',
+              '兵种',
+              '装备',
+            ].map((label) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -103,8 +124,12 @@ export function OfficerTable(props: OfficerTableProps) {
                     <span className="shanhe-officer-name">{name}</span>
                   )}
                 </th>
-                <td>{o.lordId === null ? '在野' : (game.officers[o.lordId]?.name ?? '—')}</td>
-                <td>{o.cityId === null ? '—' : (game.cities[o.cityId]?.name ?? '—')}</td>
+                {!local && (
+                  <>
+                    <td>{o.lordId === null ? '在野' : (game.officers[o.lordId]?.name ?? '—')}</td>
+                    <td>{o.cityId === null ? '—' : (game.cities[o.cityId]?.name ?? '—')}</td>
+                  </>
+                )}
                 <td>{eff.force}</td>
                 <td>{eff.intelligence}</td>
                 <td>{o.stamina}</td>

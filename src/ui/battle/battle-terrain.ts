@@ -63,7 +63,12 @@ function paintGround(
     target.fillStyle = pattern
     target.fillRect(0, 0, width, height)
   }
+  // 地表以纸色承托纹理，保持地形连续，避免重复细纹压过部队。
+  ctx.fillStyle = '#eee1c4'
+  ctx.fillRect(0, 0, width, height)
+  ctx.globalAlpha = 0.48
   fill(ctx, plain)
+  ctx.globalAlpha = 1
 
   if (!map.tiles.includes('grass')) return
   const meadow = document.createElement('canvas')
@@ -86,7 +91,9 @@ function paintGround(
     layer.rect(left, top, right - left, bottom - top)
   }
   layer.fill()
+  ctx.globalAlpha = 0.6
   ctx.drawImage(meadow, 0, 0)
+  ctx.globalAlpha = 1
 }
 
 function paintMountainFoot(ctx: CanvasRenderingContext2D, map: BattleMap) {

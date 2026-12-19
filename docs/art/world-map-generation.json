@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-19",
+  "tool": "built-in image_gen",
+  "source": "/home/mengxiong/.codex/generated_images/01a28ccb-d6ba-7060-934a-64ffa3b67746/exec-8ce4a2b8-5bb3-4248-a282-e507d8658fb0.png",
+  "reference": "User attachment Gemini_Generated_Image_09039e65cd2e5873.jpeg and existing terrain plate",
+  "output": "public/art/shanhe/china-map-detailed.webp",
+  "sha256": "c6420dd083bd920449a0a69e1bb105a4deab3067c85d9ea3e791ade97614cc42",
+  "dimensions": [1672, 941],
+  "encoding": {
+    "format": "webp",
+    "quality": 86,
+    "effort": 6
+  },
+  "prompt": "Use case: style-transfer. Asset type: production background terrain plate for a Chinese Three Kingdoms strategy game, wide 16:9, ideally 2400x1350.\nInput image 1 is the user's desired finished game screen, STYLE AND COMPOSITION reference only. Input image 2 is the existing terrain plate, GEOGRAPHY AND RIVER POSITION reference.\nRedraw the terrain plate to closely match image 1: pale warm ivory rice paper, delicate fine brown ink outlines, restrained sage green plains, soft gray-brown Chinese painted mountains, muted dusty turquoise rivers and sea. Fine traditional curling wave motifs near the east coastline, gently fading fine horizontal wave lines offshore. Elegant, airy antique hand-painted strategy atlas with a legible eastern Chinese coastline, northeast peninsula, Taiwan and Hainan. Mountain ranges mostly along west and southwest, occasional low hills and sparse small green groves. Soft and much lighter than image 2. Keep river trajectories, coastline and major mountain locations of image 2 closely aligned so existing dynamic cities remain on land. Preserve flat open plains across center and lower center for the city's game overlays. Top-left 20% wide by 18% high relatively quiet pale paper for the real title; bottom-left and bottom-right also visually quiet for game controls. Include one elegant dark aged pine branch extending inward only at the upper right edge, occupying the top 10% and rightmost 18%, inspired by image 1.\nCRITICAL: output ONLY the full-bleed terrain painting. Remove/omit ALL cities, buildings, flags, roads, dotted connections, portraits, seals, words, numbers, title, date, buttons, UI, frame and border. All these will be drawn separately by the game. Do not bake any interface, nodes or text into the painting. No watermark. No bright cyan sea, no saturated yellow-orange paper, no heavy dark shading, no photographic or 3D style."
+}

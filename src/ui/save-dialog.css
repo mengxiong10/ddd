@@ -160,16 +160,6 @@
   --button-middle: #314c40;
   --button-bottom: #20382f;
 }
-.shanhe-session-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-  pointer-events: auto;
-}
-.shanhe-session-actions .save-button {
-  font-size: 15px;
-  min-width: 96px;
-}
 @media (max-height: 500px) {
   .save-paper {
     width: min(600px, 92vw);
@@ -211,12 +201,47 @@
   .save-paper--confirm {
     width: min(460px, 92vw);
   }
-  .shanhe-session-actions {
-    gap: 6px;
-  }
-  .shanhe-session-actions .save-button {
-    font-size: 13px;
-    min-width: 76px;
-    padding: 4px 8px;
-  }
+}
+
+/* 对局中的存档与结束提示采用同一张朱砂框纸面；首页读档保持现状。 */
+.save-paper--world {
+  --font-display: 'Shanhe UI Serif', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  border: 1px solid transparent;
+  border-image: none;
+  border-radius: 0;
+  background: linear-gradient(130deg, #f6ebd0, #f1e4c5 52%, #e9d8b5);
+  box-shadow: none;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+}
+.save-paper--world::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image: url('/art/shanhe/panel-frame.svg') 12 / 12px stretch;
+  pointer-events: none;
+}
+.save-paper--world h2 {
+  color: #354f43;
+}
+.save-paper--world .save-button {
+  border: 1px solid transparent;
+  border-image: url('/art/shanhe/command-frame.svg') 14 / 8px stretch;
+  background: #f4e8ce;
+  color: #382d20;
+  box-shadow: none;
+}
+.save-paper--world .save-button--primary,
+.save-paper--world .save-button:enabled:hover {
+  color: #8d3828;
+  background: #ead3ae;
 }

@@ -8,18 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import {
-  Castle,
-  ChevronLeft,
-  ChevronRight,
-  Coins,
-  Flag,
-  Handshake,
-  Sprout,
-  Swords,
-  Users,
-  Wheat,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Coins, Wheat } from 'lucide-react'
 import { useCurrentGame, useGameInstance } from '../game-context'
 import { useFeedback } from '../feedback/provider'
 import { type Action, type CityId } from '../../core'
@@ -51,9 +40,9 @@ import { CommandForm, CityDetails } from './command-form'
 import { gameSafeArea } from '../phaser-viewport'
 import { canSaveGame } from '../../saves'
 import { EndGameDialog, SaveDialog } from '../save-dialog'
+import { Button } from '../components/ui/button'
 import './shanhe-world.css'
 
-const GROUP_ICONS = { develop: Sprout, military: Swords, personnel: Users, diplomacy: Handshake }
 const panelLeft = (width: number) =>
   `clamp(12px, calc((100% - ${width}px + var(--game-safe-right) - var(--game-safe-left)) / 2), calc(100% - ${width}px - 12px))`
 /** 正式经营页：唯一游戏状态来自 SDK 实例，地图只负责表现。 */
@@ -64,6 +53,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const { dispatch, feedback } = useFeedback()
   const sdk = useGameInstance()
   const { canDispatch, query } = sdk
+  const [monthMenu, setMonthMenu] = useState(false)
   const [sessionDialog, setSessionDialog] = useState<'save' | 'end' | null>(null)
   const saveReady = canSaveGame(game, feedback.length > 0)
   const host = useRef<HTMLDivElement>(null)
@@ -118,25 +108,15 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
         draft.awaiting
       ))
   const panel = cityPanelLayout(anchor, viewport, widePanel ? 'wide' : 'compact')
-  const priorStep = draft.kind === 'collect' ? stepBack(draft) : null
-  const previousDraft =
-    priorStep?.kind === 'collect' && priorStep.awaiting === 'target-city'
-      ? stepBack(priorStep)
-      : priorStep
-  const stacked = draft.kind === 'collect' && !awaitingTarget && previousDraft?.kind === 'collect'
-  const previousWide =
-    previousDraft?.kind === 'collect' &&
-    ['executor', 'target-officer', 'captive', 'campaign-members', 'item'].includes(
-      previousDraft.awaiting
-    )
-  const previousPanel = cityPanelLayout(anchor, viewport, previousWide ? 'wide' : 'compact')
-  const earlierStep = previousDraft?.kind === 'collect' ? stepBack(previousDraft) : null
-  const previousStacked =
-    earlierStep?.kind === 'collect' &&
-    (earlierStep.awaiting !== 'target-city' || stepBack(earlierStep).kind === 'collect')
-  const previousOffset = previousStacked && viewport.height > 500 ? 24 : 0
+  const campaignPreviousDraft =
+    draft.kind === 'collect' && draft.command === 'campaign' && draft.awaiting === 'provisions'
+      ? stepBack(draft)
+      : null
+  const campaignPreviousPanel = cityPanelLayout(anchor, viewport, 'wide')
+  const campaignOffset = campaignPreviousDraft && viewport.height > 500 ? 24 : 0
   function closeOverlays() {
     setMenuOpen(false)
+    setMonthMenu(false)
     setGroup(null)
     setDetails(false)
   }
@@ -150,7 +130,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     else cancel()
   }
   function dismissPaper() {
-    if (stacked) back()
+    if (draft.kind === 'collect' && stepBack(draft).kind === 'collect') back()
     else cancel()
   }
   function fire(action: Action) {
@@ -174,6 +154,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
       else setDraft(next)
       return
     }
+    setMonthMenu(false)
     setSelectedCityId(id)
     const safe = gameSafeArea()
     setAnchor({ x: point.x - safe.left, y: point.y - safe.top })
@@ -230,9 +211,9 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   }
   const formStyle: CSSProperties = {
     left: panelLeft(panel.width),
-    top: panel.y + (stacked && viewport.height > 500 ? 24 : 0),
+    top: panel.y + campaignOffset,
     width: panel.width,
-    maxHeight: panel.maxHeight - (stacked && viewport.height > 500 ? 24 : 0),
+    maxHeight: panel.maxHeight - campaignOffset,
   }
   const endCheck = canDispatch({ type: 'endMonth' })
 
@@ -248,59 +229,110 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     >
       <header className="shanhe-header">
         <div className="shanhe-title">
-          <span className="shanhe-seal">三国</span>
+          <span className="shanhe-seal" aria-label="三国">
+            <span>三</span>
+            <span>国</span>
+          </span>
           <strong>山河</strong>
-          <small>运筹帷幄 · 逐鹿天下</small>
         </div>
         {!awaitingTarget && (
           <time
             className="shanhe-date"
             dateTime={`${String(game.year).padStart(4, '0')}-${String(game.month).padStart(2, '0')}`}
+            aria-label={`${game.year}年${game.month}月`}
           >
-            {game.year} 年 <b>{game.month} 月</b>
+            <span className="shanhe-date-part">
+              <b>{game.year}</b>
+              <span>年</span>
+            </span>
+            <span className="shanhe-date-divider" aria-hidden="true">
+              ·
+            </span>
+            <span className="shanhe-date-part">
+              <b>{game.month}</b>
+              <span>月</span>
+            </span>
           </time>
         )}
-        <div className="shanhe-session-actions">
-          <button
-            className="save-button"
-            disabled={!saveReady || sessionDialog !== null}
-            title={!saveReady ? '请在正常经营且消息播放完毕后保存' : undefined}
-            onClick={() => {
-              cancel()
-              setSessionDialog('save')
-            }}
-          >
-            保存游戏
-          </button>
-          <button
-            className="save-button"
-            disabled={!saveReady || sessionDialog !== null}
-            onClick={() => {
-              cancel()
-              setSessionDialog('end')
-            }}
-          >
-            结束游戏
-          </button>
+        <div className="shanhe-month-actions">
+          {monthMenu && (
+            <div
+              id="shanhe-month-menu"
+              className="shanhe-month-menu"
+              role="group"
+              aria-label="月末选项"
+            >
+              <Button
+                className="shanhe-month-option"
+                disabled={!saveReady || sessionDialog !== null}
+                onClick={() => {
+                  cancel()
+                  setSessionDialog('save')
+                }}
+              >
+                保存游戏
+              </Button>
+              <Button
+                className="shanhe-month-option"
+                disabled={!saveReady || sessionDialog !== null}
+                onClick={() => {
+                  cancel()
+                  setSessionDialog('end')
+                }}
+              >
+                结束游戏
+              </Button>
+            </div>
+          )}
+          <div className="shanhe-month" role="group" aria-label="月末操作">
+            <button
+              className="shanhe-month-advance"
+              aria-label="结束本月"
+              disabled={!endCheck.ok || sessionDialog !== null}
+              title={endCheck.reason ? reasonText(endCheck.reason) : undefined}
+              onClick={() => {
+                cancel()
+                dispatch({ type: 'endMonth' })
+              }}
+            >
+              月末
+            </button>
+            <button
+              className="shanhe-month-toggle"
+              aria-label="月末菜单"
+              aria-expanded={monthMenu}
+              aria-controls="shanhe-month-menu"
+              disabled={sessionDialog !== null}
+              onClick={() => {
+                const next = !monthMenu
+                cancel()
+                setMonthMenu(next)
+              }}
+            >
+              <ChevronRight
+                size={16}
+                style={{ transform: monthMenu ? 'rotate(90deg)' : 'rotate(-90deg)' }}
+              />
+            </button>
+          </div>
         </div>
-        <button
-          className="shanhe-month"
-          aria-label="结束本月"
-          disabled={!endCheck.ok || sessionDialog !== null}
-          title={endCheck.reason ? reasonText(endCheck.reason) : undefined}
-          onClick={() => {
-            cancel()
-            dispatch({ type: 'endMonth' })
-          }}
-        >
-          月末 <ChevronRight size={16} />
-        </button>
       </header>
       {awaitingTarget && (
         <div className="shanhe-target" role="group" aria-label="选择目标城">
           <div className="shanhe-target-speaker" role="status">
-            {targetPortrait && <Portrait portrait={targetPortrait} />}
-            <span>{game.officers[targetSpeakerId]?.name} · 选择目标</span>
+            {targetPortrait ? (
+              <Portrait portrait={targetPortrait} />
+            ) : (
+              <span className="shanhe-message-monogram" aria-hidden="true">
+                {game.officers[targetSpeakerId]?.name[0]}
+              </span>
+            )}
+            <span>
+              <strong>{game.officers[targetSpeakerId]?.name}</strong> ·{' '}
+              {draft.kind === 'collect' && draft.command === 'campaign'
+                ? '选择目标'
+                : `${draft.kind === 'collect' ? COMMAND_LABEL[draft.command] : ''}：选择目标城`}
+            </span>
           </div>
           <button onClick={back}>上一步</button>
           <button onClick={cancel}>取消</button>
@@ -334,10 +366,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 onContextMenu={(event) => event.preventDefault()}
               >
                 <div className="shanhe-menu-heading">
-                  <strong>
-                    <Castle size={17} />
-                    {city.name}
-                  </strong>
+                  <strong>{city.name}</strong>
                 </div>
                 {mine ? (
                   <>
@@ -353,33 +382,28 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                       <span>备兵 {city.reserveTroops}</span>
                     </div>
                     <div className="shanhe-menu-items">
-                      {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => {
-                        const Icon = GROUP_ICONS[key]
-                        return (
-                          <button
-                            key={key}
-                            aria-expanded={group === key}
-                            aria-controls="shanhe-submenu"
-                            className={group === key ? 'is-active' : ''}
-                            onClick={() => setGroup(group === key ? null : key)}
-                          >
-                            <Icon size={17} />
-                            <span>{COMMAND_GROUP_LABEL[key]}</span>
-                            {layout.direction === 'right' ? (
-                              <ChevronRight size={15} />
-                            ) : (
-                              <ChevronLeft size={15} />
-                            )}
-                          </button>
-                        )
-                      })}
+                      {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => (
+                        <button
+                          key={key}
+                          aria-expanded={group === key}
+                          aria-controls="shanhe-submenu"
+                          className={group === key ? 'is-active' : ''}
+                          onClick={() => setGroup(group === key ? null : key)}
+                        >
+                          <span>{COMMAND_GROUP_LABEL[key]}</span>
+                          {layout.direction === 'right' ? (
+                            <ChevronRight size={15} />
+                          ) : (
+                            <ChevronLeft size={15} />
+                          )}
+                        </button>
+                      ))}
                       <button
                         onClick={() => {
                           closeOverlays()
                           setDetails(true)
                         }}
                       >
-                        <Flag size={17} />
                         <span>城池详情</span>
                       </button>
                     </div>
@@ -395,7 +419,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               {mine && group && (
                 <section
                   id="shanhe-submenu"
-                  className="shanhe-paper shanhe-menu"
+                  className="shanhe-paper shanhe-menu shanhe-command-menu"
                   aria-label={`${COMMAND_GROUP_LABEL[group]}指令`}
                   style={{
                     left: layout.submenuX,
@@ -404,9 +428,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                     maxHeight: layout.maxHeight,
                   }}
                 >
-                  <div className="shanhe-subheading">
-                    {COMMAND_GROUP_LABEL[group]} <small>选择指令</small>
-                  </div>
+                  <div className="shanhe-subheading">{COMMAND_GROUP_LABEL[group]}</div>
                   <div className="shanhe-menu-items">
                     {COMMAND_GROUPS[group].map((command) => (
                       <button
@@ -416,7 +438,6 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                         onClick={() => begin(command)}
                       >
                         <span>{COMMAND_LABEL[command]}</span>
-                        <small>›</small>
                       </button>
                     ))}
                   </div>
@@ -429,21 +450,21 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               <CityDetails key={city.id} cityId={city.id} />
             </FloatingPaper>
           )}
-          {stacked && previousDraft?.kind === 'collect' && scoutedCityId === null && city && (
+          {campaignPreviousDraft?.kind === 'collect' && scoutedCityId === null && city && (
             <div className="shanhe-previous-paper" inert>
               <FloatingPaper
-                title={`${city.name} · ${COMMAND_LABEL[previousDraft.command]}`}
+                title={`${city.name} · ${COMMAND_LABEL[campaignPreviousDraft.command]}`}
                 style={{
-                  left: panelLeft(previousPanel.width),
-                  top: previousPanel.y + previousOffset,
-                  width: previousPanel.width,
-                  maxHeight: previousPanel.maxHeight - previousOffset,
+                  left: panelLeft(campaignPreviousPanel.width),
+                  top: campaignPreviousPanel.y,
+                  width: campaignPreviousPanel.width,
+                  maxHeight: campaignPreviousPanel.maxHeight,
                 }}
                 onBack={back}
               >
                 <CommandForm
                   cityId={city.id}
-                  draft={previousDraft}
+                  draft={campaignPreviousDraft}
                   onDraft={setDraft}
                   onFire={fire}
                 />
@@ -490,10 +511,6 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               <strong>{game.officers[game.playerLordId]?.name ?? '势力已灭亡'}</strong>
               <span>治下 {query.playerCities().length} 城</span>
             </div>
-          </div>
-          <div className="shanhe-map-caption" aria-hidden>
-            <strong>天下舆图</strong>
-            <span>山河入卷 · 志在天下</span>
           </div>
         </div>
       </section>

@@ -5,14 +5,15 @@ export const WORLD_WIDTH = 2400
 export const WORLD_HEIGHT = 1350
 export const CITY_SCALE = 0.84
 
-/** 古地图的纯展示投影：整体左移、海岸内收、西南展开、山东略南移，不参与可达性判断。 */
+/** 古地图的纯展示投影；西凉右移给左上题字留白，不参与可达性判断。 */
 export const worldCityPosition = (x: number, y: number): MenuPoint => ({
   x:
     WORLD_WIDTH *
     (0.045 +
       ((x + 0.5) / 12) * 0.84 -
       Math.min(0.055, Math.max(0, x - 7) * Math.max(0, y - 1) * 0.006) +
-      Math.max(0, 3 - x) * Math.max(0, y - 4) * 0.018),
+      Math.max(0, 3 - x) * Math.max(0, y - 4) * 0.018 +
+      (x === 1 && y === 0 ? 0.055 : 0)),
   y: WORLD_HEIGHT * (0.105 + ((y + 0.5) / 9) * 0.82 + (y === 1 ? Math.max(0, x - 8) * 0.05 : 0)),
 })
 

@@ -99,13 +99,13 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
         {speaker && (
           <div className="shanhe-message-speaker">
             {portrait ? (
-              <Portrait portrait={portrait} alt={speaker.name} fit="cover" />
+              <Portrait portrait={portrait} fit="cover" />
             ) : (
-              <div className="shanhe-message-monogram" aria-label={speaker.name}>
+              <div className="shanhe-message-monogram" aria-hidden="true">
                 {speaker.name[0]}
               </div>
             )}
-            <span className="shanhe-message-name">{speaker.name}</span>
+            <strong className="shanhe-message-name">{speaker.name}</strong>
           </div>
         )}
         <p className="shanhe-message-text">{message.text}</p>

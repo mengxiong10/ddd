@@ -114,7 +114,7 @@ export function SaveDialog({
       }}
     >
       <DialogContent
-        className="save-paper"
+        className={`save-paper${mode === 'save' ? ' save-paper--world' : ''}`}
         overlayClassName="save-overlay"
         style={paperStyle}
         aria-describedby="save-description"
@@ -222,7 +222,7 @@ export function EndGameDialog({ onClose }: { onClose(): void }) {
       }}
     >
       <DialogContent
-        className="save-paper save-paper--confirm"
+        className="save-paper save-paper--world save-paper--confirm"
         overlayClassName="save-overlay"
         style={paperStyle}
         aria-describedby="end-game-description"

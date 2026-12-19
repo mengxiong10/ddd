@@ -30,8 +30,8 @@
 }
 .shanhe-header {
   position: absolute;
-  top: calc(26px + var(--game-safe-top));
-  left: calc(32px + var(--game-safe-left));
+  top: calc(34px + var(--game-safe-top));
+  left: calc(40px + var(--game-safe-left));
   right: calc(32px + var(--game-safe-right));
   height: 64px;
   display: flex;
@@ -42,83 +42,71 @@
 .shanhe-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #3c3c2b;
-  filter: drop-shadow(0 1px 1px #f6e7bf);
+  gap: 16px;
+  color: #292b24;
+  filter: drop-shadow(0 1px 1px #f6ecd5);
 }
 .shanhe-title strong {
-  font-size: 44px;
-  font-weight: 900;
-  letter-spacing: 0.13em;
+  font-family: 'Shanhe Calligraphy', var(--font-display);
+  font-size: 58px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
   line-height: 1;
 }
-.shanhe-title small {
-  position: absolute;
-  top: 66px;
-  left: 44px;
-  letter-spacing: 0.18em;
-  font-size: 11px;
-  white-space: nowrap;
-}
 .shanhe-seal {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 45px;
-  padding: 2px 6px;
-  border: 3px double #ebd4a3;
-  background: #963f30;
-  color: #f6e6bb;
-  font-size: 14px;
-  line-height: 1.1;
-  writing-mode: vertical-rl;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 3px;
+  width: 36px;
+  height: 60px;
+  padding: 0;
+  border: 3px double #f3e5ca;
+  outline: 1px solid #9c4434;
+  border-radius: 2px 1px 3px 1px;
+  background: #a14332;
+  color: #f6e8cd;
+  font-size: 21px;
+  line-height: 1;
+  letter-spacing: 0;
   white-space: nowrap;
-  box-shadow: 0 1px 8px #23332766;
-  transform: rotate(-5deg);
+  transform: rotate(-3deg);
 }
 .shanhe-date {
   position: absolute;
-  isolation: isolate;
-  top: 0;
-  left: calc(50% + (var(--game-safe-right) - var(--game-safe-left)) / 2);
-  transform: translateX(-50%);
+  top: 74px;
+  left: 52px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-width: 200px;
-  padding: 7px 26px;
-  font-size: 19px;
-  line-height: 26px;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0;
+  font-family: 'Shanhe Calligraphy', var(--font-display);
+  font-size: 14px;
+  line-height: 28px;
   letter-spacing: 0.08em;
-  color: #f2dfac;
-  text-shadow: 0 1px 2px #172b23;
-  filter: drop-shadow(0 2px 2px #28392a55);
+  color: #554834;
+  white-space: nowrap;
 }
-.shanhe-date::before,
-.shanhe-date::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: linear-gradient(#f1d398, #a77a40 60%, #d3b274);
-  clip-path: polygon(
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 50%,
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 50%
-  );
-}
-.shanhe-date::after {
-  inset: 2px;
-  z-index: -1;
-  background: linear-gradient(110deg, #293c33, #3d4a39 50%, #263b32);
-  box-shadow: inset 0 0 0 2px #e0bd6c33;
+.shanhe-date-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 .shanhe-date b {
-  font-weight: 500;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.03em;
+  color: #39382d;
+}
+.shanhe-date-divider {
+  align-self: center;
+  color: #9a7651;
+  font-size: 16px;
+  line-height: 1;
 }
 .shanhe-month {
   position: fixed;
@@ -139,7 +127,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #c8c6a4 var(--shanhe-landscape) center / cover no-repeat;
+  background: #eee4cc var(--shanhe-landscape) center / cover no-repeat;
 }
 .shanhe-canvas {
   position: absolute;
@@ -152,26 +140,25 @@
 .shanhe-world::after {
   content: '';
   position: absolute;
-  inset: 0;
   pointer-events: none;
-  border: 9px solid transparent;
-  border-image: var(--shanhe-scroll) 55 45 55 45 stretch;
-  box-shadow: inset 0 0 40px #16372e55;
+  inset: 10px;
+  border: 24px solid transparent;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2394784f' stroke-opacity='.75'%3E%3Crect x='1' y='1' width='118' height='118'/%3E%3Crect x='7' y='7' width='106' height='106'/%3E%3Cpath d='M1 25H13V13H25V1M7 19H19V7'/%3E%3Cpath d='M1 25H13V13H25V1M7 19H19V7' transform='rotate(90 60 60)'/%3E%3Cpath d='M1 25H13V13H25V1M7 19H19V7' transform='rotate(180 60 60)'/%3E%3Cpath d='M1 25H13V13H25V1M7 19H19V7' transform='rotate(270 60 60)'/%3E%3C/g%3E%3C/svg%3E");
+  border-image-slice: 26;
+  box-shadow:
+    0 0 0 6px #eee4cc3b,
+    inset 0 0 24px #eee4cc40;
   z-index: 3;
 }
 .shanhe-paper {
   position: absolute;
   z-index: 6;
-  border: solid transparent;
-  border-width: 20px 12px;
-  border-image: var(--shanhe-scroll) 55 45 55 45 fill stretch;
-  filter: drop-shadow(0 8px 10px #1f352b77);
   color: var(--shanhe-ink);
 }
 .shanhe-menu {
   display: flex;
   flex-direction: column;
-  padding: 0 4px;
+  padding: 7px;
 }
 .shanhe-menu-heading {
   display: flex;
@@ -216,12 +203,12 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-bottom: 4px;
+  margin-bottom: 0;
   padding: 8px 10px;
   text-align: left;
-  border: 1px solid #b8a06b;
-  box-shadow: inset 0 0 0 2px #c9b98e55;
-  background: #f8ecc633;
+  border: 0;
+  border-bottom: 1px solid #ad905b30;
+  background: transparent;
   font-size: 16px;
 }
 .shanhe-menu-items button span {
@@ -231,16 +218,14 @@
   font-size: 10px;
   font-family: var(--font-sans);
 }
-.shanhe-menu:not(#shanhe-submenu) .shanhe-menu-items button {
-  color: #f1e0b7;
-  background: linear-gradient(130deg, #496555, #30483c);
-  border-color: #a58e5a;
-  box-shadow: inset 0 0 0 2px #223b2f99;
+.shanhe-menu-items button:not(:disabled):hover {
+  background: #e9d4ab;
 }
-.shanhe-menu-items button:not(:disabled):hover,
-.shanhe-menu:not(#shanhe-submenu) .shanhe-menu-items button.is-active {
-  background: linear-gradient(120deg, #73392c, #a14c35);
-  color: #fff0c2;
+.shanhe-menu-items button.is-active,
+.shanhe-menu-items button.is-active:not(:disabled):hover {
+  background: #99422c12;
+  color: #8d3828;
+  box-shadow: inset 3px 0 #8d3828;
 }
 .shanhe-subheading {
   display: flex;
@@ -252,10 +237,6 @@
   margin-bottom: 5px;
   border-bottom: 3px double #b9a06a88;
   font-size: 19px;
-}
-.shanhe-subheading small {
-  color: #8b7350;
-  font-size: 10px;
 }
 .shanhe-unknown {
   padding: 8px 5px 10px;
@@ -269,22 +250,12 @@
 .shanhe-form {
   display: flex;
   flex-direction: column;
-  padding: 0 6px;
+  padding: 10px 12px 12px;
 }
 .shanhe-paper-backdrop {
   position: absolute;
   inset: 0;
   z-index: 5;
-}
-.shanhe-previous-paper {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  pointer-events: none;
-  filter: brightness(0.75);
-}
-.shanhe-previous-paper + .shanhe-form {
-  z-index: 7;
 }
 .shanhe-form > header {
   display: flex;
@@ -305,33 +276,10 @@
   height: 44px;
 }
 .shanhe-form-body {
-  padding: 12px 12px 4px;
+  padding: 8px 8px 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   min-height: 0;
-}
-/* 步进控件沿用共用行为，水墨卷宗中将上下按钮并排为 44px 触控目标。 */
-.shanhe-form-body .number-stepper-field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.shanhe-form-body .number-stepper-field > input {
-  width: 100px;
-  padding-right: 8px;
-}
-.shanhe-form-body .number-stepper-field > div {
-  position: static;
-  flex-direction: row;
-  width: auto;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
-}
-.shanhe-form-body .number-stepper-field > div button {
-  width: 44px;
-  height: 44px;
-  flex: none;
 }
 .shanhe-error {
   color: #9a3b2b;
@@ -341,44 +289,52 @@
 .shanhe-target {
   position: absolute;
   left: calc(50% + (var(--game-safe-left) - var(--game-safe-right)) / 2);
-  bottom: max(12px, var(--game-safe-bottom));
+  top: calc(22px + var(--game-safe-top));
   z-index: 5;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 6px;
-  height: 44px;
+  padding: 5px 7px;
+  max-width: calc(100% - var(--game-safe-left) - var(--game-safe-right) - 20px);
   white-space: nowrap;
+  font-size: 14px;
   pointer-events: auto;
-  background: #f3e5bfe8;
-  border: 1px solid #b8a06b;
-  border-radius: 3px;
-}
-.shanhe-target span {
-  font-size: 13px;
-  margin-inline: 4px;
 }
 .shanhe-target-speaker {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
+  padding-right: 8px;
+  border-right: 1px solid #92764f66;
 }
-.shanhe-target-speaker .officer-portrait {
-  width: 36px;
-  height: 36px;
+.shanhe-target-speaker .officer-portrait,
+.shanhe-target-speaker .shanhe-message-monogram {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
 }
 .shanhe-target button {
   min-width: 48px;
   min-height: 44px;
-  padding: 0 6px;
-  border: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
   background: transparent;
   color: #542e22;
   font-size: 13px;
 }
 .shanhe-target button:hover {
-  background: #b8a06b33;
+  background: #e9d4ab;
+}
+@media (max-width: 950px) {
+  .shanhe-target {
+    top: calc(14px + var(--game-safe-top));
+  }
+}
+@media (max-width: 690px) {
+  .shanhe-target {
+    top: calc(66px + var(--game-safe-top));
+  }
 }
 .shanhe-world-controls {
   position: absolute;
@@ -416,32 +372,15 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 8px 14px 8px 42px;
+  padding: 8px 14px 8px 56px;
 }
-.shanhe-lord-card > div::before,
-.shanhe-lord-card > div::after {
+.shanhe-lord-card > div::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-}
-.shanhe-lord-card > div::before {
-  inset: 3px;
-  background: radial-gradient(ellipse at 30% 10%, #faedcf, #e8d4a9 75%, #d9bd88);
-  clip-path: polygon(
-    6px 0,
-    calc(100% - 6px) 0,
-    100% 6px,
-    100% calc(100% - 6px),
-    calc(100% - 6px) 100%,
-    6px 100%,
-    0 calc(100% - 6px),
-    0 6px
-  );
-}
-.shanhe-lord-card > div::after {
-  border: 8px solid transparent;
-  border-image: url('/art/shanhe/button-frame.svg') 24 / 8px stretch;
+  border-block: 1px solid #a2844e88;
+  background: linear-gradient(90deg, #f2e6cb00, #f2e6cba8 28% 75%, #f2e6cb00);
 }
 .shanhe-lord-card small {
   font-size: 10px;
@@ -476,28 +415,6 @@
   color: #f4e2b8;
   font-size: 38px;
 }
-.shanhe-map-caption {
-  pointer-events: none;
-  position: absolute;
-  right: 36px;
-  bottom: 124px;
-  display: flex;
-  gap: 6px;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
-  color: #f1deb4;
-  text-shadow: 1px 1px 3px #183c2a;
-}
-.shanhe-map-caption strong {
-  flex: none;
-  font-size: 24px;
-  letter-spacing: 0.25em;
-}
-.shanhe-map-caption span {
-  flex: none;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-}
 @media (max-width: 950px) {
   .shanhe-header {
     top: calc(18px + var(--game-safe-top));
@@ -506,23 +423,28 @@
     height: 48px;
   }
   .shanhe-title strong {
-    font-size: 31px;
+    font-size: 38px;
   }
-  .shanhe-title small {
-    top: 48px;
-    left: 38px;
-    font-size: 9px;
+  .shanhe-title {
+    gap: 11px;
   }
   .shanhe-seal {
     width: 26px;
-    height: 37px;
-    font-size: 12px;
+    height: 44px;
+    font-size: 15px;
   }
   .shanhe-date {
-    min-width: 168px;
-    padding: 5px 22px;
-    font-size: 16px;
-    line-height: 24px;
+    top: 52px;
+    left: 37px;
+    gap: 7px;
+    font-size: 11px;
+    line-height: 22px;
+  }
+  .shanhe-date b {
+    font-size: 19px;
+  }
+  .shanhe-date-part {
+    gap: 3px;
   }
   .shanhe-month {
     right: calc(23px + var(--game-safe-right));
@@ -545,7 +467,7 @@
   }
   .shanhe-lord-card > div {
     left: 53px;
-    padding: 6px 13px 6px 35px;
+    padding: 6px 13px 6px 45px;
   }
   .shanhe-lord-card strong {
     font-size: 20px;
@@ -561,13 +483,6 @@
   }
   .shanhe-lord-card small {
     font-size: 9px;
-  }
-  .shanhe-map-caption {
-    right: 25px;
-    bottom: 95px;
-  }
-  .shanhe-map-caption strong {
-    font-size: 19px;
   }
   .shanhe-menu-heading strong {
     font-size: 19px;
@@ -596,10 +511,100 @@
 .shanhe-form-body {
   font-family: var(--font-sans);
 }
-.shanhe-form-body .number-stepper {
-  flex-wrap: wrap;
-}
 
 .shanhe-form-body .game-button {
   padding-inline: 17px;
+}
+
+/* 与开局同源的轻落款；系统操作收在月末右侧箭头。 */
+.shanhe-month-actions {
+  position: fixed;
+  z-index: 7;
+  right: calc(34px + var(--game-safe-right));
+  bottom: calc(28px + var(--game-safe-bottom));
+  pointer-events: auto;
+}
+.shanhe-month-actions > .shanhe-month {
+  position: relative;
+  inset: auto;
+  gap: 0;
+  padding: 0;
+}
+.shanhe-month > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+}
+.shanhe-month-advance {
+  flex: 1;
+  padding: 8px 8px 8px 20px;
+}
+.shanhe-month-toggle {
+  width: 44px;
+  flex: none;
+  border-left: 1px solid #d2ac6d66;
+}
+.shanhe-month > button:disabled {
+  opacity: 0.45;
+}
+.shanhe-month > button:focus-visible {
+  outline-offset: -5px;
+}
+.shanhe-month:has(button:enabled:hover) {
+  filter: brightness(1.13) drop-shadow(0 3px 2px #251e2466);
+}
+
+.shanhe-month-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.shanhe-month-menu .shanhe-month-option {
+  width: 100%;
+  min-height: 48px;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+}
+@media (max-width: 950px) {
+  .shanhe-month-actions {
+    right: calc(23px + var(--game-safe-right));
+    bottom: calc(20px + var(--game-safe-bottom));
+  }
+  .shanhe-month-menu .shanhe-month-option {
+    font-size: 16px;
+  }
+}
+.shanhe-paper-backdrop {
+  background: #382d2026;
+}
+.shanhe-previous-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  filter: brightness(0.75);
+}
+.shanhe-previous-paper + .shanhe-form {
+  z-index: 7;
+}
+.shanhe-menu-heading strong {
+  color: #354f43;
+}
+@media (max-height: 500px) {
+  .shanhe-form > header h2 {
+    padding-block: 2px;
+  }
+  .shanhe-form > header {
+    padding-bottom: 2px;
+  }
 }

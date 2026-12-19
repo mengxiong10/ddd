@@ -109,7 +109,10 @@ export function createBattleScene(
     private unsubscribe?: () => void
 
     preload() {
-      this.load.image('battle-scroll', SHANHE_ART.scroll)
+      this.load.font('Shanhe UI Serif', SHANHE_ART.uiSerif, 'woff2', { weight: '400 700' })
+      this.load.svg('ui-panel-frame', SHANHE_ART.panelFrame)
+      this.load.svg('ui-command-frame', SHANHE_ART.commandFrame, { width: 68, height: 68 })
+      this.load.svg('ui-menu-cloud', SHANHE_ART.menuCloud)
       for (const [terrain, path] of Object.entries(BATTLE_ART.terrain)) {
         this.load.image(`battle-${terrain}`, path)
       }
@@ -158,7 +161,8 @@ export function createBattleScene(
         (p: Phaser.Input.Pointer, _objects: unknown[], _dx: number, dy: number) => {
           if (this.modal === 'overview') this.hud.scrollRoster(p, dy)
           else if (this.hud.scrollSkills(p, dy)) return
-          else if (!this.modal && !this.battle.outcome) this.zoom(wheelZoomFactor(dy))
+          else if (!this.modal && !this.battle.outcome && this.isOnMap(canvasPoint(this, p).y))
+            this.zoom(wheelZoomFactor(dy))
         }
       )
       this.input.keyboard?.on('keydown-ESC', () => this.command('back'))
@@ -186,11 +190,16 @@ export function createBattleScene(
       if (!this.loaded) return
       this.cameras.main.setOrigin(0, 0).setZoom(1 / this.scale.zoom)
       const { width } = canvasSize(this)
-      const height = this.hud.mapBottom
-      this.maskShape.clear().fillStyle(0xffffff).fillRect(0, 0, width, height).setVisible(false)
+      const top = this.hud.mapTop
+      const height = this.hud.mapBottom - top
+      this.maskShape
+        .clear()
+        .fillStyle(0xffffff)
+        .fillRect(0, 0, width, this.hud.mapBottom)
+        .setVisible(false)
       const relativeZoom = reset ? 1 : this.world.scaleX / this.baseScale
       const cover = this.coverScale()
-      const initialScale = Math.max(0.5, Math.min(width / (18 * TILE), height / (10 * TILE)))
+      const initialScale = Math.max(0.5, Math.min(width / (12 * TILE), height / (7 * TILE)))
       this.baseScale = clampMapZoom(initialScale, cover)
       this.world.setScale(clampMapZoom(this.baseScale * relativeZoom, cover))
       const selected = this.selected === null ? undefined : this.battle.units[this.selected]
@@ -203,7 +212,7 @@ export function createBattleScene(
       const map = this.state.battleMaps[this.battle.mapId]!
       return mapCoverScale(
         canvasSize(this).width,
-        this.hud.mapBottom,
+        this.hud.mapBottom - this.hud.mapTop,
         map.width * TILE,
         map.height * TILE
       )
@@ -211,12 +220,15 @@ export function createBattleScene(
     private clampView() {
       const map = this.state.battleMaps[this.battle.mapId]!
       const w = canvasSize(this).width,
+        top = this.hud.mapTop,
         bottom = this.hud.mapBottom
       const mapW = map.width * TILE * this.world.scaleX,
         mapH = map.height * TILE * this.world.scaleY
       this.world.x = mapW < w ? (w - mapW) / 2 : Phaser.Math.Clamp(this.world.x, w - mapW, 0)
       this.world.y =
-        mapH < bottom ? (bottom - mapH) / 2 : Phaser.Math.Clamp(this.world.y, bottom - mapH, 0)
+        mapH < bottom - top
+          ? (top + bottom - mapH) / 2
+          : Phaser.Math.Clamp(this.world.y, bottom - mapH, top)
     }
     private commander(side: 'player' | 'opponent') {
       const playerAttacks = this.battle.mode === 'attack'
@@ -235,7 +247,7 @@ export function createBattleScene(
     private focus(p: Position) {
       const c = center(p)
       this.world.x = canvasSize(this).width / 2 - c.x * this.world.scaleX
-      this.world.y = this.hud.mapBottom / 2 - c.y * this.world.scaleY
+      this.world.y = (this.hud.mapTop + this.hud.mapBottom) / 2 - c.y * this.world.scaleY
       this.clampView()
     }
     private zoom(factor: number) {
@@ -243,16 +255,19 @@ export function createBattleScene(
       if (scale === this.world.scaleX) return
       const ratio = scale / this.world.scaleX
       const x = canvasSize(this).width / 2,
-        y = this.hud.mapBottom / 2
+        y = (this.hud.mapTop + this.hud.mapBottom) / 2
       this.world.x = x - (x - this.world.x) * ratio
       this.world.y = y - (y - this.world.y) * ratio
       this.world.setScale(scale)
       this.clampView()
       this.renderHud()
     }
+    private isOnMap(y: number) {
+      return y >= this.hud.controlsBottom && y < this.hud.mapBottom
+    }
     private pointerDown(p: Phaser.Input.Pointer) {
       const point = canvasPoint(this, p)
-      if (this.modal || this.battle.outcome || point.y < 0 || point.y >= this.hud.mapBottom) return
+      if (this.modal || this.battle.outcome || !this.isOnMap(point.y)) return
       this.down = { x: point.x, y: point.y }
       this.dragged = false
       this.pinchDistance = this.input.pointer1.isDown && this.input.pointer2.isDown ? 0 : null
@@ -303,7 +318,7 @@ export function createBattleScene(
         this.battle.outcome
       )
         return
-      if (point.y < 0 || point.y >= this.hud.mapBottom) return
+      if (!this.isOnMap(point.y)) return
       if (this.menu) {
         this.cancel()
         this.render()
@@ -925,7 +940,7 @@ export function createBattleScene(
       if (draft.moveTo) {
         const path = sdk.query.movementPath(this.battle, draft.officerId, draft.moveTo)
         if (path.length < 2) return
-        route.lineStyle(2.5, 0xf9f1d8, 0.95).beginPath()
+        route.lineStyle(2 / this.world.scaleX, 0x526f79, 0.75).beginPath()
         const start = center(path[0]!)
         route.moveTo(start.x, start.y)
         for (const tile of path.slice(1)) {
@@ -1029,7 +1044,7 @@ export function createBattleScene(
         ? ''
         : d.kind === 'unit'
           ? this.menu
-            ? '请选择行动；取消可退回原位'
+            ? '选择行动'
             : '点选箭头移动，点原地展开军令'
           : d.kind === 'attack'
             ? '选择范围内敌军 · 返回可更换行动'

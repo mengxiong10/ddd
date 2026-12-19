@@ -1,3 +1,28 @@
+@font-face {
+  font-family: 'Shanhe UI Serif';
+  src: url('/art/shanhe/ui-serif.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* 纸面沿用旧金切角回纹，具体命令使用独立细金框。 */
+:is(.shanhe-paper, .shanhe-council, .shanhe-message, .shanhe-target) {
+  border: 1px solid transparent;
+  background:
+    url('/art/shanhe/menu-cloud.svg') right 12px top 12px / 120px 48px no-repeat,
+    radial-gradient(ellipse at 18% 12%, #fff7e63b, transparent 66%),
+    linear-gradient(130deg, #f6ebd0, #f1e4c5 52%, #e9d8b5);
+  box-shadow: none;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-message, .shanhe-target)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image: url('/art/shanhe/panel-frame.svg') 12 / 12px stretch;
+  pointer-events: none;
+}
+
 .shanhe-menu-items,
 .shanhe-form-body,
 .shanhe-dossier-content,
@@ -9,6 +34,7 @@
 
 /* 经营卷宗、Portal 军议和全局纸笺共用。样式显式作用到宿主，不依赖 DOM 祖先。 */
 :is(.shanhe-paper, .shanhe-council, .shanhe-message) {
+  --font-display: 'Shanhe UI Serif', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   --color-card: transparent;
   --color-secondary: #d8c39b;
   --color-muted: #d9c8a4;
@@ -189,7 +215,7 @@
   text-align: center;
 }
 .shanhe-officer-table .officer-name-col {
-  width: 110px;
+  width: 146px;
 }
 .shanhe-officer-table .officer-stat-col {
   width: 52px;
@@ -204,7 +230,7 @@
   height: 32px;
   font-weight: 500;
   color: #705b3c;
-  background: #aa8b5718;
+  background: transparent;
   border-bottom: 1px solid #ad905b88;
   white-space: nowrap;
 }
@@ -217,7 +243,7 @@
 }
 .shanhe-officer-table tbody tr {
   height: 44px;
-  border-bottom: 1px solid #ad905b55;
+  border-bottom: 1px solid #ad905b30;
 }
 .shanhe-officer-table tbody tr:last-child {
   border-bottom: 0;
@@ -261,8 +287,8 @@
 }
 .shanhe-officer-table .officer-portrait,
 .shanhe-officer-initial {
-  width: 26px;
-  height: 32px;
+  width: 38px;
+  height: 40px;
   flex-shrink: 0;
   object-fit: contain;
   object-position: bottom;
@@ -316,43 +342,12 @@
   font-weight: 500;
   color: #354f43;
 }
-.shanhe-form-body input {
+.shanhe-form-body input:not([type='range']) {
   border-radius: 0;
   border-color: #aa8b57;
   background: #c3a46c16;
   box-shadow: inset 0 2px 4px #7b5d2920;
   color: #382d20;
-}
-/* 纯选择、最大值和切换按钮不使用主操作的重金框。 */
-:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost) {
-  border: 1px solid #aa8b57;
-  background: #c3a46c18;
-  color: #584228;
-  filter: none;
-  text-shadow: none;
-  letter-spacing: 0.03em;
-  min-height: 44px;
-}
-:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost)::before,
-:is(.shanhe-paper, .shanhe-council) :is(.game-button--outline, .game-button--ghost)::after {
-  display: none;
-}
-.shanhe-form-body .game-button--default {
-  min-height: 44px;
-  border: 1px solid #b99459;
-  background: #873c2e;
-  color: #f8eacb;
-  box-shadow: none;
-  filter: none;
-  text-shadow: none;
-}
-.shanhe-form-body .game-button--default::before,
-.shanhe-form-body .game-button--default::after {
-  display: none;
-}
-.shanhe-form-body .game-button--default:enabled:hover {
-  background: #a04a37;
-  filter: none;
 }
 .shanhe-paper .shanhe-form-body .shanhe-mode-option[aria-pressed='true'] {
   border-color: #a6624b;
@@ -371,12 +366,10 @@
   width: min(620px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 22px 26px;
-  border: 18px solid transparent;
-  border-width: 20px 12px;
-  border-image: var(--shanhe-scroll-image) 55 45 55 45 fill stretch;
+  border: 1px solid transparent;
   border-radius: 0;
-  background: transparent;
-  box-shadow: 0 14px 50px #101c2266;
+  background: linear-gradient(130deg, #f6ebd0, #f1e4c5 52%, #e9d8b5);
+  box-shadow: none;
   overflow: hidden;
 }
 .shanhe-council > div:first-child {
@@ -431,86 +424,54 @@
   touch-action: none;
 }
 .shanhe-message {
-  --message-edge: #8f7c59;
   position: absolute;
   box-sizing: border-box;
+  left: calc(50% + (var(--game-safe-left) - var(--game-safe-right)) / 2);
+  bottom: calc(14px + var(--game-safe-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(650px, calc(100% - var(--game-safe-left) - var(--game-safe-right) - 24px));
   margin: 0;
-  border: 1px solid var(--message-edge);
-  border-radius: 2px;
-  background:
-    radial-gradient(ellipse at 12% 10%, #fff8e466, transparent 65%),
-    linear-gradient(105deg, #f0e5cc, #e9d9b6);
-  box-shadow:
-    0 6px 24px #17271f40,
-    inset 0 0 0 1px #fff4dc99;
-  color: #343a2e;
-  font-size: clamp(16px, 1.35vw, 19px);
-  line-height: 1.8;
-}
-.shanhe-message::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1px solid #ab96704d;
-  border-radius: 1px;
-  pointer-events: none;
+  color: #382d20;
+  font-size: clamp(15px, 1.35vw, 19px);
+  line-height: 1.6;
 }
 .shanhe-message.is-report {
   display: flex;
   align-items: center;
-  gap: clamp(18px, 2.1vw, 30px);
-  left: max(12px, env(safe-area-inset-left));
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  min-height: 132px;
-  padding: 14px 28px 14px 18px;
+  gap: 10px;
+  padding: 6px 16px 6px 6px;
 }
 .shanhe-message-speaker {
-  position: relative;
-  box-sizing: border-box;
-  flex: 0 0 114px;
   display: flex;
-  flex-direction: column;
+  flex: none;
   align-items: center;
-  gap: 7px;
-  padding-right: 18px;
-}
-.shanhe-message-speaker::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  right: 0;
-  width: 1px;
-  background: linear-gradient(transparent, #a58f685e 25%, #a58f685e 75%, transparent);
+  gap: 8px;
+  padding-right: 10px;
+  border-right: 1px solid #92764f66;
 }
 .shanhe-message-speaker .officer-portrait,
 .shanhe-message-monogram {
-  width: 76px;
-  height: 76px;
-  border-radius: 1px;
-  object-fit: cover;
-  object-position: center 20%;
-  background: #cfbf99;
-  box-shadow: 0 0 0 1px #a5936e70;
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
 }
 .shanhe-message-monogram {
   display: grid;
   place-items: center;
-  font-size: 34px;
+  font-size: 24px;
   font-family: var(--font-display);
-  color: #405446;
 }
 .shanhe-message-name {
-  max-width: 100%;
+  max-width: 7em;
   overflow-wrap: anywhere;
-  text-align: center;
   font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  line-height: 1.35;
-  color: #354f43;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 .shanhe-message-text {
   position: relative;
@@ -519,44 +480,22 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.shanhe-message.is-report .shanhe-message-text {
-  flex: 1;
-}
 .shanhe-message.is-notice {
-  left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: max-content;
-  min-width: min(240px, calc(100% - 2 * max(var(--game-safe-left), var(--game-safe-right)) - 24px));
-  max-width: min(560px, calc(100% - 2 * max(var(--game-safe-left), var(--game-safe-right)) - 24px));
-  padding: 18px 32px;
+  max-width: min(500px, calc(100% - var(--game-safe-left) - var(--game-safe-right) - 24px));
+  padding: 10px 20px;
   text-align: center;
 }
 .shanhe-message.is-failure {
-  --message-edge: #9a7661;
   color: #7d3f2f;
 }
 @media (max-height: 500px) {
-  .shanhe-message.is-report {
-    min-height: 106px;
-    padding: 10px 20px 10px 14px;
-    gap: 18px;
-  }
-  .shanhe-message-speaker {
-    flex-basis: 86px;
-    gap: 5px;
-    padding-right: 14px;
-  }
   .shanhe-message-speaker .officer-portrait,
-  .shanhe-message-monogram {
-    width: 60px;
-    height: 60px;
+  .shanhe-message-speaker .shanhe-message-monogram {
+    width: 40px;
+    height: 40px;
   }
   .shanhe-message-name {
     font-size: 14px;
-  }
-  .shanhe-message.is-notice {
-    padding: 14px 28px;
   }
 }
 @media (max-height: 500px) {
@@ -610,8 +549,57 @@
   gap: 12px;
   min-height: 0;
 }
-.shanhe-campaign-pick > button {
+.shanhe-campaign-pick > .game-button {
   flex-shrink: 0;
+}
+.shanhe-command-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid #ad905b55;
+}
+.shanhe-command-footer > span {
+  margin-right: auto;
+  color: #705b3c;
+  font-size: 13px;
+}
+.shanhe-command-footer .game-button {
+  min-width: 144px;
+}
+.shanhe-roster-summary {
+  margin: 0 0 6px;
+  color: #705b3c;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+.shanhe-officer-table.is-local {
+  min-width: 540px;
+}
+.shanhe-officer-table tbody th {
+  font-size: 14px;
+  color: #354f43;
+}
+.shanhe-amount-form {
+  padding: 8px 4px 4px;
+}
+.shanhe-amount-form .shanhe-number-row {
+  margin: 8px 0 12px;
+}
+.shanhe-amount-form .shanhe-command-footer {
+  margin-top: 4px;
+}
+.shanhe-dossier-tabs button {
+  border: 0;
+  background: transparent;
+}
+.shanhe-dossier-tabs button[aria-selected='true'] {
+  color: #8d3828;
+  background: #99422c0d;
+  border: 0;
+  box-shadow: inset 0 -2px #8d3828;
 }
 .shanhe-command-context {
   flex-shrink: 0;
@@ -643,14 +631,6 @@
   align-items: center;
   gap: 8px;
 }
-.shanhe-form-body .number-stepper-controls button {
-  border: 1px solid #aa8b57;
-  background: #c3a46c18;
-  color: #584228;
-}
-.shanhe-form-body .number-stepper-controls button:disabled {
-  opacity: 0.4;
-}
 
 @media (max-width: 600px) {
   .shanhe-city-identity {
@@ -663,4 +643,129 @@
   .shanhe-city-development {
     grid-template-columns: 1fr;
   }
+}
+
+/* 分类是纸上目录，具体指令是独立细金框按钮。 */
+.shanhe-paper.shanhe-menu {
+  background:
+    url('/art/shanhe/menu-cloud.svg') right 10px top 10px / 100px 40px no-repeat,
+    linear-gradient(130deg, #f6ebd0, #f1e4c5 52%, #e9d8b5);
+  font-family: 'Shanhe UI Serif', var(--font-display);
+}
+.shanhe-paper .shanhe-menu-items > button {
+  position: relative;
+  isolation: isolate;
+  font-family: 'Shanhe UI Serif', var(--font-display);
+  font-weight: 600;
+}
+.shanhe-menu-items > button.is-active {
+  box-shadow: inset 3px 0 #99422c;
+}
+.shanhe-command-menu .shanhe-menu-items {
+  padding: 1px;
+}
+.shanhe-command-menu .shanhe-menu-items > button {
+  border: 1px solid transparent;
+  border-image: url('/art/shanhe/command-frame.svg') 14 / 8px stretch;
+  margin-bottom: 0;
+  padding-inline: 12px;
+  background-color: #f4e8ce;
+}
+.shanhe-command-menu .shanhe-menu-items > button:last-child {
+  margin-bottom: 0;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen) .game-button {
+  color: #382d20;
+  border: 1px solid transparent;
+  border-image: url('/art/shanhe/command-frame.svg') 14 / 8px stretch;
+  border-radius: 0;
+  background: #f4e8ce;
+  box-shadow: none;
+  text-shadow: none;
+  filter: none;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen) .game-button::before,
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen) .game-button::after {
+  display: none;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen)
+  .game-button:is(:enabled:hover, :enabled:active, [aria-pressed='true']),
+.shanhe-menu-items > button:not(:disabled):hover {
+  color: #8d3828;
+  background-color: #ead3ae;
+  box-shadow: inset 0 0 0 1px #99422c66;
+  filter: none;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen) .game-button--default {
+  color: #8d3828;
+  font-weight: 700;
+}
+:is(.shanhe-paper, .shanhe-council, .shanhe-world-screen) .game-button:disabled {
+  color: #8b7e67;
+  opacity: 0.6;
+}
+.shanhe-form > header button {
+  border: 0;
+  background: transparent;
+  color: #705b3c;
+}
+
+/* 纸底与 SVG 的切角轮廓一致，不另叠一层直角描边。 */
+:is(.shanhe-paper, .shanhe-council, .shanhe-message, .shanhe-target) {
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+}
+.shanhe-paper .shanhe-menu-items > button.is-active {
+  box-shadow: none;
+}
+.shanhe-paper .shanhe-menu-items > button.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 7px auto 7px 0;
+  width: 5px;
+  border: 1px solid #8b4931;
+  background: linear-gradient(90deg, #9e452f, #bb7050, #97442f);
+  box-shadow: inset 0 0 0 1px #e3b481;
+}
+
+.shanhe-resources {
+  position: relative;
+}
+.shanhe-resources::after {
+  content: '◇ ❖ ◇';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  translate: -50% 0;
+  padding-inline: 4px;
+  background: #f3e7cc;
+  color: #b39a69;
+  font: 9px serif;
+}
+
+/* 消息纸笺高度随内容变化，云纹按纸笺宽度缩放并限制上限。 */
+.shanhe-message {
+  background-size:
+    min(18%, 64px) auto,
+    auto,
+    auto;
+  background-position:
+    right 8px top 5px,
+    0 0,
+    0 0;
+}
+
+.shanhe-form-body .number-stepper-range {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }

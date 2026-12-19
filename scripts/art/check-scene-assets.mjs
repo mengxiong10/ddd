@@ -31,6 +31,11 @@ for (const file of [
   'opening/calligraphy.woff2',
   'opening/OFL.txt',
   'shanhe/button-frame.svg',
+  'shanhe/panel-frame.svg',
+  'shanhe/command-frame.svg',
+  'shanhe/menu-cloud.svg',
+  'shanhe/ui-serif.woff2',
+  'shanhe/ui-serif-OFL.txt',
   'battle/river-tileset-47.json',
   'battle/mountain-tileset-10.json',
 ])

@@ -385,7 +385,7 @@ function AmountInput({
       ? '随军粮草上限'
       : '可用上限'
   return (
-    <div className="flex flex-col gap-2">
+    <div className={provisions ? 'flex flex-col gap-2' : 'shanhe-amount-form flex flex-col gap-2'}>
       {trading && (
         <div className="flex gap-1">
           {(
@@ -419,16 +419,19 @@ function AmountInput({
           onValueChange={setN}
           {...(trading ? { inputClassName: 'w-28' } : {})}
         />
-        {provisions ? (
+        {provisions && (
           <Button size="sm" onClick={() => onDraft?.(advanceDraft(draft, input))}>
             确定粮草（{clamped}）
           </Button>
-        ) : (
+        )}
+      </div>
+      {!provisions && (
+        <footer className="shanhe-command-footer">
           <SubmitAction action={action} fire={fire}>
             执行（{clamped}）
           </SubmitAction>
-        )}
-      </div>
+        </footer>
+      )}
     </div>
   )
 }
