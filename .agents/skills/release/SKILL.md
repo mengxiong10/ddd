@@ -1,6 +1,6 @@
 ---
 name: release
-description: 发布三国山河到 GitHub Pages，使用 patch、minor、major 或指定版本号；检查部署失败与版本回退。
+description: 依次发布三国山河到 GitHub Pages 和花生壳，检查部署失败与版本回退。
 ---
 
 # 三国山河发布
@@ -14,6 +14,8 @@ description: 发布三国山河到 GitHub Pages，使用 patch、minor、major �
 - `pnpm release patch --dry-run` 校验远端并运行检查，不改版本、不提交、不打 tag、不推送；可能 fetch 更新远端跟踪引用。
 - 用户要求实际发布时，运行不带 dry-run 的脚本。脚本在当前分支提交版本，创建 `vX.Y.Z`，原子推送 HEAD 到 origin/release 与 tag，不切换分支、不 force。
 - 检查与构建由脚本封装。推送成功不等于部署成功：用 `gh run list --workflow pages.yml --branch release` 和 `gh run view <id> --log-failed` 跟踪，并核对站点版本、manifest 路径和离线安装。
+- GitHub Pages 部署成功后，在同一发布提交上运行 `npm run deploy:hsk`，本地构建并更新花生壳已有资源；随后核对 https://sanguoshanhe.gicp.fun/ 的页面、资源及版本。命令需要 `hsk-cli`、Python 3 和本机已配置的文件托管 API Key；不要将密钥写入仓库。
+- 花生壳更新失败时保留已成功的 Pages 部署，排查后重试 `npm run deploy:hsk`，无需再次递增版本。
 
 ## 首次配置
 

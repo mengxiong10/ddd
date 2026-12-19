@@ -96,4 +96,6 @@ pnpm release patch
 
 `release` 分支推送后触发 GitHub Actions 部署 GitHub Pages。仓库需将 Pages 来源设为 GitHub Actions，并允许 `release` 分支部署到 `github-pages` 环境。部署结果以 Actions 工作流为准。
 
+确认 GitHub Pages 部署成功后，在同一发布提交上运行 `npm run deploy:hsk`，本地构建并更新花生壳现有托管资源。需要已安装 `hsk-cli`、Python 3，并配置有文件托管权限的花生壳 API Key；密钥不写入项目。花生壳构建使用域名根路径，供 https://sanguoshanhe.gicp.fun/ 访问。
+
 部署至子路径时设置 `PAGES_BASE_PATH`（例如 `/ddd/`）；Pages 工作流会自动传入该路径。生产素材文件名自动包含内容哈希，更新时应部署完整 `dist/`。
