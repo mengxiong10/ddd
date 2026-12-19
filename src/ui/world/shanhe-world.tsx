@@ -40,7 +40,7 @@ import { CommandForm, CityDetails } from './command-form'
 import { gameSafeArea } from '../phaser-viewport'
 import { canSaveGame } from '../../saves'
 import { EndGameDialog, SaveDialog } from '../save-dialog'
-import { Button } from '../components/ui/button'
+import '../components/ui/game-button.css'
 import './shanhe-world.css'
 
 const panelLeft = (width: number) =>
@@ -72,6 +72,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const [anchor, setAnchor] = useState<MenuPoint>({ x: 160, y: 160 })
   const [menuOpen, setMenuOpen] = useState(false)
   const [group, setGroup] = useState<CommandGroup | null>(null)
+  const menuPointerType = useRef<string>('')
   const [details, setDetails] = useState(false)
   const [draft, setDraft] = useState<CommandDraft>({ kind: 'idle' })
   const [scoutedCityId, setScoutedCityId] = useState<CityId | null>(null)
@@ -262,7 +263,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               role="group"
               aria-label="月末选项"
             >
-              <Button
+              <button
                 className="shanhe-month-option"
                 disabled={!saveReady || sessionDialog !== null}
                 onClick={() => {
@@ -271,8 +272,8 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 }}
               >
                 保存游戏
-              </Button>
-              <Button
+              </button>
+              <button
                 className="shanhe-month-option"
                 disabled={!saveReady || sessionDialog !== null}
                 onClick={() => {
@@ -281,7 +282,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 }}
               >
                 结束游戏
-              </Button>
+              </button>
             </div>
           )}
           <div className="shanhe-month" role="group" aria-label="月末操作">
@@ -309,10 +310,17 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 setMonthMenu(next)
               }}
             >
-              <ChevronRight
-                size={16}
-                style={{ transform: monthMenu ? 'rotate(90deg)' : 'rotate(-90deg)' }}
-              />
+              <svg
+                className="shanhe-month-ellipsis"
+                width="24"
+                height="12"
+                viewBox="0 0 24 12"
+                aria-hidden="true"
+              >
+                <circle cx="4" cy="6" r="2" />
+                <circle cx="12" cy="6" r="2" />
+                <circle cx="20" cy="6" r="2" />
+              </svg>
             </button>
           </div>
         </div>
@@ -388,7 +396,17 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                           aria-expanded={group === key}
                           aria-controls="shanhe-submenu"
                           className={group === key ? 'is-active' : ''}
-                          onClick={() => setGroup(group === key ? null : key)}
+                          onPointerEnter={(event) => {
+                            if (event.pointerType === 'mouse') setGroup(key)
+                          }}
+                          onPointerDown={(event) => {
+                            menuPointerType.current = event.pointerType
+                          }}
+                          onClick={(event) => {
+                            if (event.detail > 0 && menuPointerType.current === 'mouse')
+                              setGroup(key)
+                            else setGroup(group === key ? null : key)
+                          }}
                         >
                           <span>{COMMAND_GROUP_LABEL[key]}</span>
                           {layout.direction === 'right' ? (

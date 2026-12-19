@@ -548,7 +548,26 @@
 .shanhe-month-toggle {
   width: 44px;
   flex: none;
-  border-left: 1px solid #d2ac6d66;
+  border: 0;
+  position: relative;
+}
+.shanhe-month-toggle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: linear-gradient(transparent, #e2bd79 20%, #e2bd79 80%, transparent);
+  pointer-events: none;
+}
+.shanhe-month-ellipsis {
+  fill: #e3c28b;
+  filter: drop-shadow(0 1px 1px #48251e);
+}
+.shanhe-month-toggle:enabled:hover .shanhe-month-ellipsis,
+.shanhe-month-toggle[aria-expanded='true'] .shanhe-month-ellipsis {
+  fill: #ffe5ad;
 }
 .shanhe-month > button:disabled {
   opacity: 0.45;
@@ -572,6 +591,7 @@
 .shanhe-month-menu .shanhe-month-option {
   width: 100%;
   min-height: 48px;
+  padding: 8px 14px;
   font-size: 18px;
   letter-spacing: 0.12em;
 }

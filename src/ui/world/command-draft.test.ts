@@ -33,11 +33,10 @@ describe('command-draft', () => {
         'trade',
         'search',
         'banquet',
-        'plunder',
         'move',
         'transport',
       ],
-      military: ['scout', 'recruit', 'allocate', 'campaign'],
+      military: ['scout', 'recruit', 'allocate', 'plunder', 'campaign'],
       personnel: ['reward', 'confiscate', 'suborn', 'behead', 'banish'],
       diplomacy: ['entice', 'alienate', 'instigate', 'induce'],
     })

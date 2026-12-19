@@ -78,6 +78,7 @@ export function createBattleScene(
     private hud!: BattleHud
     private draft: ActDraft = { kind: 'idle' }
     private selected: OfficerId | null = null
+    private selectionPulse: Phaser.Tweens.Tween | null = null
     private tile: Position | null = null
     private menu = false
     private modal: BattleModal = null
@@ -150,6 +151,13 @@ export function createBattleScene(
       this.world.setMask(this.maskShape.createGeometryMask())
       this.hud = new BattleHud(this, { command: (c, v) => this.command(c, v) })
       this.loaded = true
+      const commander = this.commander('player')
+      if (commander && !this.battle.outcome) {
+        this.selected = commander.officerId
+        this.tile = commander.pos
+        if (selectableReason(sdk, this.battle, commander.officerId).ok)
+          this.draft = { kind: 'unit', officerId: commander.officerId }
+      }
       this.layout(true)
       this.input.addPointer(1)
       this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.pointerDown(p))
@@ -335,6 +343,16 @@ export function createBattleScene(
     private pick(p: Position) {
       if (this.menu) return
       if (this.draft.kind === 'attack' || this.draft.kind === 'cast') {
+        const origin = this.draft.moveTo ?? this.battle.units[this.draft.officerId]!.pos
+        if (this.draft.kind === 'attack' && same(p, origin)) {
+          this.draft =
+            this.draft.moveTo === undefined
+              ? { kind: 'unit', officerId: this.draft.officerId }
+              : { kind: 'unit', officerId: this.draft.officerId, moveTo: this.draft.moveTo }
+          this.menu = true
+          this.render()
+          return
+        }
         const action = actToBattleAction(this.draft, p)
         if (action) void this.execute(action)
         return
@@ -722,7 +740,8 @@ export function createBattleScene(
         figure.setPosition(...this.point(path[path.length - 1]!))
         return
       }
-      const image = figure.getAt(1) as Phaser.GameObjects.Image
+      const image = figure.getByName('unit-sprite') as Phaser.GameObjects.Image
+      const flag = figure.getByName('unit-flag') as Phaser.GameObjects.Graphics
       const baseY = image.y
       const bob = this.tweens.add({
         targets: image,
@@ -741,6 +760,7 @@ export function createBattleScene(
           }
           if (p.x !== figure.x) this.facings.set(id, p.x < figure.x)
           image.setFlipX(this.facings.get(id) ?? image.flipX)
+          this.positionFlag(flag, image.flipX)
           await this.motion(figure, { x: p.x, y: p.y }, this.settings.fast ? 55 : 110)
         }
         if (this.skip && !disposed) figure.setPosition(...this.point(path[path.length - 1]!))
@@ -979,7 +999,12 @@ export function createBattleScene(
       }
       g.restore()
     }
+    private positionFlag(flag: Phaser.GameObjects.Graphics, flipped: boolean) {
+      flag.setPosition(0, 0).setScale(flipped ? 1 : -1, 1)
+    }
     private drawUnits() {
+      this.selectionPulse?.remove()
+      this.selectionPulse = null
       this.units.removeAll(true)
       this.figures.clear()
       for (const u of Object.values(this.battle.units)) {
@@ -992,16 +1017,46 @@ export function createBattleScene(
           color = u.side === 'player' ? BLUE : RED
         const figure = this.add.container(c.x, c.y)
         const selected = this.selected === u.officerId
-        const baseColor = selected ? (u.side === 'player' ? 0xa7d5df : 0xefb1a1) : color
-        figure.add(this.add.ellipse(0, 18, 40, 15, baseColor, selected ? 0.9 : 0.26))
+        const halo = this.add.ellipse(
+          0,
+          18,
+          selected ? 44 : 40,
+          selected ? 19 : 15,
+          selected ? 0xf2ad35 : color,
+          selected ? 0.42 : 0.26
+        )
+        figure.add(halo)
+        if (selected) {
+          halo.setStrokeStyle(2, 0xb43f25, 0.95)
+          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            halo.setAlpha(0.45).setScale(0.82)
+            this.selectionPulse = this.tweens.add({
+              targets: halo,
+              alpha: 1,
+              scaleX: 1.18,
+              scaleY: 1.18,
+              duration: 1000,
+              ease: 'Sine.easeInOut',
+              yoyo: true,
+              repeat: -1,
+            })
+          }
+        }
+        const flipped = this.facings.get(u.officerId) ?? u.side === 'opponent'
+        const flag = this.add
+          .graphics()
+          .setName('unit-flag')
+          .lineStyle(1.5, INK)
+          .lineBetween(0, -45, 0, -23)
+        flag.fillStyle(color).fillTriangle(0, -45, 20, -40, 0, -32)
+        this.positionFlag(flag, flipped)
+        figure.add(flag)
         const sprite = this.add
           .image(0, -5, 'battle-units', SPRITE[sdk.query.effectiveTroopType(u.officerId)])
+          .setName('unit-sprite')
           .setDisplaySize(77, 77)
-          .setFlipX(this.facings.get(u.officerId) ?? u.side === 'opponent')
+          .setFlipX(flipped)
         figure.add(sprite)
-        const flag = this.add.graphics().lineStyle(1.5, INK).lineBetween(-22, -36, -22, 5)
-        flag.fillStyle(color).fillTriangle(-22, -36, -1, -31, -22, -22)
-        figure.add(flag)
         if (u.acted) sprite.setAlpha(0.48)
         const name = this.state.officers[u.officerId]?.name ?? String(u.officerId)
         const commander =
@@ -1044,10 +1099,10 @@ export function createBattleScene(
         ? ''
         : d.kind === 'unit'
           ? this.menu
-            ? '选择行动'
+            ? ''
             : '点选箭头移动，点原地展开军令'
           : d.kind === 'attack'
-            ? '选择范围内敌军 · 返回可更换行动'
+            ? '选择范围内敌军 · 点击自身更换行动'
             : d.kind === 'cast'
               ? `选择「${SKILL_DEFS[d.skillId]!.name}」目标`
               : ''
@@ -1057,11 +1112,14 @@ export function createBattleScene(
         battle: this.battle,
         draft: d,
         tile: this.tile,
-        infoOfficerId: this.tile
-          ? this.preview && d.kind !== 'idle' && same(this.tile, this.preview)
-            ? d.officerId
-            : (sdk.query.unitAt(this.battle, this.tile)?.officerId ?? null)
-          : null,
+        infoOfficerId:
+          this.busy && this.selected !== null
+            ? this.selected
+            : this.tile
+              ? this.preview && d.kind !== 'idle' && same(this.tile, this.preview)
+                ? d.officerId
+                : (sdk.query.unitAt(this.battle, this.tile)?.officerId ?? null)
+              : null,
         menu: this.menu,
         modal: this.modal,
         skillPage: this.skillPage,

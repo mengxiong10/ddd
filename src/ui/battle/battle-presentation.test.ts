@@ -56,6 +56,24 @@ function encounter() {
 }
 
 describe('Phaser 战斗交互查询', () => {
+  it('目标较远时仍可选择计谋查看范围，施放时继续校验距离', () => {
+    const { game, battle } = encounter()
+    const distant = {
+      ...battle,
+      units: { ...battle.units, 6: { ...battle.units[6]!, pos: { x: 25, y: 3 } } },
+    }
+    const { query } = createGame(game)
+    expect(
+      query.battleOptions(distant, { officerId: 4 }).skills.find((c) => c.def.id === 1)?.enabled
+    ).toBe(true)
+    expect(
+      query.canBattle(distant, {
+        type: 'act',
+        officerId: 4,
+        terminal: { kind: 'cast', skillId: 1, target: { x: 25, y: 3 } },
+      })
+    ).toEqual({ ok: false, reason: 'skill-out-of-range' })
+  })
   it('从预览落点判断攻击目标，排除友军，不提前改对局', () => {
     const { game, battle } = encounter()
     const before = JSON.stringify(game)

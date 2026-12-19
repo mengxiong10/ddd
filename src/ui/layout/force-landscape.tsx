@@ -5,6 +5,14 @@ import './force-landscape.css'
 
 const isPortrait = () => window.innerHeight > window.innerWidth
 
+// 桌面浏览器的设备模拟可能使用移动端 UA 和触摸指针，优先识别桌面平台。
+function isMobileDevice() {
+  const { platform, userAgent, maxTouchPoints } = navigator
+  if (platform === 'MacIntel' && maxTouchPoints > 1 && /Macintosh/.test(userAgent)) return true
+  if (/^(Win|Mac|Linux (x86|i[3-6]86)|X11)/i.test(platform)) return false
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
+}
+
 /** 保留页面挂载；由设备真实横屏呈现，全屏涵盖文档内所有 Portal。 */
 const FullscreenContext = createContext<() => void>(() => undefined)
 export const useRequestGameFullscreen = () => useContext(FullscreenContext)
@@ -20,6 +28,7 @@ export function ForceLandscape({
   const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const mobile = isMobileDevice()
 
   useEffect(() => {
     const onResize = () => setPortrait(isPortrait())
@@ -38,7 +47,7 @@ export function ForceLandscape({
   }, [])
 
   async function enterFullscreen() {
-    if (pending || document.fullscreenElement || !document.fullscreenEnabled) return
+    if (!mobile || pending || document.fullscreenElement || !document.fullscreenEnabled) return
     setPending(true)
     setError('')
     try {
@@ -55,7 +64,7 @@ export function ForceLandscape({
     }
   }
 
-  const fullscreenButton = document.fullscreenEnabled && !fullscreen && (
+  const fullscreenButton = mobile && document.fullscreenEnabled && !fullscreen && (
     <button
       className="game-fullscreen-button"
       aria-label="全屏游玩"
@@ -95,7 +104,7 @@ export function ForceLandscape({
             <RotateCw size={40} aria-hidden="true" />
             <h1>请横置手机</h1>
             <p>横屏展开山河，继续当前页面</p>
-            {document.fullscreenEnabled && <p>点击右侧全屏，获得更大游玩空间</p>}
+            {mobile && document.fullscreenEnabled && <p>点击右侧全屏，获得更大游玩空间</p>}
             {fullscreenButton}
             {error && <p role="status">{error}</p>}
           </div>,

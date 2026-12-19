@@ -245,7 +245,8 @@ export function battleOptions(
         : targets.map((target) => checked({ kind: 'cast', skillId: id, target: target.pos }))
     return {
       def,
-      enabled: checks.some((check) => check.ok),
+      // 可以先选择计谋，再在地图上查看范围。实际施放仍校验目标范围。
+      enabled: checks.some((check) => check.ok || check.reason === 'skill-out-of-range'),
       reason:
         checks.find(
           (check) =>
