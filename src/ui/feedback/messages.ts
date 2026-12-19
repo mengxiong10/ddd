@@ -102,6 +102,25 @@ const REFUSE_LINES = [T.P_SAY_STR17, T.P_SAY_STR18, T.P_SAY_STR19, T.P_SAY_STR20
 const SUBORN_FAIL_LINES = [T.P_SAY_STR1, T.P_SAY_STR2, T.P_SAY_STR3]
 const SEARCH_LORD_LINES = [T.P_SAY_STR24, T.P_SAY_STR25, T.P_SAY_STR26]
 const SEARCH_OFFICER_LINES = [T.P_SAY_STR21, T.P_SAY_STR22, T.P_SAY_STR23]
+// 外交下令台词为本作补充，按执行人是否为君主选择称谓。
+const DIPLOMACY_LINES = {
+  entice: [
+    ['我亲自去延揽此人，各位费心留守了。', '待我去见见这位贤才。'],
+    ['属下这就前去招揽，主公静候佳音。', '我定尽力请他前来效力。'],
+  ],
+  alienate: [
+    ['此事由我亲自前去，设法离间他们。', '我且去探探他对主上的心意。'],
+    ['属下这就动身，设法离间他们。', '我会留意他与主上的嫌隙。'],
+  ],
+  instigate: [
+    ['我去说动此人，叫他另立门户。', '此番策反，便由我亲自去办。'],
+    ['属下这就去劝他自立，主公静候消息。', '我定尽力说动此人。'],
+  ],
+  induce: [
+    ['我去与他商谈归降之事。', '此番劝降，便由我亲自去办。'],
+    ['属下这就前去劝降，主公静候佳音。', '我定尽力说服他归降。'],
+  ],
+} as const
 const REWARD_LINES = [T.P_SAY_STR10, T.P_SAY_STR11, T.P_SAY_STR12]
 const CONFISCATE_LINES = [T.P_SAY_STR7, T.P_SAY_STR8, T.P_SAY_STR9]
 const BEHEAD_LINES = [T.P_SAY_STR4, T.P_SAY_STR5, T.P_SAY_STR6]
@@ -143,6 +162,16 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
   if (payload.kind === 'issued') {
     const action: Action = payload.action
     switch (action.type) {
+      case 'entice':
+      case 'alienate':
+      case 'instigate':
+      case 'induce':
+        return [
+          report(
+            action.officerId,
+            pick(DIPLOMACY_LINES[action.type][action.officerId === player ? 0 : 1])
+          ),
+        ]
       case 'search':
         return [
           report(
