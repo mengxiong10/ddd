@@ -136,7 +136,21 @@ export function NewGameScreen({
       <div className="opening-frame" aria-hidden="true" />
       {step === 'cover' ? (
         <section className="opening-cover" aria-label="三国·山河首页">
-          <p className="opening-install-hint">推荐从浏览器菜单安装到桌面，横屏全屏游玩。</p>
+          <div className="opening-sky" aria-hidden="true">
+            <svg viewBox="0 0 120 48">
+              {[
+                'translate(89 14)',
+                'translate(60 23) scale(.78)',
+                'translate(34 35) scale(.6)',
+                'translate(18 17) scale(.48)',
+              ].map((transform) => (
+                <g key={transform} transform={transform}>
+                  <path d="M-14 -6Q-5 -6 0 0Q4 -8 13 -9Q6 -7 1 3L-1 3Q-7 -4 -14 -6Z" />
+                </g>
+              ))}
+            </svg>
+          </div>
+          <p className="opening-install-hint">从浏览器菜单安装到桌面</p>
           <div className="opening-cover-titles">
             <h1 className="opening-cover-title">
               三国<span>·</span>山河

@@ -167,16 +167,31 @@ export function createTerrainTexture(scene: Phaser.Scene, map: BattleMap) {
         : count < 2
           ? seed % 3
           : 1 + (seed % 2)
-      const extent = group ? group.extent : count < 2 ? 33 : 39
+      const extent = group ? group.extent : (count < 2 ? 30 : 39) + ((seed >>> 12) % 9) - 4
       const size = (TILE * (extent + ((seed >>> 5) % 3) - 1)) / 32
       const offset = (TILE - size) / 2
       land.push({
         terrain,
         frame,
-        x: px + offset + (seed % 9) - 4,
-        y: py + offset + ((seed >>> 9) % 9) - 4,
+        x: px + offset + (seed % 15) - 7,
+        y: py + offset + ((seed >>> 9) % 19) - 9,
         size,
       })
+      // 在相连林地的接缝补小树丛，错开树冠，不跨到可行走的空地。
+      if (terrain === 'forest') {
+        for (const [dx, dy] of [NEIGHBORS.E, NEIGHBORS.S]) {
+          if (terrainAt(map, x + dx, y + dy) !== 'forest' || ((seed >>> (dx ? 3 : 7)) & 3) === 0)
+            continue
+          const width = TILE * (0.56 + ((seed >>> 14) % 22) / 100)
+          land.push({
+            terrain,
+            frame: seed % 3,
+            x: px + ((1 + dx) * TILE) / 2 - width / 2,
+            y: py + ((1 + dy) * TILE) / 2 - width / 2,
+            size: width,
+          })
+        }
+      }
     } else {
       land.push({ terrain, frame: 0, x: px, y: py, size: TILE })
     }
@@ -198,7 +213,11 @@ export function createTerrainTexture(scene: Phaser.Scene, map: BattleMap) {
   }
   land.sort((a, b) => a.y + a.size - b.y - b.size)
   for (const { terrain, frame, x, y, size } of land) stamp(sources[terrain], frame, x, y, size)
+  // 河岸仍用原八邻接帧。只在合成时降低水面饱和度，避免覆盖岸线。
+  ctx.save()
+  ctx.filter = 'saturate(68%) sepia(12%)'
   for (const { frame, x, y } of water) stamp(sources.river, frame, x, y, TILE)
+  ctx.restore()
 
   texture.refresh()
   return key

@@ -41,3 +41,20 @@ export function settle(state: GameState): GameState {
   }
   return { ...state, cities }
 }
+
+/** 以当前开发度估算下一个结算月，增收按两次取整后的差额计算。 */
+export function income(
+  state: GameState,
+  attr: 'agriculture' | 'commerce',
+  value: number,
+  delta = 0
+) {
+  const months = attr === 'agriculture' ? HARVEST_MONTHS : TAX_MONTHS
+  const calculate = attr === 'agriculture' ? harvestAmount : taxAmount
+  const amount = calculate(value)
+  return {
+    month: months.find((m) => m >= state.month) ?? months[0]!,
+    amount,
+    gain: amount - calculate(value - delta),
+  }
+}

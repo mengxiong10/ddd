@@ -443,6 +443,15 @@ export function targetTroopMul(def: SkillDef, tt: TroopType): number {
  * 可用性四关（§6.4.2）：天气≠0 且 施法者地形≠0；
  * 当目标为敌/友（需选格）时再要求 目标地形≠0 且 目标兵种≠0。self 技能不看目标维度。
  */
+export function skillRestrictions(def: SkillDef, weather: Weather, from: Terrain) {
+  return {
+    blockedWeather: weatherMul(def, weather) === 0 ? weather : null,
+    blockedTerrain: casterTerrainMul(def, from) === 0 ? from : null,
+    terrains: TERRAIN_ORDER.filter((t) => targetTerrainMul(def, t) > 0),
+    excluded: TROOP_ORDER.filter((t) => targetTroopMul(def, t) === 0),
+  }
+}
+
 export function skillGatesPass(
   def: SkillDef,
   weather: Weather,

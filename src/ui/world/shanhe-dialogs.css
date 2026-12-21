@@ -569,12 +569,6 @@
 .shanhe-command-footer .game-button {
   min-width: 144px;
 }
-.shanhe-roster-summary {
-  margin: 0 0 6px;
-  color: #705b3c;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-}
 .shanhe-officer-table.is-local {
   min-width: 540px;
 }
@@ -642,6 +636,53 @@
   }
   .shanhe-city-development {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 520px) and (max-height: 350px) {
+  .shanhe-city-stats {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+  }
+  .shanhe-city-stats > .shanhe-city-treasury,
+  .shanhe-city-stats > .shanhe-city-development {
+    grid-column: 1/-1;
+  }
+  .shanhe-city-population {
+    grid-column: 2;
+    grid-row: 2;
+    border: 0;
+    padding: 2px 0;
+    font-size: 13px;
+  }
+  .shanhe-city-identity {
+    padding: 4px 0;
+    gap: 8px;
+  }
+  .shanhe-city-identity > div {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px;
+    font-size: 13px;
+  }
+  .shanhe-city-development {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 7px 0;
+    gap: 8px 18px;
+  }
+  .shanhe-city-development > div {
+    gap: 4px;
+  }
+  .shanhe-dossier-content {
+    padding-top: 4px;
+  }
+  .shanhe-city-treasury {
+    padding: 3px 0 6px;
+  }
+  .shanhe-big-stat {
+    flex-direction: row;
+    justify-content: center;
+    gap: 4px;
   }
 }
 
@@ -768,4 +809,97 @@
   background: transparent;
   box-shadow: none;
   padding: 0;
+}
+
+.order-advice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+  font-size: 13px;
+  color: #705b3c;
+  line-height: 1.5;
+}
+.order-advice b {
+  color: #354f43;
+}
+.shanhe-officer-table td.command-rank {
+  padding: 0;
+}
+.command-rank strong {
+  border: 1px solid currentColor;
+  color: #973b28;
+  padding: 2px 4px;
+  font-family: var(--font-display);
+}
+.shanhe-officer-table .command-rank button {
+  justify-content: center;
+  color: #8d3828;
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .shanhe-officer-table.is-local {
+    min-width: 495px;
+  }
+  .shanhe-officer-table.is-local .officer-name-col {
+    width: 124px;
+  }
+  .shanhe-officer-table.is-local .officer-stat-col {
+    width: 39px;
+  }
+  .shanhe-officer-table.is-local .officer-type-col {
+    width: 40px;
+  }
+  .shanhe-campaign-pick {
+    gap: 6px;
+  }
+}
+@media (max-height: 350px) {
+  .shanhe-amount-form {
+    gap: 3px;
+    padding: 0;
+  }
+  .shanhe-amount-form .shanhe-number-row {
+    margin: 0;
+  }
+  .shanhe-amount-form .shanhe-command-footer {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+  .shanhe-form-body:has(.shanhe-amount-form) .shanhe-command-context {
+    margin-bottom: 3px;
+    padding-bottom: 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shanhe-message-speaker[data-tone='report'] {
+    animation: shanhe-bow 0.45s ease-out;
+    transform-origin: bottom;
+  }
+  .shanhe-message-speaker[data-tone='march'] {
+    animation: shanhe-command 0.36s ease-out;
+  }
+  .shanhe-message-speaker[data-tone='welcome'] {
+    animation: shanhe-welcome 0.55s ease-out;
+  }
+}
+@keyframes shanhe-command {
+  from {
+    transform: translateX(-16px);
+    opacity: 0.25;
+  }
+  70% {
+    transform: translateX(3px);
+  }
+}
+@keyframes shanhe-bow {
+  40% {
+    transform: translateY(3px) rotate(3deg);
+  }
+}
+@keyframes shanhe-welcome {
+  from {
+    transform: translateY(9px);
+    opacity: 0;
+  }
 }

@@ -1,3 +1,4 @@
+import { initBattle, concludeBattle } from './military/battle'
 import { describe, expect, it } from 'vitest'
 import { createGame } from './session'
 import { createInitialState } from './world/fixture'
@@ -125,4 +126,57 @@ it('创建时隔离嵌套输入与配置，后续读取和费用不受调用者�
   expect(game.getSnapshot().cities[1]!.gold).toBe(before.cities[1]!.gold - 50)
   expect(game.getSnapshot().officers[1]!.stamina).toBe(before.officers[1]!.stamina - 8)
   expect(() => Object.assign(game.getSnapshot().battleMaps[1]!.tiles, { 0: 'city' })).toThrow()
+})
+
+it('出征估算按选中名单、库存和实际日耗，零日耗仍至少带一粮', () => {
+  const s = createInitialState(1)
+  const game = createGame(s)
+  expect(game.query.campaignPlan(1, [2, 1], 41)).toMatchObject({
+    troops: 200,
+    remaining: 1,
+    guardTroops: 100,
+    daily: 4,
+    days: 10,
+    recommended: 120,
+    left: 359,
+  })
+  const small = createGame({
+    ...s,
+    cities: { ...s.cities, 1: { ...s.cities[1]!, food: 3 } },
+    officers: { ...s.officers, 1: { ...s.officers[1]!, troops: 1 } },
+  })
+  expect(small.query.campaignPlan(1, [1])).toMatchObject({ daily: 0, recommended: 1, days: null })
+  expect(small.query.campaignPlan(1, [2])).toMatchObject({ recommended: 3, days: 1, left: 0 })
+})
+
+it('收入预告按当前月份和取整后的实际增量计算', () => {
+  const s = createInitialState(1)
+  const game = createGame({ ...s, month: 11 })
+  expect(game.query.income('agriculture', 5054, 37)).toEqual({ month: 6, amount: 1263, gain: 9 })
+  expect(game.query.income('commerce', 101, 1)).toEqual({ month: 12, amount: 50, gain: 0 })
+})
+
+it('战报列出败军每人去向，查看不推进对局，与实际写回一致', () => {
+  const s = createInitialState(1)
+  const b = initBattle(s, [1, 2], 3, 100)
+  const ended = {
+    ...s,
+    activeBattle: {
+      ...b,
+      outcome: 'playerLose' as const,
+      units: { ...b.units, 2: { ...b.units[2]!, troops: 80 } },
+    },
+  }
+  const game = createGame(ended)
+  const before = game.getSnapshot()
+  const r = game.query.battleReport()!
+  expect(r.playerLoss).toBe(20)
+  expect(r.losers.map((o) => o.id)).toEqual([1, 2])
+  const after = concludeBattle(ended).state
+  expect(r.lostAfter).toBe(
+    180 - (after.officers[1]?.troops ?? 0) - (after.officers[2]?.troops ?? 0)
+  )
+  for (const o of r.losers) expect(o.cityId).toBe(after.officers[o.id]?.cityId)
+  expect(game.getSnapshot()).toBe(before)
+  expect(game.query.battleReport()).toBe(r)
 })

@@ -628,3 +628,58 @@
     padding-bottom: 2px;
   }
 }
+@media (max-width: 690px) {
+  .shanhe-selecting-target .shanhe-title {
+    display: none;
+  }
+  .shanhe-selecting-target .shanhe-target {
+    top: calc(8px + var(--game-safe-top));
+  }
+}
+.shanhe-lord-card .inspect-cities {
+  position: absolute;
+  inset: 0 0 0 0;
+  z-index: 2;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.patrol-city {
+  display: grid;
+  grid-template-columns: 1fr 0.65fr 1.2fr 1.6fr 1.6fr 10px;
+  align-items: center;
+  min-height: 48px;
+  width: 100%;
+  text-align: left;
+  color: #493621;
+  font-size: 13px;
+  border-bottom: 1px solid #ad905b66;
+}
+.patrol-city strong {
+  font: bold 16px var(--font-display);
+  color: #354f43;
+}
+.patrol-city:active {
+  background: #a88a5320;
+}
+.monthly-seal {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 2px;
+  color: #822f21;
+  background: #f5e5c3;
+  border: 3px double #943f2b;
+  width: 48px;
+  height: 44px;
+  font: bold 15px var(--font-display);
+  cursor: pointer;
+}
+
+.shanhe-council [data-quarter] {
+  padding-inline: 14px;
+  border-inline-start: 3px solid #923b27;
+  background: linear-gradient(100deg, #be834825, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.shanhe-council [data-quarter]::first-line {
+  color: #873721;
+}

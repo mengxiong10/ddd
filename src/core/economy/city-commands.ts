@@ -23,8 +23,8 @@ import type { Effect } from './command'
 export type TradeMode = 'buy' | 'sell'
 const TROOPS_PER_GOLD = 10
 const TROOPS_PER_LOYALTY = 20
-const BUY_PRICE = 5
-const SELL_PRICE = 2
+export const BUY_PRICE = 5
+export const SELL_PRICE = 2
 
 export const commandGoldAvailable = (
   city: Pick<City, 'gold'>,

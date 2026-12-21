@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { createGame, DEFAULT_CONFIG, type GameState } from './core'
 import { createScenarioState, lordsForScenario, SCENARIOS } from './data/scenarios'
 import { createInitialState } from './core/world/fixture'
-import { canSaveGame, listSaves, loadGame, saveGame } from './saves'
+import {
+  quarters,
+  reportsFor,
+  appendReports,
+  canSaveGame,
+  listSaves,
+  loadGame,
+  saveGame,
+} from './saves'
 
 function memoryStorage() {
   const data = new Map<string, string>()
@@ -165,4 +173,25 @@ describe('三个手动存档位', () => {
       true
     )
   })
+})
+
+it('军报按对局隔离，随存档恢复，旧版缺少军报仍能读取', () => {
+  const storage = memoryStorage()
+  const game = createGame(createInitialState(7))
+  quarters.set(game, { start: game.getSnapshot().month, wins: 1, losses: 0, gained: 1, lost: 0 })
+  appendReports(game, ['许昌之战'])
+  expect(saveGame(1, game, null, false, storage).ok).toBe(true)
+  appendReports(game, ['长安旱灾'])
+  const restored = loadGame(1, storage)
+  expect(restored.ok && reportsFor(restored.value)).toEqual(['许昌之战'])
+  const raw = JSON.parse(storage.getItem('shanhe.save.1')!)
+  expect(restored.ok && quarters.get(restored.value)).toEqual(quarters.get(game))
+  raw.quarter.wins = -1
+  storage.setItem('shanhe.save.1', JSON.stringify(raw))
+  expect(loadGame(1, storage)).toEqual({ ok: false, error: 'corrupt' })
+  delete raw.quarter
+  delete raw.reports
+  storage.setItem('shanhe.save.1', JSON.stringify(raw))
+  const old = loadGame(1, storage)
+  expect(old.ok && reportsFor(old.value)).toEqual([])
 })

@@ -16,12 +16,25 @@ export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport) {
   const width = Math.min(192, Math.max(0, (viewport.width - EDGE * 2 - GAP) / 2))
   const availableHeight = Math.max(0, viewport.height - EDGE * 2)
   const height = Math.min(356, availableHeight)
-  const direction = anchor.x + 24 + width * 2 + GAP <= viewport.width - EDGE ? 'right' : 'left'
+  const column = EDGE + width + 24
+  // 两列放不下时优先让城池留在两列之间，保持主菜单的位置稳定。
+  const split = Math.max(anchor.x, viewport.width - anchor.x) < column + width + GAP
+  const direction = split
+    ? anchor.x >= viewport.width / 2
+      ? 'right'
+      : 'left'
+    : anchor.x + 24 + width * 2 + GAP <= viewport.width - EDGE
+      ? 'right'
+      : 'left'
   const desiredX = direction === 'right' ? anchor.x + 24 : anchor.x - 24 - width
   const minX = direction === 'right' ? EDGE : EDGE + width + GAP
   const maxX =
     direction === 'right' ? viewport.width - EDGE - width * 2 - GAP : viewport.width - EDGE - width
-  const x = Math.max(minX, Math.min(desiredX, maxX))
+  const x = split
+    ? direction === 'right'
+      ? EDGE
+      : viewport.width - EDGE - width
+    : Math.max(minX, Math.min(desiredX, maxX))
   const y = Math.max(EDGE, Math.min(anchor.y - 56, viewport.height - EDGE - height))
   return {
     x,
@@ -29,7 +42,11 @@ export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport) {
     width,
     maxHeight: Math.max(0, viewport.height - EDGE - y),
     direction,
-    submenuX: direction === 'right' ? x + width + GAP : x - width - GAP,
+    submenuX: split
+      ? viewport.width - width - x
+      : direction === 'right'
+        ? x + width + GAP
+        : x - width - GAP,
   }
 }
 

@@ -3,17 +3,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFeedback } from './provider'
 import type { FeedbackItem } from './queue'
-import { useGameSnapshot, useGameInstance } from '../game-context'
+import { useGameSnapshot } from '../game-context'
 import { officerPortrait } from '../assets/registry'
-import { feedbackMessages } from './messages'
+import type { FeedbackMessage } from './messages'
 import { CampaignCard } from '../battle/campaign-card'
 import '../world/shanhe-dialogs.css'
 
 /** 每个队首单独挂载：台词与报告人只生成一次；多段报告全部结束才消费队列项。 */
-function QueuedMessage({ item }: { item: FeedbackItem }) {
+function QueuedMessage({
+  item,
+}: {
+  item: FeedbackItem & { messages: readonly FeedbackMessage[] }
+}) {
   const { dismiss } = useFeedback()
-  const instance = useGameInstance()
-  const [messages] = useState(() => feedbackMessages(item, instance))
+  const { messages } = item
   const [index, setIndex] = useState(0)
   const cursor = useRef(0)
   const finished = useRef(false)
@@ -87,6 +90,13 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
       document.body
     )
   const speaker = message.speaker
+  const action = item.payload.kind === 'issued' ? item.payload.action : null
+  const tone =
+    action?.type === 'campaign'
+      ? 'march'
+      : item.payload.kind === 'event' && item.payload.event.kind === 'search-recruited'
+        ? 'welcome'
+        : 'report'
   const portrait = speaker && officerPortrait(speaker.id)
   return createPortal(
     <div className="shanhe-message-layer" aria-label="消息提示">
@@ -97,7 +107,7 @@ function QueuedMessage({ item }: { item: FeedbackItem }) {
         className={`shanhe-message ${speaker ? 'is-report' : 'is-notice'}${item.payload.kind === 'failure' ? ' is-failure' : ''}`}
       >
         {speaker && (
-          <div className="shanhe-message-speaker">
+          <div className="shanhe-message-speaker" data-tone={tone}>
             {portrait ? (
               <Portrait portrait={portrait} fit="cover" />
             ) : (

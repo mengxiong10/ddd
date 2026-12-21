@@ -3,6 +3,7 @@ import Phaser from 'phaser'
 import { canvasSize, canvasPoint, gameSafeArea } from '../phaser-viewport'
 import {
   SKILL_DEFS,
+  MAX_DAYS,
   type BattleState,
   type Terrain,
   type TroopType,
@@ -14,7 +15,7 @@ import {
 import { BATTLE_STATUS_LABEL, TERRAIN_LABEL, TROOP_LABEL, WEATHER_LABEL } from '../labels'
 import { reasonText } from '../feedback/messages'
 import { type ActDraft } from './act-draft'
-import { skillChoices, type BattleModal } from './battle-presentation'
+import { battleLines, skillEffect, skillChoices, type BattleModal } from './battle-presentation'
 
 const INK = '#382d20',
   RED = '#953d2b',
@@ -55,6 +56,8 @@ interface HudModel {
   infoOfficerId: OfficerId | null
   menu: boolean
   modal: BattleModal
+  reportPage: number
+  ready: number
   skillPage: number
   rosterSide: 'player' | 'opponent'
   detailId: OfficerId | null
@@ -330,51 +333,65 @@ export class BattleHud {
     if (m.modal) this.modal(m, compact)
     if (b.outcome && !m.busy) {
       this.scrim()
-      const pw = Math.min(410, w - 36),
-        ph = Math.min(212, h - 30)
+      const lines = battleLines(m.sdk)
+      if (!lines) return
+      const pw = Math.min(548, w - 26),
+        ph = Math.min(276, h - 22)
       const x = this.centeredStart(pw, 'x'),
         y = this.centeredStart(ph, 'y'),
         center = x + pw / 2
       this.panel(x, y, pw, ph)
       this.text(
         center,
-        y + 42,
-        `${m.game.cities[b.targetCityId]?.name ?? ''}之战`,
-        19,
-        INK,
+        y + 34,
+        lines.title,
+        23,
+        b.outcome === 'playerWin' ? GREEN : RED,
         DISPLAY_FONT
       ).setOrigin(0.5)
       this.text(
         center,
-        y + 76,
-        b.outcome === 'playerWin' ? '我军获胜' : '此战失利',
-        32,
-        b.outcome === 'playerWin' ? INK : RED,
-        DISPLAY_FONT
+        y + 65,
+        [m.endReason, lines.aftermath].filter(Boolean).join('  '),
+        14
       ).setOrigin(0.5)
-      const opposingCommander = b.mode === 'attack' ? b.defenderCommanderId : b.attackerCommanderId
-      const opposingLord = m.game.officers[opposingCommander]?.lordId
-      const winner =
-        b.outcome === 'playerWin'
-          ? '我方'
-          : opposingLord == null
-            ? '敌方'
-            : (m.game.officers[opposingLord]?.name ?? '敌方')
-      this.text(center, y + 108, `${winner} 战斗胜利`, 16, INK).setOrigin(0.5)
-      if (m.endReason) this.text(center, y + 134, m.endReason, 14, INK).setOrigin(0.5)
+      this.text(center, y + 93, lines.summary, 15, GREEN).setOrigin(0.5)
+      const page = m.reportPage
+      const pages = Math.ceil(lines.details.length / 6)
+      lines.details.slice(page * 6, page * 6 + 6).forEach((detail, i) => {
+        this.text(
+          x + pw * (i % 2 ? 0.73 : 0.27),
+          y + 126 + Math.floor(i / 2) * 28,
+          detail,
+          14
+        ).setOrigin(0.5)
+      })
+      if (pages > 1) {
+        this.button(x + 22, y + ph - 62, 110, '上一页', 'reportPage', page > 0, page - 1, 44)
+        this.button(
+          x + pw - 132,
+          y + ph - 62,
+          110,
+          '下一页',
+          'reportPage',
+          page + 1 < pages,
+          page + 1,
+          44
+        )
+      }
       this.button(center - 76, y + ph - 62, 152, '继续', 'resume', true, undefined, 44, 'primary')
     }
   }
   private header(m: HudModel) {
     const { width, height } = this.size
     const { compact } = this
-    const buttonWidth = m.busy ? 68 : compact ? 82 : 112
+    const buttonWidth = m.busy ? 68 : compact ? 110 : 124
     const buttonY = height - 54
     this.button(
       width - 12 - buttonWidth,
-      buttonY,
+      m.busy ? buttonY - 56 : buttonY,
       buttonWidth,
-      m.busy ? '跳过' : '结束当日',
+      m.busy ? '跳过' : m.ready ? `结束 · ${m.ready}将待命` : '结束当日',
       m.busy ? 'skip' : 'endDay',
       !m.battle.outcome || m.busy,
       undefined,
@@ -385,10 +402,9 @@ export class BattleHud {
 
     const b = m.battle
     const items: { label: string; command: string; value?: number }[] = [
-      { label: '三国·山河', command: 'settings' },
-      { label: `第${b.day}日`, command: 'overview' },
-      { label: `粮草 ${b.playerProvisions}`, command: 'overview' },
-      { label: WEATHER_LABEL[b.weather], command: 'weather' },
+      { label: '军令 ›', command: 'settings' },
+      { label: `战况 第${b.day}日 · 粮${b.playerProvisions} ›`, command: 'overview' },
+      { label: `${WEATHER_LABEL[b.weather]} ›`, command: 'weather' },
     ]
     if (m.tile && !b.outcome) {
       if (m.infoOfficerId !== null) {
@@ -396,14 +412,14 @@ export class BattleHud {
         const unit = b.units[m.infoOfficerId]
         if (officer && unit)
           items.push({
-            label: `${officer.name} · ${unit.troops}`,
+            label: `${officer.name} · ${unit.troops} ›`,
             command: 'detail',
             value: m.infoOfficerId,
           })
       } else {
         const map = m.game.battleMaps[b.mapId]!
         items.push({
-          label: TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]!,
+          label: TERRAIN_LABEL[map.tiles[m.tile.y * map.width + m.tile.x]!]! + ' ›',
           command: 'detail',
         })
       }
@@ -415,7 +431,7 @@ export class BattleHud {
     const separators = this.scene.add.graphics()
     this.root.add(separators)
     const textSize = width < 400 ? 12 : compact ? 14 : 18
-    const gap = width < 400 ? 7 : compact ? 10 : 22
+    const gap = width < 400 ? 7 : compact ? 16 : 22
     const rowHeight = 32
     const maxRight = width - buttonWidth - 24
     let x = 18
@@ -437,7 +453,7 @@ export class BattleHud {
       x += text.width
       if (!m.busy && !b.outcome) {
         const hit = this.scene.add
-          .rectangle(text.x, 0, text.width, 30, 0, 0)
+          .rectangle(text.x - gap / 2, 0, text.width + gap, rowHeight + 8, 0, 0)
           .setOrigin(0, 0.5)
           .setInteractive({ useHandCursor: true })
         this.root.add(hit)
@@ -475,12 +491,22 @@ export class BattleHud {
           .lineBetween(sx, entry.text.y - 10, sx, entry.text.y + 10)
       }
     })
+    const shield = this.scene.add
+      .rectangle(8, top, right, panelHeight, 0, 0)
+      .setOrigin(0)
+      .setInteractive()
+    shield.on(
+      'pointerdown',
+      (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) =>
+        e.stopPropagation()
+    )
+    this.root.addAt(shield, frameIndex)
     frame.fillStyle(PAPER).fillRect(8, top, right, panelHeight)
     this.root.addAt(
       this.scene.add
         .nineslice(8, top, 'ui-panel-frame', undefined, right, panelHeight, 12, 12, 12, 12)
         .setOrigin(0),
-      frameIndex + 1
+      frameIndex + 2
     )
   }
 
@@ -538,11 +564,15 @@ export class BattleHud {
     }
     if (draft.kind === 'cast-pick-skill') {
       const choices = skillChoices(m.sdk, m.battle, draft)
-      const rows = Math.max(1, Math.min(6, choices.length || 1, Math.floor((available - 14) / 44)))
+      const skillHeight = 68
+      const rows = Math.max(
+        1,
+        Math.min(6, choices.length || 1, Math.floor((available - 14) / skillHeight))
+      )
       const offset = Math.min(m.skillPage, Math.max(0, choices.length - rows))
       this.skillOffset = offset
       this.skillMaxOffset = Math.max(0, choices.length - rows)
-      const ph = rows * 44 + 14,
+      const ph = rows * skillHeight + 14,
         pw = submenuWidth
       const x = opensRight ? mainX + mainWidth + 4 : mainX - submenuWidth - 4,
         y = Math.max(top + 8, Math.min(bottom - ph - 8, m.anchor.y - 35))
@@ -550,23 +580,40 @@ export class BattleHud {
       this.menuSurface(x, y, pw, ph)
       this.skillBounds = new Phaser.Geom.Rectangle(x, y, pw, ph)
       choices.slice(offset, offset + rows).forEach((c, i) => {
-        const suffix = c.enabled
-          ? `计谋值 ${c.def.mp}`
-          : c.reason
+        const { def, restrictions } = c
+        const reason = !c.enabled
+          ? c.reason
             ? reasonText(c.reason)
             : '无合适目标'
-        this.button(
-          x + 7,
-          y + 7 + i * 44,
-          pw - 14,
-          `${c.def.name}  ·  ${suffix}`,
-          'skill',
-          c.enabled,
-          c.def.id,
-          44,
-          'paper',
-          this.size.height < 550 ? 14 : undefined
+          : restrictions.blockedWeather
+            ? `${WEATHER_LABEL[restrictions.blockedWeather]}天不可施放`
+            : restrictions.blockedTerrain
+              ? `身处${TERRAIN_LABEL[restrictions.blockedTerrain]}，须先移动`
+              : ''
+        const terrain = restrictions.terrains
+        const conditions =
+          def.target === 'self'
+            ? '无需指定目标'
+            : [
+                terrain.length === Object.keys(TERRAIN_LABEL).length
+                  ? '不限目标地形'
+                  : '目标在' + terrain.map((t) => TERRAIN_LABEL[t]).join('、'),
+                ...restrictions.excluded.map((t) => '排除' + TROOP_LABEL[t]),
+              ].join(' · ')
+        const cy = y + 7 + i * skillHeight
+        this.button(x + 7, cy, pw - 14, '', 'skill', c.enabled, def.id, skillHeight, 'paper')
+        this.text(
+          x + pw / 2,
+          cy + 14,
+          def.name + ' · 计谋值 ' + def.mp + (reason ? ' · ' + reason : ''),
+          14,
+          reason ? RED : GREEN,
+          DISPLAY_FONT
         )
+          .setOrigin(0.5)
+          .setScale(reason.length > 9 ? 0.84 : 1)
+        this.text(x + pw / 2, cy + 35, skillEffect(def), 13).setOrigin(0.5)
+        this.text(x + pw / 2, cy + 55, conditions, 12, '#705b3c').setOrigin(0.5)
       })
       if (!choices.length) this.text(x + 18, y + 25, '尚无可用计谋', 14)
       return
@@ -632,6 +679,7 @@ export class BattleHud {
         weather: [520, 268],
         settings: [466, 268],
         retreat: [416, 228],
+        endDay: [416, 228],
       } as const
     )[m.modal!]
     const outerWidth = Math.min(preferredWidth, w - 32),
@@ -660,6 +708,7 @@ export class BattleHud {
       weather: '天气详情',
       settings: '军令与演出',
       retreat: '全军撤退',
+      endDay: '结束当日',
     }[m.modal!]
     const heading = this.scene.add.graphics()
     heading.lineStyle(1, GOLD, 0.65)
@@ -684,7 +733,27 @@ export class BattleHud {
     back.on('pointerover', (p: Phaser.Input.Pointer) => tip.setVisible(!p.wasTouch))
     back.on('pointerout', () => tip.setVisible(false))
     const b = m.battle
-    if (m.modal === 'retreat') {
+    if (m.modal === 'endDay') {
+      this.text(
+        x + 24,
+        y + 85,
+        `尚有 ${m.ready} 名武将可以行动，结束当日？`,
+        compact ? 15 : 18,
+        INK
+      )
+      this.button(x + 18, y + ph - 61, 154, '继续行动', 'close', true, undefined, 44)
+      this.button(
+        x + pw - 172,
+        y + ph - 61,
+        154,
+        '结束当日',
+        'confirmEndDay',
+        true,
+        undefined,
+        44,
+        'primary'
+      )
+    } else if (m.modal === 'retreat') {
       this.text(x + 24, y + 85, '撤退将判定此战失败，是否收兵？', compact ? 15 : 18, INK)
       this.button(
         x + pw / 2 - 110,
@@ -830,9 +899,18 @@ export class BattleHud {
   }
   private overview(m: HudModel, x: number, y: number, width: number, height: number) {
     const b = m.battle
+    const attack = b.mode === 'attack'
+    const objective = attack ? '入城或击溃敌主将' : '守城或击溃敌主将'
+    this.text(
+      x + 168,
+      y + 30,
+      `${objective} · ${MAX_DAYS}日限 · 断粮败`,
+      this.compact ? 13 : 15,
+      GREEN
+    ).setOrigin(0, 0.5)
     const map = m.game.battleMaps[b.mapId]!
     const bodyX = x + 16
-    const size = Math.min(214, height - 165, Math.floor(width * 0.32))
+    const size = Math.max(120, Math.min(214, height - 165, Math.floor(width * 0.32)))
     const mapX = bodyX,
       mapY = y + 62
     const listX = mapX + size + 16
@@ -928,7 +1006,9 @@ export class BattleHud {
     const units = Object.values(b.units).filter((u) => u.side === m.rosterSide)
     const rows = units.map((u) => {
       const name = m.game.officers[u.officerId]?.name ?? String(u.officerId)
-      const values = [name, String(u.troops), `${u.mp}/${u.maxMp}`]
+      const role =
+        u.officerId === b.attackerCommanderId || u.officerId === b.defenderCommanderId ? '◆' : ''
+      const values = [role + name, String(u.troops), `${u.mp}/${u.maxMp}`]
       const fields: (Phaser.GameObjects.Text | Phaser.GameObjects.Image)[] = values.map(
         (value, i) => this.text(columns[i]!, 0, value, 15, INK).setOrigin(i === 0 ? 0 : 0.5, 0.5)
       )
@@ -1050,9 +1130,10 @@ export class BattleHud {
 /** 技能的视觉族只影响特效，不涉及命中与效果计算。 */
 export function skillVisual(id: number): 'fire' | 'water' | 'heal' | 'seal' | 'wind' {
   const d = SKILL_DEFS[id]!
+  if (d.status === 'confused') return 'seal'
   if (d.target === 'ally') return 'heal'
   if (d.name.includes('火')) return 'fire'
-  if (d.name.includes('水') || d.name.includes('雨')) return 'water'
+  if (d.name.includes('水') || d.name.includes('海')) return 'water'
   if (d.status) return 'seal'
   return 'wind'
 }

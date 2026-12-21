@@ -31,7 +31,7 @@ export type { FeedbackContext } from './feedback'
 export type { GameConfig } from './shared/config'
 export { DEFAULT_CONFIG } from './shared/config'
 export { MAX_BATTLE_UNITS } from './military/battle'
-export { GRID_SIZE } from './military/battle-map'
+export { GRID_SIZE, MAX_DAYS } from './military/battle-map'
 export type { BattleStepEvent, BattleDayEvent } from './shared/outcome'
 
 import { SKILL_DEFS as skills } from './military/battle-skill'

@@ -10,9 +10,10 @@ import {
 } from 'react'
 import { ChevronLeft, ChevronRight, Coins, Wheat } from 'lucide-react'
 import { useCurrentGame, useGameInstance, useGameLifecycle } from '../game-context'
+import { cityChanges } from '../feedback/situation'
 import { useFeedback } from '../feedback/provider'
 import { type Action, type CityId } from '../../core'
-import { COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
+import { STATUS_LABEL, COMMAND_GROUP_LABEL, COMMAND_LABEL } from '../labels'
 import { officerPortrait, SHANHE_ART } from '../assets/registry'
 import { reasonText } from '../feedback/messages'
 import { PauseDialogs } from '../pause-dialogs'
@@ -38,7 +39,9 @@ import {
 } from './command-draft'
 import { CommandForm, CityDetails } from './command-form'
 import { gameSafeArea } from '../phaser-viewport'
-import { canSaveGame } from '../../saves'
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog'
+import { Button } from '../components/ui/button'
+import { canSaveGame, reportsFor } from '../../saves'
 import { SaveDialog } from '../save-dialog'
 import '../components/ui/game-button.css'
 import './shanhe-world.css'
@@ -54,8 +57,15 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const sdk = useGameInstance()
   const { endGame } = useGameLifecycle()
   const { canDispatch, query } = sdk
+  const latestReport = reportsFor(sdk)[0]
+  const [seenReport, setSeenReport] = useState(latestReport)
+  function showReports() {
+    cancel()
+    setSeenReport(latestReport)
+    setSessionDialog('reports')
+  }
   const [monthMenu, setMonthMenu] = useState(false)
-  const [sessionDialog, setSessionDialog] = useState<'save' | null>(null)
+  const [sessionDialog, setSessionDialog] = useState<'save' | 'reports' | 'cities' | null>(null)
   const saveReady = canSaveGame(game, feedback.length > 0)
   const host = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
@@ -81,6 +91,20 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const city = selectedCityId === null ? null : (game.cities[selectedCityId] ?? null)
   const mine = city?.lordId === game.playerLordId
   const awaitingTarget = isAwaitingTargetCity(draft)
+  const expedition =
+    draft.kind === 'collect' && draft.command === 'campaign' && draft.awaiting === 'target-city'
+      ? draft
+      : null
+  function reselect() {
+    if (!expedition) return
+    const { targetCityId: _id, ...next } = expedition
+    setDraft(next)
+  }
+  const confirmation = expedition ? draftToAction(expedition) : null
+  const summary =
+    expedition && city
+      ? `${expedition.officerIds!.length} 将 · ${query.campaignPlan(city.id, expedition.officerIds!).troops} 兵 · ${expedition.provisions} 粮`
+      : ''
   const targetSpeakerId =
     draft.kind === 'collect' && draft.command !== 'scout'
       ? (draft.officerId ?? draft.officerIds?.[0] ?? game.playerLordId)
@@ -146,13 +170,13 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     }
   }
   function select(id: CityId, point: MenuPoint) {
-    if (!active || sessionDialog) return
+    if (!active || (sessionDialog && sessionDialog !== 'cities') || confirmation) return
     setScoutedCityId(null)
     if (awaitingTarget) {
       if (!targets?.includes(id)) return
       const next = advanceDraft(draft, { slot: 'target-city', targetCityId: id })
       const action = draftToAction(next)
-      if (action) fire(action)
+      if (action && action.type !== 'campaign') fire(action)
       else setDraft(next)
       return
     }
@@ -192,10 +216,29 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   useLayoutEffect(() => {
     map.current?.setActive(active)
   }, [active])
+  const head = feedback[0]?.payload
+  useLayoutEffect(() => {
+    if (
+      !active ||
+      head?.kind !== 'issued' ||
+      head.action.type !== 'campaign' ||
+      selectedCityId === null
+    )
+      return
+    return map.current?.march(selectedCityId, head.action.targetCityId)
+  }, [head, active, selectedCityId])
+  // 等战报收起再升旗。初次进入和读档沿用当前归属。
+  const lastFlags = useRef(game)
+  useLayoutEffect(() => {
+    if (!active || head || lastFlags.current === game) return
+    const changes = cityChanges(lastFlags.current, game)
+    lastFlags.current = game
+    if (changes.length) map.current?.changeFlags(changes)
+  }, [active, head, game])
   useEffect(() => {
     if (!active) return
     function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || document.querySelector('[role=dialog][data-state=open]')) return
       latest.current.dismissAll()
     }
     window.addEventListener('keydown', escape)
@@ -257,6 +300,17 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           </time>
         )}
         <div className="shanhe-month-actions">
+          {latestReport &&
+            latestReport !== seenReport &&
+            !monthMenu &&
+            !menuOpen &&
+            !details &&
+            draft.kind === 'idle' &&
+            !feedback.length && (
+              <button className="monthly-seal" onClick={showReports}>
+                军报
+              </button>
+            )}
           {monthMenu && (
             <div
               id="shanhe-month-menu"
@@ -264,6 +318,9 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               role="group"
               aria-label="月末选项"
             >
+              <button className="shanhe-month-option" onClick={showReports}>
+                军报
+              </button>
               <button
                 className="shanhe-month-option"
                 disabled={!saveReady || sessionDialog !== null}
@@ -339,7 +396,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             <span>
               <strong>{game.officers[targetSpeakerId]?.name}</strong> ·{' '}
               {draft.kind === 'collect' && draft.command === 'campaign'
-                ? '选择目标'
+                ? `${targets?.length ? '选择目标' : '无相邻目标'} · ${summary}`
                 : `${draft.kind === 'collect' ? COMMAND_LABEL[draft.command] : ''}：选择目标城`}
             </span>
           </div>
@@ -376,6 +433,9 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
               >
                 <div className="shanhe-menu-heading">
                   <strong>{city.name}</strong>
+                  {mine && city.status !== 'normal' && (
+                    <b className="text-sm text-[#992f22]">{STATUS_LABEL[city.status]}</b>
+                  )}
                 </div>
                 {mine ? (
                   <>
@@ -465,7 +525,14 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             </>
           )}
           {details && city && mine && (
-            <FloatingPaper title={`${city.name} · 城务卷宗`} style={formStyle}>
+            <FloatingPaper
+              title={`${city.name} · 城务卷宗`}
+              style={formStyle}
+              onBack={() => {
+                setDetails(false)
+                setMenuOpen(true)
+              }}
+            >
               <CityDetails key={city.id} cityId={city.id} />
             </FloatingPaper>
           )}
@@ -508,6 +575,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           {scoutedCityId !== null && (
             <FloatingPaper
               title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
+              onBack={cancel}
               style={formStyle}
             >
               <CityDetails key={scoutedCityId} cityId={scoutedCityId} />
@@ -528,12 +596,141 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             <div>
               <small>主公</small>
               <strong>{game.officers[game.playerLordId]?.name ?? '势力已灭亡'}</strong>
-              <span>治下 {query.playerCities().length} 城</span>
+              <span>治下 {query.playerCities().length} 城 ›</span>
             </div>
+            {!awaitingTarget && (
+              <button
+                aria-label="巡视城池"
+                className="inspect-cities"
+                onClick={() => {
+                  cancel()
+                  setSessionDialog('cities')
+                }}
+              />
+            )}
           </div>
         </div>
       </section>
       {active && <PauseDialogs />}
+      {active && sessionDialog === 'cities' && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSessionDialog(null)
+          }}
+        >
+          <DialogContent
+            className="shanhe-council"
+            overlayClassName="shanhe-council-overlay"
+            aria-describedby={undefined}
+          >
+            <DialogTitle>巡视城池</DialogTitle>
+            <div className="shanhe-council-list">
+              {query.playerCities().map((c) => {
+                const count = query.defendingOfficers(c.id).length
+                const harvest = query.income('agriculture', c.agriculture),
+                  tax = query.income('commerce', c.commerce)
+                return (
+                  <button
+                    key={c.id}
+                    className="patrol-city"
+                    onClick={() => {
+                      const point = map.current?.locate(c.id)
+                      setSessionDialog(null)
+                      if (point) select(c.id, point)
+                    }}
+                  >
+                    <strong>{c.name}</strong>
+                    <b className="text-[#953d2b]">
+                      {c.status !== 'normal' ? STATUS_LABEL[c.status] : ''}
+                    </b>
+                    <span className={count ? 'text-[#265649]' : 'opacity-60'}>
+                      {count ? count + ' 将空闲' : '无空闲'}
+                    </span>
+                    <span>
+                      {tax.month}月收税 {tax.amount}
+                    </span>
+                    <span>
+                      {harvest.month}月收粮 {harvest.amount}
+                    </span>
+                    ›
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex justify-between items-center text-xs text-[#705b3c]">
+              按当前开发度预计
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSessionDialog(null)
+                  map.current?.overview()
+                }}
+              >
+                全图
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {active && sessionDialog === 'reports' && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSessionDialog(null)
+          }}
+        >
+          <DialogContent
+            className="shanhe-council"
+            overlayClassName="shanhe-council-overlay"
+            aria-describedby={undefined}
+          >
+            <DialogTitle>军报</DialogTitle>
+            <div className="min-h-0 overflow-y-auto text-sm">
+              {reportsFor(sdk).length === 0
+                ? '暂无军情。'
+                : reportsFor(sdk).map((entry, i) => (
+                    <p
+                      key={i}
+                      data-quarter={entry.split('\n')[0]?.endsWith(' · 季度战果') || undefined}
+                      className="whitespace-pre-line py-3 border-b border-[#ad905b66] leading-relaxed first-line:font-bold first-line:text-[#354f43]"
+                    >
+                      {entry}
+                    </p>
+                  ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {active && confirmation?.type === 'campaign' && expedition && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) reselect()
+          }}
+        >
+          <DialogContent
+            className="shanhe-council"
+            overlayClassName="shanhe-council-overlay"
+            aria-describedby={undefined}
+            showClose={false}
+          >
+            <DialogTitle>
+              {city?.name} → {game.cities[confirmation.targetCityId]?.name}
+            </DialogTitle>
+            <p>
+              主将 {game.officers[targetSpeakerId]?.name} · {summary}
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={reselect}>
+                重选目标
+              </Button>
+              <Button onClick={() => fire(confirmation)}>确认出征</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {active && sessionDialog === 'save' && (
         <SaveDialog
           mode="save"

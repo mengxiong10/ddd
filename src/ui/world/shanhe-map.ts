@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
 import type { City, CityId, GameState } from '../../core'
+import { STATUS_LABEL } from '../labels'
 import type { MenuPoint } from './city-menu-layout'
-import { SHANHE_ART, decodedWorldImage } from '../assets/registry'
+import { BATTLE_ART, SHANHE_ART, decodedWorldImage } from '../assets/registry'
 import cityFrames from '../assets/city-frames.json'
 import { canvasScale, canvasSize, syncCanvasSize } from '../phaser-viewport'
 import { clampMapZoom, mapCoverScale, wheelZoomFactor } from '../map-zoom'
@@ -16,7 +17,12 @@ import {
 
 export interface ShanheMapModel {
   readonly game: {
-    readonly cities: Readonly<Record<CityId, Pick<City, 'id' | 'name' | 'x' | 'y' | 'lordId'>>>
+    readonly cities: Readonly<
+      Record<
+        CityId,
+        Pick<City, 'id' | 'name' | 'x' | 'y' | 'lordId'> & Partial<Pick<City, 'status'>>
+      >
+    >
     readonly officers: Readonly<Record<number, { readonly name: string }>>
     readonly adjacency: GameState['adjacency']
     readonly playerLordId: number
@@ -25,6 +31,7 @@ export interface ShanheMapModel {
   readonly targetCityIds: readonly CityId[] | null
 }
 
+type FlagChange = { id: CityId; text: string; delta: number }
 export interface MapCallbacks {
   select(cityId: CityId, anchor: MenuPoint): void
   dismiss(): void
@@ -52,6 +59,7 @@ function sameDrawing(a: ShanheMapModel, b: ShanheMapModel): boolean {
       city.x === next.x &&
       city.y === next.y &&
       city.lordId === next.lordId &&
+      (city.status ?? 'normal') === (next.status ?? 'normal') &&
       (city.lordId === null ||
         a.game.officers[city.lordId]?.name === b.game.officers[city.lordId]?.name) &&
       sameIds(a.game.adjacency[city.id] ?? [], b.game.adjacency[city.id] ?? [])
@@ -101,6 +109,14 @@ export function createShanheMap(
     waiting.clear()
   }
 
+  const vector = (point: MenuPoint) => new Phaser.Math.Vector2(point.x, point.y)
+  const roadCurve = (road: ReturnType<typeof roadsForMap>[number]) =>
+    new Phaser.Curves.CubicBezier(
+      vector(road.start),
+      vector(road.control1),
+      vector(road.control2),
+      vector(road.end)
+    )
   class ShanheScene extends Phaser.Scene {
     private roads!: Phaser.GameObjects.Graphics
     private cities!: Phaser.GameObjects.Container
@@ -110,6 +126,119 @@ export function createShanheMap(
     private lastPinch = 0
     private selectionPulse: Phaser.Tweens.Tween | null = null
 
+    private effects = new Set<() => void>()
+    private clearEffects() {
+      for (const stop of this.effects) stop()
+    }
+    private animate(duration: number, frame: (t: number) => void, cleanup: () => void) {
+      const clock = { t: 0 }
+      const stop = () => {
+        if (!this.effects.delete(stop)) return
+        this.tweens.killTweensOf(clock)
+        cleanup()
+      }
+      this.effects.add(stop)
+      this.tweens.add({
+        targets: clock,
+        t: 1,
+        duration,
+        onUpdate: () => frame(clock.t),
+        onComplete: stop,
+      })
+      frame(0)
+      return stop
+    }
+    march(from: CityId, to: CityId) {
+      const road = roadsForMap(model.game.cities, model.game.adjacency).find(
+        (r) => r.from === Math.min(from, to) && r.to === Math.max(from, to)
+      )
+      if (!road || !this.textures.exists('column')) return
+      const path = roadCurve(road)
+      const left =
+        position(model.game.cities[from]!.x, model.game.cities[from]!.y).x >
+        position(model.game.cities[to]!.x, model.game.cities[to]!.y).x
+      const group = this.add.container(0, 0)
+      const riders = [1, 0, 0].map((frame, i) => {
+        const unit = this.add
+          .image(0, 0, 'column', frame)
+          .setDisplaySize(i ? 40 : 56, i ? 40 : 56)
+          .setFlipX(left)
+          .setOrigin(0.5, 0.9)
+        group.addAt(unit, 0)
+        return unit
+      })
+      const banner = this.add.graphics().lineStyle(2, 0x423321).lineBetween(0, 0, 0, -45)
+      banner.fillStyle(0x174e43).fillTriangle(0, -45, left ? 24 : -24, -42, 0, -30)
+      group.add(banner)
+      return this.animate(
+        1680,
+        (t) => {
+          riders.forEach((unit, i) => {
+            const progress = Phaser.Math.Clamp(t * 1.39 - i * 0.195, 0, 1)
+            const p = path.getPointAt(from === road.from ? progress : 1 - progress)
+            unit
+              .setAlpha(Math.min(1, progress * 9, (1 - progress) * 8))
+              .setPosition(p.x, p.y + (i === 1 ? 5 : 0) + Math.sin(progress * 32) * 2)
+          })
+          banner.setPosition(riders[0]!.x, riders[0]!.y - 5).setAlpha(riders[0]!.alpha)
+        },
+        () => group.destroy()
+      )
+    }
+    changeFlags(changes: FlagChange[]) {
+      const camera = this.cameras.main
+      const scale = 1 / (camera.zoom * this.scale.zoom)
+      let captioned = false
+      for (const { id, text } of [...changes].sort(
+        (a, b) => Math.abs(b.delta) - Math.abs(a.delta)
+      )) {
+        const node = this.cities.getByName('city-' + id) as Phaser.GameObjects.Container | null
+        if (!node) continue
+        const flag = node.getByName('standard') as Phaser.GameObjects.Container | null
+        const own = model.game.cities[id]!.lordId === model.game.playerLordId
+        const ring = this.add.ellipse(0, 12, 88, 48).setStrokeStyle(5, own ? 0x245d53 : 0x99452f)
+        node.addAt(ring, 0)
+        let caption: Phaser.GameObjects.Text | undefined
+        if (!captioned && camera.worldView.contains(node.x, node.y)) {
+          captioned = true
+          const y = node.y + (node.y - camera.worldView.top < 80 * scale ? 50 : -60) * scale
+          caption = this.add
+            .text(node.x, y, text, {
+              fontSize: '14px',
+              fontFamily: 'serif',
+              resolution: 2,
+              backgroundColor: own ? '#245d53' : '#893926',
+              color: '#fff3d2',
+              padding: { x: 9, y: 5 },
+            })
+            .setOrigin(0.5)
+            .setScale(scale)
+          const margin = (caption.width / 2 + 10) * scale
+          caption.x = Phaser.Math.Clamp(
+            node.x,
+            camera.worldView.left + margin,
+            camera.worldView.right - margin
+          )
+        }
+        this.animate(
+          1800,
+          (t) => {
+            const lift = Phaser.Math.Easing.Cubic.Out(Math.min(1, t * 2))
+            flag
+              ?.setY(27 * (1 - lift))
+              .setAlpha(lift)
+              .setScale(1 + Math.sin(t * Math.PI) * 0.6)
+            caption?.setAlpha(Math.min(1, t * 8, (1 - t) * 6))
+            ring.setScale(1 + t).setAlpha(1 - t)
+          },
+          () => {
+            flag?.setY(0).setAlpha(1).setScale(1)
+            caption?.destroy()
+            ring.destroy()
+          }
+        )
+      }
+    }
     preload() {
       for (const [key, url] of [
         ['shanhe-map', SHANHE_ART.landscape],
@@ -119,7 +248,8 @@ export function createShanheMap(
         if (image) this.textures.addImage(key, image)
         else this.load.image(key, url)
       }
-      this.load.on('loaderror', () => {
+      this.load.on('loaderror', (file: Phaser.Loader.File) => {
+        if (file.key === 'column') return
         failed = true
         complete(false)
         callbacks.error()
@@ -133,6 +263,9 @@ export function createShanheMap(
       this.add.image(0, 0, 'shanhe-map').setOrigin(0).setDisplaySize(WIDTH, HEIGHT)
       this.roads = this.add.graphics()
       this.cities = this.add.container(0, 0)
+      // 行军图集按需复用战场素材，地图首帧不等它。
+      this.load.spritesheet('column', BATTLE_ART.units, { frameWidth: 256, frameHeight: 256 })
+      this.load.start()
       this.input.addPointer(1)
       this.input.enabled = active
       this.input.mouse?.disableContextMenu()
@@ -140,6 +273,7 @@ export function createShanheMap(
       this.scale.on('resize', this.resize, this)
       this.events.once('shutdown', () => this.scale.off('resize', this.resize, this))
       this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        this.clearEffects()
         this.down = { x: pointer.x, y: pointer.y }
         this.dragging = false
         this.pinching = this.input.pointer1.isDown && this.input.pointer2.isDown
@@ -169,11 +303,10 @@ export function createShanheMap(
       this.resetView(true)
     }
 
-    resetView(overview = false) {
+    resetView(overview = false, cityId = model.selectedCityId) {
       const camera = this.cameras.main
       const cover = mapCoverScale(this.scale.width, this.scale.height, WIDTH, HEIGHT)
-      const selected =
-        model.selectedCityId === null ? null : model.game.cities[model.selectedCityId]
+      const selected = cityId === null ? null : model.game.cities[cityId]
       const focus = selected ? position(selected.x, selected.y) : { x: WIDTH / 2, y: HEIGHT / 2 }
       camera.setBounds(0, 0, WIDTH, HEIGHT)
       camera.setZoom(overview ? cover : cover * (canvasSize(this).width < 1000 ? 2 : 1.8))
@@ -275,6 +408,7 @@ export function createShanheMap(
     paint() {
       if (!ready) return
       dirty = false
+      this.clearEffects()
       this.selectionPulse?.remove()
       this.selectionPulse = null
       this.roads.clear()
@@ -282,15 +416,22 @@ export function createShanheMap(
       const compact = this.compactOverview()
       // 参考舆图的细墨点线；仍使用同一邻接与避让曲线，始终画在城池之下。
       for (const road of roadsForMap(model.game.cities, model.game.adjacency)) {
-        const vector = (point: MenuPoint) => new Phaser.Math.Vector2(point.x, point.y)
-        const points = new Phaser.Curves.CubicBezier(
-          vector(road.start),
-          vector(road.control1),
-          vector(road.control2),
-          vector(road.end)
-        ).getDistancePoints(7)
-        this.roads.fillStyle(0x766449, 0.72)
-        for (const point of points) this.roads.fillCircle(point.x, point.y, 1.65)
+        const points = roadCurve(road).getDistancePoints(7)
+        const neighbor =
+          road.from === model.selectedCityId
+            ? road.to
+            : road.to === model.selectedCityId
+              ? road.from
+              : null
+        const activeRoute =
+          neighbor !== null && (!model.targetCityIds || model.targetCityIds.includes(neighbor))
+        if (activeRoute) {
+          this.roads.lineStyle(8, 0xffefbd, 0.85).strokePoints(points)
+          this.roads.lineStyle(4, 0x833722, 0.97).strokePoints(points)
+        } else {
+          this.roads.fillStyle(0x71583c, model.targetCityIds ? 0.32 : 0.76)
+          for (const point of points) this.roads.fillCircle(point.x, point.y, compact ? 2.25 : 1.65)
+        }
       }
       for (const city of Object.values(model.game.cities).sort((a, b) => a.id - b.id)) {
         const p = position(city.x, city.y)
@@ -341,8 +482,9 @@ export function createShanheMap(
           flag.lineStyle(1.5, 0x413b2d).lineBetween(0, -22, 0, -51)
           flag.fillStyle(colors.ink).fillPoints(outline, true)
           flag.lineStyle(0.8, 0x413b2d, 0.9).strokePoints(outline, true)
-          node.add(flag)
-          node.add(
+          const standard = this.add.container(0, 0, [flag]).setName('standard')
+          node.add(standard)
+          standard.add(
             this.add
               .text((flagWidth - 1) / 2, -40, surname, {
                 fontFamily: '"Noto Serif SC", "Songti SC", serif',
@@ -355,9 +497,41 @@ export function createShanheMap(
               .setName('lord-surname')
           )
         }
-        const showName =
-          !compact || city.id === model.selectedCityId || model.targetCityIds?.includes(city.id)
-        if (showName) {
+        const hazard =
+          mine && city.status && city.status !== 'normal' ? STATUS_LABEL[city.status] : null
+        if (hazard) {
+          node.add(
+            this.add
+              .text(-28, -34, '!', {
+                fontSize: '30px',
+                fontStyle: 'bold',
+                backgroundColor: '#933324',
+                color: '#fff4cd',
+                padding: { x: 6 },
+                resolution: 2,
+              })
+              .setOrigin(0.5)
+          )
+        }
+        const showName = !compact || mine || highlighted
+        if (compact && showName) {
+          const scale = this.cameras.main.zoom * this.scale.zoom * CITY_SCALE
+          node.add(
+            this.add
+              .text(0, 32 + 6 / scale, city.name, {
+                fontSize: '32px',
+                fontStyle: 'bold',
+                fontFamily: 'serif',
+                color: hazard ? '#922916' : colors.label,
+                stroke: '#fff0cb',
+                strokeThickness: 6,
+                resolution: 2,
+              })
+              .setOrigin(0.5)
+              .setScale(11 / (32 * scale))
+          )
+        }
+        if (showName && !compact) {
           const labelWidth = city.name.length * 15 + 20
           const selectedName = city.id === model.selectedCityId
           if (!empty) {
@@ -438,11 +612,20 @@ export function createShanheMap(
   return {
     update(next: ShanheMapModel) {
       if (model === next) return
+      const targetStart = next.targetCityIds && !model.targetCityIds
       const redraw = !sameDrawing(model, next)
       model = next
       if (!redraw) return
       dirty = true
-      if (ready && active) scene.paint()
+      if (ready && active) {
+        if (
+          targetStart &&
+          scene.cameras.main.zoom <=
+            mapCoverScale(scene.scale.width, scene.scale.height, WIDTH, HEIGHT) * 1.15
+        )
+          scene.resetView()
+        else scene.paint()
+      }
     },
     /** 等最新模型完整绘制后才允许切页；预热时只绘一帧，随后休眠。 */
     prepare(next: ShanheMapModel): Promise<boolean> {
@@ -474,6 +657,25 @@ export function createShanheMap(
         game.loop.wake()
       } else {
         game.loop.sleep()
+      }
+    },
+    march(from: CityId, to: CityId) {
+      if (ready && active && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return scene.march(from, to)
+    },
+    changeFlags(changes: FlagChange[]) {
+      if (ready && active && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        scene.changeFlags(changes)
+    },
+    locate(id: CityId) {
+      if (!ready) return
+      scene.resetView(false, id)
+      const city = model.game.cities[id]!
+      const p = position(city.x, city.y)
+      const camera = scene.cameras.main
+      return {
+        x: (p.x - camera.worldView.x) * camera.zoom * scene.scale.zoom,
+        y: (p.y - camera.worldView.y) * camera.zoom * scene.scale.zoom,
       }
     },
     resetView() {

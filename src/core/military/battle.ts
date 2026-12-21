@@ -8,7 +8,7 @@ import {
   type WithEvents,
 } from '../shared/outcome'
 import type { Position } from '../shared/position'
-import { effectiveOfficer, governorOf, defendingOfficers } from '../world/queries'
+import { effectiveOfficer, governorOf, defendingOfficers, isCaptive } from '../world/queries'
 import type { BattleMap } from './battle-map'
 import { MAX_DAYS, attackDirection, attackerSpawns, defenderSpawns } from './battle-map'
 import { dailyFoodCost } from './battle-combat'
@@ -315,5 +315,66 @@ export function concludeBattle(state: GameState): WithEvents<GameState> {
   return {
     ...resolved,
     events: resolved.events.filter((event) => event.kind !== 'campaign-result'),
+  }
+}
+
+export function campaignPlan(
+  state: GameState,
+  cityId: CityId,
+  ids: readonly OfficerId[],
+  food?: number
+) {
+  const available = defendingOfficers(state, cityId)
+  const guards = available.filter((o) => !ids.includes(o.id))
+  const guardTroops = guards.reduce((sum, o) => sum + o.troops, 0)
+  const troops = available.reduce((sum, o) => sum + o.troops, 0) - guardTroops
+  const daily = dailyFoodCost(troops)
+  const stock = state.cities[cityId]!.food
+  const ration = (days: number) => Math.min(stock, Math.max(1, daily * days))
+  const recommended = ration(MAX_DAYS)
+  const carried = food ?? recommended
+  return {
+    troops,
+    remaining: guards.length,
+    guardTroops,
+    daily,
+    recommended,
+    left: stock - carried,
+    days: daily ? Math.floor(carried / daily) : null,
+    presets: [10, 20, MAX_DAYS].map((days) => ({ days, food: ration(days) })),
+    limit: MAX_BATTLE_UNITS,
+  }
+}
+
+/** 只在胜负确定后，按同一个不可变快照试算战后去向。不提交新 RNG 或执行后续月份。 */
+export function battleReport(state: GameState) {
+  const b = state.activeBattle
+  if (!b?.outcome) return null
+  const after = concludeBattle(state).state
+  const units = Object.values(b.units)
+  const loss = (side: BattleSide) =>
+    units
+      .filter((u) => u.side === side)
+      .reduce((sum, u) => sum + Math.max(0, state.officers[u.officerId]!.troops - u.troops), 0)
+  const losingSide = b.outcome === 'playerWin' ? 'opponent' : 'player'
+  const losers = units
+    .filter((u) => u.side === losingSide)
+    .map(
+      ({ officerId: id }) =>
+        ({
+          id,
+          cityId: after.officers[id]?.cityId,
+          fate: !after.officers[id] ? 'dead' : isCaptive(after, id) ? 'captive' : 'escaped',
+        }) as const
+    )
+  return {
+    playerLoss: loss('player'),
+    opponentLoss: loss('opponent'),
+    lostAfter: losers.reduce(
+      (sum, o) => sum + (o.fate === 'escaped' ? 0 : b.units[o.id]!.troops),
+      0
+    ),
+    losers,
+    owner: after.cities[b.targetCityId]!.lordId,
   }
 }

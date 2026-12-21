@@ -14,6 +14,7 @@ type SingleProps = Common & { readonly mode: 'single'; readonly onSelect: (id: O
 type MultiProps = Common & {
   readonly mode: 'multi'
   readonly selectedIds: readonly OfficerId[]
+  readonly onLead: (id: OfficerId) => void
   readonly onToggle: (id: OfficerId) => void
 }
 type OfficerTableProps = SingleProps | MultiProps | (Common & { readonly mode: 'readonly' })
@@ -23,23 +24,19 @@ export function OfficerTable(props: OfficerTableProps) {
   const { query } = useGameInstance()
   const { game, officers } = props
   const local =
-    props.mode === 'single' &&
-    officers.every((o) => o.cityId === officers[0]?.cityId && o.lordId === officers[0]?.lordId)
+    props.mode === 'multi' ||
+    (props.mode === 'single' &&
+      officers.every((o) => o.cityId === officers[0]?.cityId && o.lordId === game.playerLordId))
   if (!officers.length) return <p className="shanhe-empty">{props.emptyText ?? '暂无可选武将。'}</p>
   return (
     <div className="shanhe-roster" tabIndex={0} aria-label="武将名册">
-      {local && (
-        <p className="shanhe-roster-summary">
-          {game.cities[officers[0]!.cityId!]?.name ?? '在野'} ·{' '}
-          {game.officers[officers[0]!.lordId!]?.name ?? '在野'}麾下 · {officers.length} 名武将
-        </p>
-      )}
       <table
         className={`shanhe-officer-table${props.mode === 'multi' ? ' is-multi' : ''}${local ? ' is-local' : ''}`}
         aria-label="武将名册"
       >
         <colgroup>
           <col className="officer-name-col" />
+          {props.mode === 'multi' && <col style={{ width: 62 }} />}
           {!local && (
             <>
               <col className="officer-place-col" />
@@ -58,6 +55,7 @@ export function OfficerTable(props: OfficerTableProps) {
           <tr>
             {[
               '武将',
+              ...(props.mode === 'multi' ? ['主将'] : []),
               ...(!local ? ['归属', '城市'] : []),
               '武',
               '智',
@@ -124,6 +122,24 @@ export function OfficerTable(props: OfficerTableProps) {
                     <span className="shanhe-officer-name">{name}</span>
                   )}
                 </th>
+                {props.mode === 'multi' && (
+                  <td className="command-rank">
+                    {selected &&
+                      (props.selectedIds[0] === o.id ? (
+                        <strong>主将</strong>
+                      ) : (
+                        <button
+                          aria-label={`改任${o.name}为主将`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            props.onLead(o.id)
+                          }}
+                        >
+                          改任
+                        </button>
+                      ))}
+                  </td>
+                )}
                 {!local && (
                   <>
                     <td>{o.lordId === null ? '在野' : (game.officers[o.lordId]?.name ?? '—')}</td>

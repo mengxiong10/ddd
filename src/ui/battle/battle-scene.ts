@@ -88,6 +88,7 @@ export function createBattleScene(
     private modalBack: BattleModal = null
     private rosterSide: 'player' | 'opponent' = 'player'
     private detailId: OfficerId | null = null
+    private reportPage = 0
     private resuming = false
     private skillPage = 0
     private busy = false
@@ -390,8 +391,11 @@ export function createBattleScene(
       const path = sdk.query.movementPath(this.battle, id, to)
       this.busy = true
       this.skip = false
+      this.markers.removeAll(true)
+      this.mapMarks = []
+      this.route.clear()
       this.renderHud()
-      await this.walk(id, path, false)
+      await this.walk(id, path, !this.reducedMotion.matches)
       if (disposed) return
       this.preview = to
       this.draft = { kind: 'unit', officerId: id, moveTo: to }
@@ -420,6 +424,11 @@ export function createBattleScene(
       }
       if (this.busy) return
       if (this.battle.outcome) {
+        if (c === 'reportPage' && value !== undefined) {
+          this.reportPage = value
+          this.renderHud()
+          return
+        }
         if (c === 'resume' && !this.resuming) {
           this.resuming = true
           const result = dispatch({ type: 'resumeMonth' })
@@ -492,7 +501,14 @@ export function createBattleScene(
           this.modalBack = this.modal
           this.modal = c
           break
-        case 'endDay': {
+        case 'endDay':
+          if (this.readyCount()) {
+            this.modal = 'endDay'
+            break
+          }
+          void this.execute({ type: 'endDay' })
+          break
+        case 'confirmEndDay': {
           void this.execute({ type: 'endDay' })
           break
         }
@@ -510,6 +526,11 @@ export function createBattleScene(
           break
       }
       if (!this.busy) this.render()
+    }
+    private readyCount() {
+      return sdk.query
+        .aliveUnits(this.battle)
+        .filter((u) => selectableReason(sdk, this.battle, u.officerId).ok).length
     }
     private closeModal() {
       this.modal = this.modalBack
@@ -592,7 +613,7 @@ export function createBattleScene(
       const name = this.state.officers[actor.officerId]?.name ?? ''
       this.notice = ''
       this.render()
-      if (previewed) this.figures.get(actor.officerId)?.setPosition(...this.point(from))
+      if (previewed) await this.walk(actor.officerId, [from], false)
       else
         await this.walk(
           actor.officerId,
@@ -682,9 +703,12 @@ export function createBattleScene(
           const status = u.status === 'normal' ? '恢复正常' : BATTLE_STATUS_LABEL[u.status]
           this.float(u.pos, status, u.status === 'normal' ? '#526e79' : '#9e4938', 8)
           const figure = this.figures.get(u.officerId)
-          if (animate && u.status === 'dead' && figure)
-            animations.push(this.motion(figure, { alpha: 0, y: figure.y + 10 }, 360))
-          else if (animate && u.status === 'normal') animations.push(this.unitPulse(u.pos))
+          if (animate && u.status === 'dead' && figure) {
+            const flag = figure.getByName('unit-flag')
+            if (flag && !this.reducedMotion.matches)
+              animations.push(this.motion(flag, { angle: 80, y: 20 }, 300))
+            animations.push(this.motion(figure, { alpha: 0, y: figure.y + 10 }, 420))
+          } else if (animate && u.status === 'normal') animations.push(this.unitPulse(u.pos))
         }
         if (u.level > prior.level) {
           this.float(u.pos, `升至 ${u.level} 级`, '#8b662b', 30)
@@ -737,8 +761,21 @@ export function createBattleScene(
     private async walk(id: number, path: readonly Position[], animate: boolean) {
       const figure = this.figures.get(id)
       if (!figure || !path.length) return
+      const raft = figure.getByName('raft') as Phaser.GameObjects.Graphics
+      const shadow = figure.getByName('shadow') as Phaser.GameObjects.Ellipse
+      const updateRaft = (pos: Position) => {
+        const water =
+          sdk.query.terrainAt(this.state.battleMaps[this.battle.mapId]!, pos) === 'river'
+        raft.setVisible(water)
+        shadow.setVisible(!water)
+      }
+      const finish = () => {
+        const end = path[path.length - 1]!
+        figure.setPosition(...this.point(end))
+        updateRaft(end)
+      }
       if (!animate || this.skip) {
-        figure.setPosition(...this.point(path[path.length - 1]!))
+        finish()
         return
       }
       const image = figure.getByName('unit-sprite') as Phaser.GameObjects.Image
@@ -756,15 +793,16 @@ export function createBattleScene(
           if (disposed) return
           const p = center(path[i]!)
           if (this.skip) {
-            figure.setPosition(...this.point(path[path.length - 1]!))
+            finish()
             return
           }
           if (p.x !== figure.x) this.facings.set(id, p.x < figure.x)
           image.setFlipX(this.facings.get(id) ?? image.flipX)
           this.positionFlag(flag, image.flipX)
           await this.motion(figure, { x: p.x, y: p.y }, this.settings.fast ? 55 : 110)
+          if (!disposed) updateRaft(path[i]!)
         }
-        if (this.skip && !disposed) figure.setPosition(...this.point(path[path.length - 1]!))
+        if (this.skip && !disposed) finish()
       } finally {
         if (!bob.isDestroyed()) bob.stop()
         if (image.scene) image.setY(baseY)
@@ -807,6 +845,19 @@ export function createBattleScene(
         slash.destroy()
       }
       if (disposed || this.skip) return
+      const defender = [...this.figures.values()].find(
+        (f) => Math.abs(f.x - b.x) < 1 && Math.abs(f.y - b.y) < 1
+      )
+      if (defender && !this.reducedMotion.matches) {
+        const angle = Math.atan2(b.y - a.y, b.x - a.x)
+        await this.motion(
+          defender,
+          { x: b.x + Math.cos(angle) * 9, y: b.y + Math.sin(angle) * 9 },
+          70
+        )
+        await this.motion(defender, { x: b.x, y: b.y }, 100)
+        if (disposed || this.skip) return
+      }
       const ring = this.add.circle(b.x, b.y, 10).setStrokeStyle(3, RED, 0.8).setScale(effectScale)
       this.effects.add(ring)
       await this.motion(
@@ -836,6 +887,32 @@ export function createBattleScene(
         orb.destroy()
       }
       if (disposed || this.skip) return
+      if (!this.reducedMotion.matches) {
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * Math.PI) / 3
+          const rise = family === 'fire' || family === 'heal'
+          const spark = this.add.ellipse(
+            b.x + (rise ? i * 7 - 18 : 0),
+            b.y + 10,
+            family === 'water' ? 13 : 5,
+            family === 'fire' ? 15 : 6,
+            color,
+            0.95
+          )
+          this.effects.add(spark)
+          this.tweens.add({
+            targets: spark,
+            x: spark.x + (rise ? 0 : Math.cos(angle) * 36),
+            y:
+              spark.y +
+              (rise ? -30 - (i % 3) * 12 : Math.sin(angle) * (family === 'water' ? 14 : 36)),
+            alpha: 0,
+            duration: 380,
+            ease: 'Sine.easeOut',
+            onComplete: () => spark.destroy(),
+          })
+        }
+      }
       const ring = this.add
         .circle(b.x, b.y, 9, color, 0.25)
         .setStrokeStyle(2, color)
@@ -926,7 +1003,22 @@ export function createBattleScene(
       this.mapMarks = []
       const route = this.route.clear()
       const draft = this.draft
-      if (draft.kind === 'idle') return
+      if (draft.kind === 'idle') {
+        const enemy = this.selected === null ? null : this.battle.units[this.selected]
+        if (enemy?.side === 'opponent' && !this.busy && !this.battle.outcome) {
+          const map = this.state.battleMaps[this.battle.mapId]!
+          for (const p of sdk.query.attackableTiles(
+            map,
+            enemy.pos,
+            sdk.query.effectiveTroopType(enemy.officerId)
+          )) {
+            const q = center(p)
+            route.fillStyle(0xaf3d2e, 0.23).fillCircle(q.x, q.y, 26)
+            route.lineStyle(2, 0x8b301f, 0.86).strokeCircle(q.x, q.y, 26)
+          }
+        }
+        return
+      }
 
       if (draft.kind === 'unit' && !this.menu) {
         for (const { position, previous } of sdk.query.movementDestinations(
@@ -956,7 +1048,37 @@ export function createBattleScene(
         const tiles = attack
           ? sdk.query.attackableTiles(map, from, sdk.query.effectiveTroopType(draft.officerId))
           : sdk.query.skillTargetTiles(map, from, draft.skillId)
-        for (const tile of tiles) this.drawTargetMark(tile, draft.kind)
+        const actor = this.battle.units[draft.officerId]!
+        const valid = sdk.query.battleOptions(
+          this.battle,
+          draft,
+          attack ? 'attack' : draft.skillId
+        ).targets
+        for (const tile of tiles) {
+          const target = sdk.query.unitAt(this.battle, tile)
+          if (!target || !valid.some((q) => same(q, tile))) {
+            this.drawTargetMark(tile, draft.kind)
+            continue
+          }
+          const point = center(tile)
+          const ink = attack ? 0x952f21 : 0x285c5f
+          route.lineStyle(4, ink).strokeEllipse(point.x, point.y + 15, 62, 32)
+          const label = attack
+            ? `−${sdk.query.computeDamage(this.state, map, actor, target, from)}`
+            : '施计'
+          this.markers.add(
+            this.add
+              .text(point.x, point.y - 25, label, {
+                fontSize: '18px',
+                fontStyle: 'bold',
+                color: '#fff5d4',
+                backgroundColor: attack ? '#952f21' : '#285c5f',
+                padding: { x: 5, y: 1 },
+                resolution: 2,
+              })
+              .setOrigin(0.5)
+          )
+        }
       }
       if (draft.moveTo) {
         const path = sdk.query.movementPath(this.battle, draft.officerId, draft.moveTo)
@@ -984,6 +1106,13 @@ export function createBattleScene(
     }
     private drawTargetMark(tile: Position, kind: 'attack' | 'cast') {
       const g = this.add.graphics()
+      if (kind === 'cast') {
+        g.lineStyle(1.5, 0xf6edcf).strokeCircle(0, 0, 9)
+        g.lineStyle(2, 0x285c5f).strokeCircle(0, 0, 7)
+        g.fillStyle(0x285c5f).fillCircle(0, 0, 2)
+        this.addMapMark(g, tile, kind)
+        return
+      }
       for (const angle of [-Math.PI / 4, Math.PI / 4]) {
         g.save().rotateCanvas(angle)
         g.beginPath()
@@ -1036,6 +1165,20 @@ export function createBattleScene(
           selected ? 0xf2ad35 : color,
           selected ? 0.42 : 0.26
         )
+        const water =
+          sdk.query.terrainAt(this.state.battleMaps[this.battle.mapId]!, pos) === 'river'
+        const raft = this.add
+          .graphics()
+          .setName('raft')
+          .setVisible(water)
+          .lineStyle(2, 0xf5edd1, 0.8)
+          .strokeEllipse(0, 19, 64, 16)
+        raft.fillStyle(0x604631).fillTriangle(-32, 12, 32, 12, 17, 23).fillRect(-18, 15, 36, 8)
+        raft.lineStyle(3, 0xceaa6b).lineBetween(-28, 13, 28, 13)
+        figure.add(raft)
+        figure.add(
+          this.add.ellipse(0, 17, 52, 12, 0x2c261a, 0.28).setName('shadow').setVisible(!water)
+        )
         figure.add(halo)
         if (selected) {
           halo.setStrokeStyle(2, 0xb43f25, 0.95)
@@ -1068,7 +1211,10 @@ export function createBattleScene(
           .setDisplaySize(77, 77)
           .setFlipX(flipped)
         figure.add(sprite)
-        if (u.acted) sprite.setAlpha(0.48)
+        if (u.acted) {
+          sprite.setAlpha(0.84).setTint(0xbcbdb6)
+          flag.setAlpha(0.65)
+        }
         const name = this.state.officers[u.officerId]?.name ?? String(u.officerId)
         const commander =
           u.officerId === this.battle.attackerCommanderId ||
@@ -1079,13 +1225,15 @@ export function createBattleScene(
             fontSize: 15,
             fontStyle: 'bold',
             resolution: 2,
-            color: '#35352c',
+            color: u.side === 'player' ? '#183e50' : '#782718',
             stroke: '#f5ecd4',
             strokeThickness: 3,
             padding: { x: 3, y: 2 },
           })
           .setOrigin(0.5)
         figure.add(label)
+        if (u.acted)
+          figure.add(this.add.graphics().lineStyle(2, 0x554837, 0.85).lineBetween(-13, 22, 13, 22))
         if (u.status !== 'normal')
           figure.add(
             this.add
@@ -1113,10 +1261,12 @@ export function createBattleScene(
             ? ''
             : '点选箭头移动，点原地展开军令'
           : d.kind === 'attack'
-            ? '选择范围内敌军 · 点击自身更换行动'
+            ? '数字为预计损兵 · 点自身返回'
             : d.kind === 'cast'
               ? `选择「${SKILL_DEFS[d.skillId]!.name}」目标`
-              : ''
+              : this.selected !== null && this.battle.units[this.selected]?.side === 'opponent'
+                ? '敌将原地普攻范围'
+                : ''
       this.hud.render({
         sdk,
         game: this.state,
@@ -1133,6 +1283,8 @@ export function createBattleScene(
               : null,
         menu: this.menu,
         modal: this.modal,
+        ready: this.busy || this.battle.outcome ? 0 : this.readyCount(),
+        reportPage: this.reportPage,
         skillPage: this.skillPage,
         rosterSide: this.rosterSide,
         detailId: this.detailId,

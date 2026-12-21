@@ -224,7 +224,7 @@ describe('原版经营消息', () => {
       ).toBe(2)
     }
   })
-  it('数值和系统消息保留原版空格及标点，出征无头像', () => {
+  it('数值和系统消息保留原版空格及标点，出征由主将传令', () => {
     expect(
       feedbackMessages(
         eventItem({
@@ -237,13 +237,15 @@ describe('原版经营消息', () => {
         }),
         game
       )[0]?.text
-    ).toBe(' 农业开发度变为 332 (+32)。')
+    ).toBe(' 农业开发度变为 332 (+32)。6月预计收粮 +8。')
     expect(
       feedbackMessages(
         issuedItem({ type: 'campaign', officerIds: [1], targetCityId: 3, provisions: 100 }),
         game
       )
-    ).toEqual([{ text: '部队已出发', speaker: null, duration: 2000 }])
+    ).toEqual([
+      { text: '诸军随我，兴复山河！进军许昌！', speaker: { id: 1, name: '刘备' }, duration: 2000 },
+    ])
     expect(
       feedbackMessages(
         eventItem({ kind: 'suborn-result', officerId: 1, captiveId: 7, success: true }),

@@ -1,6 +1,14 @@
 import { ORIGINAL_TEXT as T, ORIGINAL_DIALOGS as D } from './original-messages'
 import type { FeedbackItem } from './queue'
-import type { Action, CityId, Game, ItemId, OfficerId, ReasonCode } from '../../core'
+import type {
+  Action,
+  CityId,
+  ReadonlyGameState,
+  Game,
+  ItemId,
+  OfficerId,
+  ReasonCode,
+} from '../../core'
 
 /** 中文反馈与可见性只在 UI 映射；完整原版文字集中于 original-messages.ts。
  * 台词选择只使用表现随机，不读取或消耗 GameState.rng。 */
@@ -89,7 +97,7 @@ const pick = (variants: readonly string[]): string =>
   variants[Math.floor(Math.random() * variants.length)]!
 
 /** 一条反馈可展开为多段原版报告；每段独立计时，实际说话者与正文分离。 */
-interface FeedbackMessage {
+export interface FeedbackMessage {
   readonly text: string
   readonly speaker: { readonly id: OfficerId; readonly name: string } | null
   readonly duration: number
@@ -184,8 +192,36 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
         return [report(action.officerId, T.P_SAY_STR31)]
       case 'plunder':
         return [report(action.officerId, T.P_SAY_STR27)]
-      case 'campaign':
-        return [notice(T.STR_ARMOUT)]
+      case 'campaign': {
+        const id = action.officerIds[0]!
+        const officer = game.officers[id]
+        if (!officer) return [notice(T.STR_ARMOUT)]
+        const lines =
+          id === player
+            ? [
+                '此行当安民。',
+                '诸军随我，兴复山河！',
+                '兵贵出奇，随我来。',
+                '谁敢挡我！',
+                '疾行，莫误战机！',
+              ]
+            : [
+                '末将必不辱命。',
+                '此战，正好建功！',
+                '立功之日，莫忘行赏！',
+                '先探明前路。',
+                '让某打头阵！',
+              ]
+        return [
+          {
+            ...report(
+              id,
+              lines[officer.personality] + '进军' + cityName(action.targetCityId) + '！'
+            ),
+            duration: 2000,
+          },
+        ]
+      }
       case 'suborn':
         return [report(action.officerId, T.P_SAY_STR41)]
       case 'reward':
@@ -205,7 +241,7 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
   const lordName = (id: OfficerId) => (isPlayerLord(id) ? '我方' : officerName(id))
   switch (event.kind) {
     case 'strategy-started':
-      return [{ ...notice(`${officerName(event.lordId)} 策略中……`), duration: 200 }]
+      return []
     case 'campaign-started': {
       if (event.interactive) return []
       const attacker = lordName(event.attackerLordId)
@@ -248,13 +284,16 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
   if ('officerId' in event && event.kind !== 'lord-instigated' && !actorIsPlayer(event.officerId))
     return []
   switch (event.kind) {
-    case 'develop-done':
+    case 'develop-done': {
+      const forecast = instance.query.income(event.attr, event.newValue, event.delta)
+      const benefit = event.attr === 'agriculture' ? '收粮' : '收税'
       return [
         report(
           event.officerId,
-          `${event.attr === 'agriculture' ? T.STR_RP3 : T.STR_RP6}${event.newValue}${T.STR_RP4}${event.delta}${T.STR_RP5}`
+          `${event.attr === 'agriculture' ? T.STR_RP3 : T.STR_RP6}${event.newValue}${T.STR_RP4}${event.delta}${T.STR_RP5}${forecast.month}月预计${benefit} +${forecast.gain}。`
         ),
       ]
+    }
     case 'govern-done':
       return [
         report(
@@ -371,4 +410,40 @@ export function feedbackMessages(item: FeedbackItem, instance: Game): readonly F
     case 'city-recovered':
       return []
   }
+}
+
+/** 即时操作按本次提交前后的实值反馈，封顶时不虚报增量。 */
+export function orderResult(
+  item: FeedbackItem,
+  before: ReadonlyGameState,
+  after: ReadonlyGameState
+) {
+  const p = item.payload
+  const change = (value: number) => (value > 0 ? '+' + value : String(value))
+  if (p.kind === 'event' && p.event.kind === 'patrol-done') {
+    const id = p.event.cityId
+    return '人口 ' + change(after.cities[id]!.population - before.cities[id]!.population) + '。'
+  }
+  if (p.kind !== 'issued') return ''
+  const a = p.action
+  if (a.type === 'banquet') {
+    const old = before.officers[a.officerId]!,
+      next = after.officers[a.officerId]!
+    return (
+      '体力 ' + change(next.stamina - old.stamina) + ' · 忠诚 ' + change(next.loyalty - old.loyalty)
+    )
+  }
+  if (a.type === 'trade') {
+    const id = before.officers[a.officerId]!.cityId!
+    const old = before.cities[id]!,
+      next = after.cities[id]!
+    return (
+      old.name +
+      ' · 金钱 ' +
+      change(next.gold - old.gold) +
+      ' · 粮食 ' +
+      change(next.food - old.food)
+    )
+  }
+  return ''
 }

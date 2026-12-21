@@ -1,3 +1,4 @@
+import { MAX_BATTLE_UNITS } from '../military/battle'
 import type { GameState, PendingCommand } from '../game-state'
 import type { GameConfig } from '../shared/config'
 import { withEvents, type WithEvents } from '../shared/outcome'
@@ -338,7 +339,7 @@ const SPECS: { [T in EconomyType]: Command<T> } = {
     checks: [
       [
         'invalid-campaign-size',
-        (c) => c.action.officerIds.length >= 1 && c.action.officerIds.length <= 10,
+        (c) => c.action.officerIds.length >= 1 && c.action.officerIds.length <= MAX_BATTLE_UNITS,
       ],
       [
         'duplicate-officers',

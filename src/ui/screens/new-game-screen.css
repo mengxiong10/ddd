@@ -864,9 +864,11 @@
 }
 .opening-install-hint {
   position: absolute;
-  top: 0;
   right: 56px;
   max-width: 230px;
+  padding: 1px 7px;
+  top: 10px;
+  background: #352a1ebb;
   color: #f5e6c7;
   text-shadow: 0 1px 4px #302415;
   font-size: 12px;
@@ -905,5 +907,81 @@
 @media (orientation: landscape) and (max-height: 540px) {
   .opening {
     padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+  }
+}
+
+.opening-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 22%, black 89%, transparent);
+}
+.opening-sky::before,
+.opening-sky::after {
+  content: '';
+  position: absolute;
+  inset: 24% -30% 12%;
+  background:
+    radial-gradient(ellipse 28% 12% at 55% 42%, #fffbea91, transparent),
+    radial-gradient(ellipse 24% 8% at 29% 47%, #fffbea99, transparent),
+    radial-gradient(ellipse 22% 14% at 72% 62%, #fffbeaa1, transparent);
+  animation: shanhe-mist 16s ease-in-out infinite alternate;
+}
+.opening-sky::after {
+  top: 42%;
+  animation-duration: 24s;
+  animation-direction: alternate-reverse;
+}
+.opening-sky svg {
+  position: absolute;
+  width: 19%;
+  top: 8%;
+  left: 0;
+  fill: #2d271f;
+  filter: drop-shadow(0 1px 1px #fff8df);
+  animation: shanhe-flock 26s linear -8s infinite;
+}
+.opening-sky path {
+  animation: shanhe-wings 1.9s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.opening-sky g:nth-child(even) path {
+  animation-delay: -1.1s;
+}
+@keyframes shanhe-mist {
+  from {
+    transform: translateX(-13%);
+    opacity: 0.55;
+  }
+  to {
+    transform: translateX(15%);
+    opacity: 1;
+  }
+}
+@keyframes shanhe-flock {
+  from {
+    transform: translate(-110%, 60%);
+  }
+  to {
+    transform: translate(550%, -40%);
+  }
+}
+@keyframes shanhe-wings {
+  0%,
+  45% {
+    transform: scaleY(0.65);
+  }
+  75% {
+    transform: scaleY(-0.35);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening-sky {
+    display: none;
   }
 }

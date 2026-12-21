@@ -7,6 +7,8 @@ import { successionCandidates } from './world/succession'
 import { troopCapacity } from './world/officer'
 import { isDiplomacyTarget } from './economy/diplomacy'
 import {
+  BUY_PRICE,
+  SELL_PRICE,
   recruitMaxTroops,
   allocateMaxTroops,
   buyMaxFood,
@@ -33,7 +35,8 @@ import {
   battleOptions,
   canBattle,
 } from './military/battle-core'
-import { recommendedDefenderIds } from './military/battle'
+import { income } from './economy/settle'
+import { recommendedDefenderIds, battleReport, campaignPlan } from './military/battle'
 import { freeze, type DeepReadonly } from './readonly'
 
 type Entry = {
@@ -62,7 +65,10 @@ function share(previous: unknown, next: unknown): unknown {
 }
 
 export function createQueries(read: () => GameState, config: GameConfig) {
-  function bind<A extends unknown[], R>(fn: (state: GameState, ...args: A) => R) {
+  function bind<A extends unknown[], R>(
+    fn: (state: GameState, ...args: A) => R,
+    extra?: (s: GameState) => unknown
+  ) {
     const root = entry()
     return (...args: A): DeepReadonly<R> => {
       let node = root
@@ -83,7 +89,15 @@ export function createQueries(read: () => GameState, config: GameConfig) {
         node = child
       }
       const s = read()
-      const deps = [s.officers, s.cities, s.items, s.pendingCommands, s.battleMaps, s.playerLordId]
+      const deps = [
+        s.officers,
+        s.cities,
+        s.items,
+        s.pendingCommands,
+        s.battleMaps,
+        s.playerLordId,
+        extra?.(s),
+      ]
       if (!node.deps || !deps.every((value, i) => value === node.deps![i])) {
         node.result = freeze(share(node.result, fn(s, ...args)))
         node.deps = deps
@@ -92,6 +106,10 @@ export function createQueries(read: () => GameState, config: GameConfig) {
     }
   }
   return {
+    campaignPlan: bind(campaignPlan),
+    battleReport: bind(battleReport, (s) => s),
+    income: bind(income, (s) => s.month),
+    tradePrices: bind(() => ({ buy: BUY_PRICE, sell: SELL_PRICE })),
     officersInCity: bind(world.officersInCity),
     captivesInCity: bind(world.captivesInCity),
     itemsInCity: bind(world.itemsInCity),

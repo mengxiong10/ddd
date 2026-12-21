@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Coins, Wheat, Swords, Store, Heart, ShieldCheck, UserRound } from 'lucide-react'
 import { useCurrentGame, useGameInstance } from '../game-context'
 import { type Action, type City, type CityId, type GameState } from '../../core'
-import { advanceDraft, draftToAction, type CommandDraft } from './command-draft'
+import { COMMAND_GROUPS, advanceDraft, draftToAction, type CommandDraft } from './command-draft'
 import { STATUS_LABEL, itemEffectText } from '../labels'
 
 import { reasonText } from '../feedback/messages'
@@ -13,6 +13,9 @@ import { StatRow } from '../components/primitives/stat-row'
 
 /** 城务直接排在卷宗纸面，避免卡片叠卡片。 */
 function CityStats({ city }: { readonly city: City }) {
+  const { query } = useGameInstance()
+  const harvest = query.income('agriculture', city.agriculture)
+  const tax = query.income('commerce', city.commerce)
   const ratio = (n: number, d: number) => (d > 0 ? n / d : 0)
   return (
     <section className="shanhe-city-stats" aria-label="城务概览">
@@ -21,6 +24,9 @@ function CityStats({ city }: { readonly city: City }) {
         <BigStat icon={<Wheat />} label="粮食" value={city.food} />
         <BigStat icon={<Swords />} label="后备兵" value={city.reserveTroops} />
       </div>
+      <p className="text-center text-xs text-[#354f43]">
+        预计 {tax.month}月收税 {tax.amount} · {harvest.month}月收粮 {harvest.amount}
+      </p>
       <div className="shanhe-city-development">
         <StatRow
           icon={<Wheat />}
@@ -92,10 +98,43 @@ export function CommandForm({
   readonly onFire: (action: Action) => void
 }) {
   const game = useCurrentGame()
-  const { query } = useGameInstance()
+  const { query, getConfig } = useGameInstance()
   const city = game.cities[cityId]!
-
+  const costs = getConfig().costs
   const fire = onFire
+  const plan = draft.officerIds ? query.campaignPlan(cityId, draft.officerIds) : null
+  const cmd = draft.command
+  const hint = () => {
+    if (!COMMAND_GROUPS.develop.includes(cmd)) return null
+    const [gold, stamina] = costs[cmd as keyof typeof costs] ?? [0, 0]
+    const prices = query.tradePrices()
+    const effects: Partial<Record<typeof cmd, string>> = {
+      search: '智力影响寻访人才、宝物和钱粮的收获，月末回报',
+      govern: `${STATUS_LABEL[city.status]} · 防灾 ${city.disasterPrevention}/100 · 平息灾害，提高防灾`,
+      patrol: `民忠 ${city.loyalty}/100 · 提高民忠与人口`,
+      trade: `存粮 ${city.food} · 买 ${prices.buy} 金/粮 · 卖 ${prices.sell} 金/粮`,
+      banquet: '恢复体力，非君主还可增加忠诚',
+      move: '月末移驻己方城池',
+      transport: '月末运抵己方城池，途中有被劫风险',
+    }
+    if (cmd === 'reclaim' || cmd === 'commerce') {
+      const ag = cmd === 'reclaim'
+      const attr = ag ? 'agriculture' : 'commerce'
+      const { month, amount } = query.income(attr, city[attr])
+      effects[cmd] =
+        `${ag ? '农业' : '商业'} ${city[attr]}/${ag ? city.agricultureCap : city.commerceCap} · 智力影响增量 · ${month}月预计${ag ? '收粮' : '收税'} ${amount}`
+    }
+    return (
+      <div className="order-advice">
+        <b>
+          金钱 {city.gold}
+          {gold > 0 && ` · 耗金 ${gold}`}
+          {stamina > 0 && ` · 耗体力 ${stamina}`}
+        </b>
+        <span>{effects[cmd]}</span>
+      </div>
+    )
+  }
 
   const amountMax =
     draft.command === 'recruit'
@@ -108,12 +147,13 @@ export function CommandForm({
 
   return (
     <>
+      {draft.awaiting === 'executor' && hint()}
       {((showOfficerContext && (draft.officerIds || draft.officerId !== undefined)) ||
         draft.targetCityId !== undefined) && (
         <div className="shanhe-command-context">
           <span>
             {showOfficerContext && draft.officerIds
-              ? `已选 ${draft.officerIds.length} 名武将`
+              ? `主将 ${game.officers[draft.officerIds[0]!]!.name} · ${draft.officerIds.length} 将 · ${plan?.troops} 兵`
               : showOfficerContext && draft.officerId !== undefined
                 ? `执行武将：${game.officers[draft.officerId]?.name ?? '—'}`
                 : ''}
@@ -162,7 +202,14 @@ export function CommandForm({
           />
         )}
         {draft.awaiting === 'provisions' && (
-          <AmountInput draft={draft} fire={fire} onDraft={onDraft} max={city.food} min={1} />
+          <AmountInput
+            draft={draft}
+            fire={fire}
+            onDraft={onDraft}
+            max={city.food}
+            min={1}
+            cityId={cityId}
+          />
         )}
       </div>
     </>
@@ -281,10 +328,20 @@ function CampaignMembers({
   const { query } = useGameInstance()
   const [picked, setPicked] = useState<readonly number[]>(draft.officerIds ?? [])
   const officers = query.officersInCity(cityId, { onlyAvailable: true })
+  const plan = query.campaignPlan(cityId, picked)
   const toggle = (id: number) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   return (
     <div className="shanhe-campaign-pick">
+      <div className="order-advice">
+        <b>
+          出征 {picked.length} 将 {plan.troops} 兵 · 留守 {plan.remaining} 将 {plan.guardTroops} 兵
+        </b>
+        <span>
+          {picked.length ? `主将 ${game.officers[picked[0]!]!.name}` : '首选为主将'} ·
+          主将被击溃即败
+        </span>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <OfficerTable
           mode="multi"
@@ -293,16 +350,21 @@ function CampaignMembers({
           emptyText="城中无可用武将。"
           selectedIds={picked}
           onToggle={toggle}
+          onLead={(id) => setPicked([id, ...picked.filter((p) => p !== id)])}
         />
       </div>
       <Button
         size="sm"
-        disabled={picked.length === 0}
+        disabled={picked.length === 0 || picked.length > plan.limit || !game.cities[cityId]!.food}
         onClick={() =>
           onDraft(advanceDraft(draft, { slot: 'campaign-members', officerIds: picked }))
         }
       >
-        确定名单（{picked.length}）
+        {!game.cities[cityId]!.food
+          ? '城内无粮，无法出征'
+          : picked.length > plan.limit
+            ? `最多出征 ${plan.limit} 将`
+            : `确定名单（${picked.length}）`}
       </Button>
     </div>
   )
@@ -350,12 +412,13 @@ function ItemList({
   )
 }
 
-/** 数量/交易/随军粮草共用输入骨架；交易初值 0，其余默认填满，回退重挂载时恢复原生命周期。 */
+/** 交易初值为零，随军粮草优先恢复上次输入，否则使用出征估算。 */
 function AmountInput({
   draft,
   fire,
   onDraft,
   max: initialMax,
+  cityId,
   min,
   sellMax = 0,
 }: {
@@ -365,13 +428,25 @@ function AmountInput({
   readonly max: number
   readonly min: number
   readonly sellMax?: number
+  readonly cityId?: CityId
 }) {
   const trading = draft.awaiting === 'trade-args'
   const provisions = draft.awaiting === 'provisions'
   const [mode, setMode] = useState<'buy' | 'sell'>('buy')
-  const [n, setN] = useState(trading ? '0' : String(draft.provisions ?? initialMax))
+  const { query } = useGameInstance()
+  const [n, setN] = useState(() =>
+    trading
+      ? '0'
+      : String(
+          draft.provisions ??
+            (cityId !== undefined
+              ? query.campaignPlan(cityId, draft.officerIds!).recommended
+              : initialMax)
+        )
+  )
   const max = trading && mode === 'sell' ? sellMax : initialMax
   const clamped = clampAmount(n, min, max)
+  const plan = cityId !== undefined ? query.campaignPlan(cityId, draft.officerIds!, clamped) : null
   const input = trading
     ? { slot: 'trade-args' as const, mode, amount: clamped }
     : provisions
@@ -409,7 +484,26 @@ function AmountInput({
       )}
       <div className="text-xs text-muted-foreground">
         {limitLabel} <span className="font-medium text-foreground tabular-nums">{max}</span>
+        {trading && ` · 每粮${mode === 'buy' ? '买入' : '卖出'} ${query.tradePrices()[mode]} 金`}
       </div>
+      {plan && (
+        <>
+          <div className="text-sm">
+            日耗约 {plan.daily} · {plan.days === null ? '当前不耗粮' : `可供约 ${plan.days} 日`} ·
+            留城 {plan.left} 粮
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {plan.presets.map((p) => (
+              <Button key={p.days} size="sm" variant="outline" onClick={() => setN(String(p.food))}>
+                {p.days}日
+              </Button>
+            ))}
+            <Button size="sm" variant="outline" onClick={() => setN(String(max))}>
+              全部
+            </Button>
+          </div>
+        </>
+      )}
       <div className="shanhe-number-row">
         <NumberStepper
           aria-label={trading ? '交易数量' : provisions ? '随军粮草' : '数量'}
@@ -420,8 +514,12 @@ function AmountInput({
           {...(trading ? { inputClassName: 'w-28' } : {})}
         />
         {provisions && (
-          <Button size="sm" onClick={() => onDraft?.(advanceDraft(draft, input))}>
-            确定粮草（{clamped}）
+          <Button
+            size="sm"
+            disabled={!n.trim() || Number(n) !== clamped}
+            onClick={() => onDraft?.(advanceDraft(draft, input))}
+          >
+            {!n.trim() || Number(n) !== clamped ? '请检查粮草' : `确定粮草（${clamped}）`}
           </Button>
         )}
       </div>
