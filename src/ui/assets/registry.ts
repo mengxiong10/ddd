@@ -41,6 +41,7 @@ export const SHANHE_ART = {
   commandFrame: artUrl('shanhe/command-frame.svg'),
   menuCloud: artUrl('shanhe/menu-cloud.svg'),
   uiSerif: artUrl('shanhe/ui-serif.woff2'),
+  calligraphy: artUrl('opening/calligraphy.woff2'),
 } as const
 
 // 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。

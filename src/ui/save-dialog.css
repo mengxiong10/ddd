@@ -203,45 +203,23 @@
   }
 }
 
-/* 对局中的存档与结束提示采用同一张朱砂框纸面；首页读档保持现状。 */
-.save-paper--world {
-  --font-display: 'Shanhe UI Serif', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  border: 1px solid transparent;
-  border-image: none;
-  border-radius: 0;
-  background: linear-gradient(130deg, #f6ebd0, #f1e4c5 52%, #e9d8b5);
+.save-paper--world .save-slot {
+  background: transparent;
   box-shadow: none;
-  clip-path: polygon(
-    4px 0,
-    calc(100% - 4px) 0,
-    100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 4px) 100%,
-    4px 100%,
-    0 calc(100% - 4px),
-    0 4px
-  );
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
 }
-.save-paper--world::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  border-image: url('/art/shanhe/panel-frame.svg') 12 / 12px stretch;
-  pointer-events: none;
+.save-paper--world
+  :is(.save-hint, .save-confirm-text > span, .save-summary time, .save-summary small) {
+  color: var(--color-muted-foreground);
 }
-.save-paper--world h2 {
-  color: #354f43;
+.save-paper--world :is(.save-result, .save-portrait span) {
+  color: var(--color-gold);
 }
-.save-paper--world .save-button {
-  border: 1px solid transparent;
-  border-image: url('/art/shanhe/command-frame.svg') 14 / 8px stretch;
-  background: #f4e8ce;
-  color: #382d20;
-  box-shadow: none;
+.save-paper--world .save-result--error {
+  color: var(--color-destructive);
 }
-.save-paper--world .save-button--primary,
-.save-paper--world .save-button:enabled:hover {
-  color: #8d3828;
-  background: #ead3ae;
+.save-paper--world .save-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -4px;
 }

@@ -9,58 +9,28 @@ export interface MenuViewport {
 }
 
 const EDGE = 12
-const GAP = 6
 
-/** 为两列一起预留空间，根菜单与子菜单都在安全区内。短屏由菜单内部滚动。 */
-export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport) {
-  const width = Math.min(192, Math.max(0, (viewport.width - EDGE * 2 - GAP) / 2))
-  const availableHeight = Math.max(0, viewport.height - EDGE * 2)
-  const height = Math.min(356, availableHeight)
-  const column = EDGE + width + 24
-  // 两列放不下时优先让城池留在两列之间，保持主菜单的位置稳定。
-  const split = Math.max(anchor.x, viewport.width - anchor.x) < column + width + GAP
-  const direction = split
-    ? anchor.x >= viewport.width / 2
-      ? 'right'
-      : 'left'
-    : anchor.x + 24 + width * 2 + GAP <= viewport.width - EDGE
-      ? 'right'
-      : 'left'
-  const desiredX = direction === 'right' ? anchor.x + 24 : anchor.x - 24 - width
-  const minX = direction === 'right' ? EDGE : EDGE + width + GAP
-  const maxX =
-    direction === 'right' ? viewport.width - EDGE - width * 2 - GAP : viewport.width - EDGE - width
-  const x = split
-    ? direction === 'right'
-      ? EDGE
-      : viewport.width - EDGE - width
-    : Math.max(minX, Math.min(desiredX, maxX))
-  const y = Math.max(EDGE, Math.min(anchor.y - 56, viewport.height - EDGE - height))
+/** 分类和指令共用一个面板，切换分类时不移动。优先留出城池位置。 */
+export function cityMenuLayout(anchor: MenuPoint, viewport: MenuViewport, owned: boolean) {
+  const width = Math.min(owned ? 366 : 216, Math.max(0, viewport.width - EDGE * 2))
+  const maxHeight = Math.min(376, Math.max(0, viewport.height - EDGE * 2))
+  const right = viewport.width - EDGE - width
+  const desired =
+    anchor.x + 32 <= right || anchor.x < viewport.width / 2 ? anchor.x + 32 : anchor.x - 32 - width
   return {
-    x,
-    y,
     width,
-    maxHeight: Math.max(0, viewport.height - EDGE - y),
-    direction,
-    submenuX: split
-      ? viewport.width - width - x
-      : direction === 'right'
-        ? x + width + GAP
-        : x - width - GAP,
+    maxHeight,
+    x: Math.max(EDGE, Math.min(desired, right)),
+    y: Math.max(EDGE, Math.min(anchor.y - 64, viewport.height - EDGE - maxHeight)),
   }
 }
 
-/** 卷宗居中并固定顶部；城池菜单仍独立按城池位置布局。 */
-export function cityPanelLayout(
-  _anchor: MenuPoint,
-  viewport: MenuViewport,
-  size: 'compact' | 'wide' = 'compact'
-) {
-  const width = Math.min(size === 'wide' ? 740 : 380, Math.max(0, viewport.width - EDGE * 2))
+/** 名册与城池卷宗按安全区固定高度，紧凑表单随内容调整。 */
+export function cityPanelLayout(viewport: MenuViewport, wide: boolean) {
+  const maxHeight = Math.max(0, viewport.height - EDGE * 2)
   return {
-    width,
-    x: (viewport.width - width) / 2,
-    y: EDGE,
-    maxHeight: Math.max(0, viewport.height - EDGE * 2),
+    width: Math.min(wide ? 760 : 530, Math.max(0, viewport.width - EDGE * 2)),
+    maxHeight,
+    ...(wide ? { height: Math.min(680, maxHeight) } : {}),
   }
 }

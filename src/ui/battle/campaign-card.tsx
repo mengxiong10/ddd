@@ -17,7 +17,7 @@ export function CampaignCard({
     <section
       role="status"
       aria-live="polite"
-      className="flex max-w-[95%] flex-col items-center gap-2 border-2 border-[#b79a5d] bg-[#f0e1bc] px-2 py-3 text-center text-[#354f43] shadow-lg"
+      className="campaign-card flex max-w-[95%] flex-col items-center gap-2 border-2 border-[#b79a5d] bg-[#f0e1bc] px-2 py-3 text-center text-[#354f43] shadow-lg"
       style={{ width: 'min(580px, 92vw, max(180px, calc(150dvh - 195px)))' }}
     >
       <p className="font-display text-2xl font-semibold sm:text-3xl">{city}之战</p>

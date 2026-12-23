@@ -1,4 +1,4 @@
-/* A「水墨山河」：场景铺满画面，木轴宣纸与墨青令牌均为游戏内控件。 */
+/* 常驻地图与经营控件共用安全区，弹层配色见 shanhe-dialogs.css。 */
 .shanhe-world-screen {
   --shanhe-cream: #f3e5bf;
   --shanhe-gold: #b8a06b;
@@ -153,104 +153,103 @@
 .shanhe-paper {
   position: absolute;
   z-index: 6;
-  color: var(--shanhe-ink);
 }
 .shanhe-menu {
   display: flex;
   flex-direction: column;
-  padding: 7px;
+  padding: 16px 22px;
 }
 .shanhe-menu-heading {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-left: 5px;
-  min-height: 36px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 9px;
+  margin-bottom: 8px;
 }
 .shanhe-menu-heading strong {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 21px;
-  font-weight: 700;
+  font:
+    32px 'Shanhe Calligraphy',
+    var(--font-display);
+  letter-spacing: 0.08em;
 }
 .shanhe-resources {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 8px;
-  padding: 3px 5px 10px;
-  margin-bottom: 5px;
-  border-bottom: 3px double #b9a06a88;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  color: #695332;
+  gap: 4px 12px;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .shanhe-resources span {
   display: flex;
   align-items: center;
   gap: 3px;
 }
+.shanhe-menu-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+}
 .shanhe-menu-items {
   overflow-y: auto;
-  min-height: 0;
   overscroll-behavior: contain;
 }
+.shanhe-menu-items + .shanhe-menu-items {
+  border-left: 1px solid var(--color-border);
+}
+/* 内政九项并排展示，短屏仍可滚动。 */
+.shanhe-menu-items:has(> :nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .shanhe-menu-items button {
+  position: relative;
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-bottom: 0;
-  padding: 8px 10px;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid #ad905b30;
-  background: transparent;
-  font-size: 16px;
+  min-height: 46px;
+  font-size: 20px;
+  letter-spacing: 0.17em;
+  text-indent: 0.17em;
 }
-.shanhe-menu-items button span {
-  flex: 1;
+.shanhe-menu-items button:is(.is-active, :focus-visible, :hover) {
+  color: var(--color-gold);
+  background: linear-gradient(90deg, #ddcc8644, transparent);
 }
-.shanhe-menu-items button small {
-  font-size: 10px;
-  font-family: var(--font-sans);
+.shanhe-menu-items button:is(.is-active, :focus-visible, :hover)::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 10%;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: currentColor;
 }
-.shanhe-menu-items button:not(:disabled):hover {
-  background: #e9d4ab;
-}
-.shanhe-menu-items button.is-active,
-.shanhe-menu-items button.is-active:not(:disabled):hover {
-  background: #99422c12;
-  color: #8d3828;
-  box-shadow: inset 3px 0 #8d3828;
-}
-.shanhe-subheading {
-  display: flex;
-  flex-shrink: 0;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 5px 8px;
-  margin-bottom: 5px;
-  border-bottom: 3px double #b9a06a88;
-  font-size: 19px;
+@media (hover: none) {
+  .shanhe-menu-items button:hover:not(.is-active, :focus-visible) {
+    color: inherit;
+    background: transparent;
+  }
+  .shanhe-menu-items button:hover:not(.is-active, :focus-visible)::before {
+    display: none;
+  }
 }
 .shanhe-unknown {
-  padding: 8px 5px 10px;
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow: auto;
 }
 .shanhe-unknown p {
-  margin-top: 8px;
-  color: #806c49;
+  color: var(--color-muted-foreground);
 }
 .shanhe-form {
   display: flex;
   flex-direction: column;
-  padding: 10px 12px 12px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  padding: 20px 26px;
 }
 .shanhe-paper-backdrop {
   position: absolute;
@@ -261,13 +260,12 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  border-bottom: 3px double #b9a06a88;
 }
 .shanhe-form > header h2 {
   flex: 1;
-  padding: 6px 8px;
-  font-size: 21px;
-  font-weight: 700;
+  font:
+    30px 'Shanhe Calligraphy',
+    var(--font-display);
 }
 .shanhe-form > header button {
   display: grid;
@@ -282,7 +280,7 @@
   min-height: 0;
 }
 .shanhe-error {
-  color: #9a3b2b;
+  color: var(--color-destructive);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -306,7 +304,7 @@
   align-items: center;
   gap: 8px;
   padding-right: 8px;
-  border-right: 1px solid #92764f66;
+  border-right: 1px solid var(--color-border);
 }
 .shanhe-target-speaker .officer-portrait,
 .shanhe-target-speaker .shanhe-message-monogram {
@@ -320,11 +318,11 @@
   padding: 0 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: #542e22;
+  color: var(--color-gold);
   font-size: 13px;
 }
 .shanhe-target button:hover {
-  background: #e9d4ab;
+  background: #ffffff19;
 }
 @media (max-width: 950px) {
   .shanhe-target {
@@ -484,32 +482,35 @@
   .shanhe-lord-card small {
     font-size: 9px;
   }
-  .shanhe-menu-heading strong {
-    font-size: 19px;
-  }
   .shanhe-form > header h2 {
     font-size: 19px;
   }
 }
 
 @media (max-height: 549px) {
-  .shanhe-menu-items button {
-    font-size: 14px;
+  .shanhe-menu {
+    padding: 8px 16px;
   }
-  .shanhe-menu-heading strong,
-  .shanhe-subheading {
-    font-size: 16px;
+  .shanhe-menu-heading {
+    padding-bottom: 5px;
+    margin-bottom: 4px;
+  }
+  .shanhe-menu-items button {
+    font-size: 17px;
+    min-height: 44px;
+  }
+  .shanhe-menu-heading strong {
+    font-size: 24px;
+  }
+  .shanhe-form {
+    padding: 6px 12px 10px;
   }
 }
-
 .shanhe-form-body button {
   min-height: 44px;
 }
 .shanhe-form-body input {
   min-height: 44px;
-}
-.shanhe-form-body {
-  font-family: var(--font-sans);
 }
 
 .shanhe-form-body .game-button {
@@ -585,7 +586,7 @@
   bottom: calc(100% + 10px);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  padding: 6px;
   width: 100%;
 }
 .shanhe-month-menu .shanhe-month-option {
@@ -605,7 +606,8 @@
   }
 }
 .shanhe-paper-backdrop {
-  background: #382d2026;
+  background: #081c1a55;
+  backdrop-filter: blur(1.5px);
 }
 .shanhe-previous-paper {
   position: absolute;
@@ -617,9 +619,7 @@
 .shanhe-previous-paper + .shanhe-form {
   z-index: 7;
 }
-.shanhe-menu-heading strong {
-  color: #354f43;
-}
+
 @media (max-height: 500px) {
   .shanhe-form > header h2 {
     padding-block: 2px;
@@ -650,16 +650,16 @@
   min-height: 48px;
   width: 100%;
   text-align: left;
-  color: #493621;
+  color: inherit;
   font-size: 13px;
   border-bottom: 1px solid #ad905b66;
 }
 .patrol-city strong {
-  font: bold 16px var(--font-display);
-  color: #354f43;
+  font: 17px var(--font-display);
+  color: var(--color-gold);
 }
-.patrol-city:active {
-  background: #a88a5320;
+.patrol-city:is(:hover, :active) {
+  background: var(--color-muted);
 }
 .monthly-seal {
   position: absolute;

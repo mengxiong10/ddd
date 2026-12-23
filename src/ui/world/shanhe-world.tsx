@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { ChevronLeft, ChevronRight, Coins, Wheat } from 'lucide-react'
+import { ChevronLeft, Coins, Wheat } from 'lucide-react'
 import { useCurrentGame, useGameInstance, useGameLifecycle } from '../game-context'
 import { cityChanges } from '../feedback/situation'
 import { useFeedback } from '../feedback/provider'
@@ -46,8 +46,6 @@ import { SaveDialog } from '../save-dialog'
 import '../components/ui/game-button.css'
 import './shanhe-world.css'
 
-const panelLeft = (width: number) =>
-  `clamp(12px, calc((100% - ${width}px + var(--game-safe-right) - var(--game-safe-left)) / 2), calc(100% - ${width}px - 12px))`
 /** 正式经营页：唯一游戏状态来自 SDK 实例，地图只负责表现。 */
 export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   const worldMap = useWorldMap()
@@ -82,8 +80,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
   )
   const [anchor, setAnchor] = useState<MenuPoint>({ x: 160, y: 160 })
   const [menuOpen, setMenuOpen] = useState(false)
-  const [group, setGroup] = useState<CommandGroup | null>(null)
-  const menuPointerType = useRef<string>('')
+  const [group, setGroup] = useState<CommandGroup>('develop')
   const [details, setDetails] = useState(false)
   const [draft, setDraft] = useState<CommandDraft>({ kind: 'idle' })
   const [scoutedCityId, setScoutedCityId] = useState<CityId | null>(null)
@@ -125,7 +122,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     () => ({ game, selectedCityId, targetCityIds: targets }),
     [game, selectedCityId, targets]
   )
-  const layout = cityMenuLayout(anchor, viewport)
+  const layout = cityMenuLayout(anchor, viewport, mine)
   const widePanel =
     details ||
     scoutedCityId !== null ||
@@ -133,17 +130,15 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
       ['executor', 'target-officer', 'captive', 'campaign-members', 'item'].includes(
         draft.awaiting
       ))
-  const panel = cityPanelLayout(anchor, viewport, widePanel ? 'wide' : 'compact')
+  const panel = cityPanelLayout(viewport, widePanel)
   const campaignPreviousDraft =
     draft.kind === 'collect' && draft.command === 'campaign' && draft.awaiting === 'provisions'
       ? stepBack(draft)
       : null
-  const campaignPreviousPanel = cityPanelLayout(anchor, viewport, 'wide')
-  const campaignOffset = campaignPreviousDraft && viewport.height > 500 ? 24 : 0
+  const campaignPreviousPanel = cityPanelLayout(viewport, true)
   function closeOverlays() {
     setMenuOpen(false)
     setMonthMenu(false)
-    setGroup(null)
     setDetails(false)
   }
   function cancel() {
@@ -184,7 +179,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     setSelectedCityId(id)
     const safe = gameSafeArea()
     setAnchor({ x: point.x - safe.left, y: point.y - safe.top })
-    setGroup(null)
+    setGroup('develop')
     setDetails(false)
     setDraft({ kind: 'idle' })
     setMenuOpen(true)
@@ -253,12 +248,6 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
     const next = stepBack(draft)
     setDraft(next)
     if (next.kind === 'pick-command') setMenuOpen(true)
-  }
-  const formStyle: CSSProperties = {
-    left: panelLeft(panel.width),
-    top: panel.y + campaignOffset,
-    width: panel.width,
-    maxHeight: panel.maxHeight - campaignOffset,
   }
   const endCheck = canDispatch({ type: 'endMonth' })
 
@@ -419,96 +408,69 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             <div className="shanhe-paper-backdrop" onClick={dismissPaper} />
           )}
           {menuOpen && city && (
-            <>
-              <section
-                className="shanhe-paper shanhe-menu"
-                aria-label={`${city.name}指令菜单`}
-                style={{
-                  left: layout.x,
-                  top: layout.y,
-                  width: layout.width,
-                  maxHeight: layout.maxHeight,
-                }}
-                onContextMenu={(event) => event.preventDefault()}
-              >
-                <div className="shanhe-menu-heading">
-                  <strong>{city.name}</strong>
-                  {mine && city.status !== 'normal' && (
-                    <b className="text-sm text-[#992f22]">{STATUS_LABEL[city.status]}</b>
-                  )}
-                </div>
-                {mine ? (
-                  <>
-                    <div className="shanhe-resources">
-                      <span>
-                        <Coins size={13} />
-                        {city.gold}
-                      </span>
-                      <span>
-                        <Wheat size={13} />
-                        {city.food}
-                      </span>
-                      <span>备兵 {city.reserveTroops}</span>
-                    </div>
-                    <div className="shanhe-menu-items">
-                      {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => (
-                        <button
-                          key={key}
-                          aria-expanded={group === key}
-                          aria-controls="shanhe-submenu"
-                          className={group === key ? 'is-active' : ''}
-                          onPointerEnter={(event) => {
-                            if (event.pointerType === 'mouse') setGroup(key)
-                          }}
-                          onPointerDown={(event) => {
-                            menuPointerType.current = event.pointerType
-                          }}
-                          onClick={(event) => {
-                            if (event.detail > 0 && menuPointerType.current === 'mouse')
-                              setGroup(key)
-                            else setGroup(group === key ? null : key)
-                          }}
-                        >
-                          <span>{COMMAND_GROUP_LABEL[key]}</span>
-                          {layout.direction === 'right' ? (
-                            <ChevronRight size={15} />
-                          ) : (
-                            <ChevronLeft size={15} />
-                          )}
-                        </button>
-                      ))}
-                      <button
-                        onClick={() => {
-                          closeOverlays()
-                          setDetails(true)
-                        }}
-                      >
-                        <span>城池详情</span>
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="shanhe-unknown">
-                    归属：
-                    {city.lordId === null ? '空城' : (game.officers[city.lordId]?.name ?? '未知')}
-                    <p>内部情报未公开，请从己方城派将侦察。</p>
+            <section
+              className="shanhe-paper shanhe-menu"
+              aria-label={`${city.name}指令菜单`}
+              style={{
+                left: layout.x,
+                top: layout.y,
+                width: layout.width,
+                maxHeight: layout.maxHeight,
+              }}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <div className="shanhe-menu-heading">
+                <strong>{city.name}</strong>
+                {mine && city.status !== 'normal' && (
+                  <b className="text-sm text-destructive">{STATUS_LABEL[city.status]}</b>
+                )}
+                {mine && (
+                  <div className="shanhe-resources">
+                    <span>
+                      <Coins size={13} />
+                      {city.gold}
+                    </span>
+                    <span>
+                      <Wheat size={13} />
+                      {city.food}
+                    </span>
+                    <span>备兵 {city.reserveTroops}</span>
                   </div>
                 )}
-              </section>
-              {mine && group && (
-                <section
-                  id="shanhe-submenu"
-                  className="shanhe-paper shanhe-menu shanhe-command-menu"
-                  aria-label={`${COMMAND_GROUP_LABEL[group]}指令`}
-                  style={{
-                    left: layout.submenuX,
-                    top: layout.y,
-                    width: layout.width,
-                    maxHeight: layout.maxHeight,
-                  }}
-                >
-                  <div className="shanhe-subheading">{COMMAND_GROUP_LABEL[group]}</div>
+              </div>
+              {mine ? (
+                <div className="shanhe-menu-columns">
                   <div className="shanhe-menu-items">
+                    {(Object.keys(COMMAND_GROUPS) as CommandGroup[]).map((key) => (
+                      <button
+                        key={key}
+                        aria-expanded={group === key}
+                        aria-controls="shanhe-submenu"
+                        className={group === key ? 'is-active' : ''}
+                        onPointerEnter={(event) => {
+                          if (event.pointerType === 'mouse') setGroup(key)
+                        }}
+                        onClick={() => setGroup(key)}
+                      >
+                        <span>{COMMAND_GROUP_LABEL[key]}</span>
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => {
+                        closeOverlays()
+                        setDetails(true)
+                      }}
+                    >
+                      <span>城池详情</span>
+                    </button>
+                  </div>
+                  <div
+                    id="shanhe-submenu"
+                    key={group}
+                    className="shanhe-menu-items"
+                    role="group"
+                    aria-label={`${COMMAND_GROUP_LABEL[group]}指令`}
+                  >
                     {COMMAND_GROUPS[group].map((command) => (
                       <button
                         key={command}
@@ -520,14 +482,20 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                       </button>
                     ))}
                   </div>
-                </section>
+                </div>
+              ) : (
+                <div className="shanhe-unknown">
+                  归属：
+                  {city.lordId === null ? '空城' : (game.officers[city.lordId]?.name ?? '未知')}
+                  <p>内部情报未公开，请从己方城派将侦察。</p>
+                </div>
               )}
-            </>
+            </section>
           )}
           {details && city && mine && (
             <FloatingPaper
               title={`${city.name} · 城务卷宗`}
-              style={formStyle}
+              style={{ ...panel, height: Math.min(460, panel.maxHeight) }}
               onBack={() => {
                 setDetails(false)
                 setMenuOpen(true)
@@ -540,12 +508,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             <div className="shanhe-previous-paper" inert>
               <FloatingPaper
                 title={`${city.name} · ${COMMAND_LABEL[campaignPreviousDraft.command]}`}
-                style={{
-                  left: panelLeft(campaignPreviousPanel.width),
-                  top: campaignPreviousPanel.y,
-                  width: campaignPreviousPanel.width,
-                  maxHeight: campaignPreviousPanel.maxHeight,
-                }}
+                style={campaignPreviousPanel}
                 onBack={back}
               >
                 <CommandForm
@@ -560,7 +523,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
           {draft.kind === 'collect' && !awaitingTarget && scoutedCityId === null && city && (
             <FloatingPaper
               title={`${city.name} · ${COMMAND_LABEL[draft.command]}`}
-              style={formStyle}
+              style={panel}
               onBack={back}
             >
               <CommandForm
@@ -576,7 +539,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
             <FloatingPaper
               title={`侦察报告 · ${game.cities[scoutedCityId]?.name ?? ''}`}
               onBack={cancel}
-              style={formStyle}
+              style={{ ...panel, height: Math.min(460, panel.maxHeight) }}
             >
               <CityDetails key={scoutedCityId} cityId={scoutedCityId} />
             </FloatingPaper>
@@ -641,10 +604,10 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                     }}
                   >
                     <strong>{c.name}</strong>
-                    <b className="text-[#953d2b]">
+                    <b className="text-destructive">
                       {c.status !== 'normal' ? STATUS_LABEL[c.status] : ''}
                     </b>
-                    <span className={count ? 'text-[#265649]' : 'opacity-60'}>
+                    <span className={count ? 'text-gold' : 'opacity-60'}>
                       {count ? count + ' 将空闲' : '无空闲'}
                     </span>
                     <span>
@@ -658,7 +621,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                 )
               })}
             </div>
-            <div className="flex justify-between items-center text-xs text-[#705b3c]">
+            <div className="flex justify-between items-center text-xs text-muted-foreground">
               按当前开发度预计
               <Button
                 size="sm"
@@ -694,7 +657,7 @@ export function WorldScreen({ active = true }: { readonly active?: boolean }) {
                     <p
                       key={i}
                       data-quarter={entry.split('\n')[0]?.endsWith(' · 季度战果') || undefined}
-                      className="whitespace-pre-line py-3 border-b border-[#ad905b66] leading-relaxed first-line:font-bold first-line:text-[#354f43]"
+                      className="whitespace-pre-line py-3 border-b border-[#ad905b66] leading-relaxed first-line:font-bold first-line:text-gold"
                     >
                       {entry}
                     </p>

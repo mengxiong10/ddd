@@ -94,7 +94,7 @@ export function createBattleScene(
     private busy = false
     private skip = false
     private preview: Position | null = null
-    private notice = ''
+    private notice: string | { officerId: OfficerId; text: string } = ''
     private endReason = this.battle.outcome
       ? this.battle.playerProvisions <= 0
         ? '我军的粮食消耗完了。'
@@ -115,8 +115,7 @@ export function createBattleScene(
 
     preload() {
       this.load.font('Shanhe UI Serif', SHANHE_ART.uiSerif, 'woff2', { weight: '400 700' })
-      this.load.svg('ui-panel-frame', SHANHE_ART.panelFrame)
-      this.load.svg('ui-command-frame', SHANHE_ART.commandFrame, { width: 68, height: 68 })
+      this.load.font('Shanhe Calligraphy', SHANHE_ART.calligraphy, 'woff2')
       this.load.svg('ui-menu-cloud', SHANHE_ART.menuCloud)
       for (const [terrain, path] of Object.entries(BATTLE_ART.terrain)) {
         this.load.image(`battle-${terrain}`, path)
@@ -610,7 +609,6 @@ export function createBattleScene(
       const from = action.moveTo ?? actor.pos
       const term = action.terminal
       const target = term.kind === 'rest' ? from : (term.target ?? from)
-      const name = this.state.officers[actor.officerId]?.name ?? ''
       this.notice = ''
       this.render()
       if (previewed) await this.walk(actor.officerId, [from], false)
@@ -642,7 +640,10 @@ export function createBattleScene(
       if (!this.skip) {
         if (term.kind === 'cast') {
           const skill = SKILL_DEFS[term.skillId]!
-          this.notice = `${name} · ${skill.name}${step.castSuccess ? '' : '未能奏效'}`
+          this.notice = {
+            officerId: actor.officerId,
+            text: `${skill.name}${step.castSuccess ? '' : '未能奏效'}`,
+          }
           this.renderHud()
           if (step.castSuccess) await this.spell(from, target, term.skillId)
         } else if (term.kind === 'attack') {
@@ -935,7 +936,7 @@ export function createBattleScene(
       const speed = this.settings.fast ? 0.65 : 1
       const text = this.add
         .text(c.x, c.y - (25 + offset) / scale, message, {
-          fontFamily: 'serif',
+          fontFamily: '"Shanhe UI Serif", serif',
           fontSize: 22,
           color,
           stroke: '#f7efd9',
@@ -1221,13 +1222,12 @@ export function createBattleScene(
           u.officerId === this.battle.defenderCommanderId
         const label = this.add
           .text(0, 33, `${commander ? '◆' : ''}${name}`, {
-            fontFamily: 'serif',
+            fontFamily: '"Shanhe UI Serif", serif',
             fontSize: 15,
             fontStyle: 'bold',
             resolution: 2,
-            color: u.side === 'player' ? '#183e50' : '#782718',
-            stroke: '#f5ecd4',
-            strokeThickness: 3,
+            color: '#fff4d9',
+            backgroundColor: u.side === 'player' ? '#183749' : '#822e22',
             padding: { x: 3, y: 2 },
           })
           .setOrigin(0.5)

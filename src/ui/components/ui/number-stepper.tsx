@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'react'
+import type { CSSProperties, InputHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 import { Input } from './input'
 
@@ -37,9 +37,14 @@ export function NumberStepper({
         max={Math.max(min, max)}
         step={step}
         value={sliderValue}
+        style={
+          {
+            '--progress': hasRange ? `${((sliderValue - min) / (max - min)) * 100}%` : '0%',
+          } as CSSProperties
+        }
         disabled={props.disabled || !hasRange}
         onChange={(event) => onValueChange(event.target.value)}
-        className="number-stepper-range h-11 min-w-0 flex-1 cursor-pointer accent-[#8d3828] disabled:cursor-not-allowed disabled:opacity-40"
+        className="number-stepper-range h-11 min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
       />
       <Input
         {...props}
