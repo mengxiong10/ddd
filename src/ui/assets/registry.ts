@@ -37,6 +37,7 @@ export const SHANHE_ART = {
   landscape: artUrl('shanhe/china-map-detailed.webp'),
   scroll: artUrl('shanhe/scroll.webp'),
   cityAtlas: artUrl('shanhe/cities.webp'),
+  buttonFrame: artUrl('shanhe/button-frame.svg'),
   panelFrame: artUrl('shanhe/panel-frame.svg'),
   commandFrame: artUrl('shanhe/command-frame.svg'),
   menuCloud: artUrl('shanhe/menu-cloud.svg'),

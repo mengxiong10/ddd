@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
@@ -32,8 +31,7 @@ export default defineConfig(async ({ command, mode }) => {
           return { code: rewriteArtCss(code, shippingPublic.assets), map: null }
         },
       },
-      react(),
-      tailwindcss(),
+      command === 'serve' && tailwindcss(),
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
