@@ -2,9 +2,10 @@ import { Container, Graphics, Rectangle } from 'pixi.js'
 import { MAX_BATTLE_UNITS, type Action, type Game } from '../core'
 import { clear } from './widgets/container'
 import { label } from './widgets/text'
+import { decision } from './widgets/dialog'
 import { paper } from './widgets/paper'
 import { portrait } from './widgets/portrait'
-import { gameButton } from './widgets/button'
+import { confirmButton, option, textButton, optionBackground, optionHover } from './widgets/button'
 
 export function createPause(game: Game, dispatch: (a: Action) => void, end: () => void) {
   const state = game.getSnapshot()
@@ -33,29 +34,39 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
       : []
   let picked = defense ? [...query.recommendedDefenderIds(defense.targetCityId)] : []
   let page = 0
-  const pageSize = 5
-  function button(
-    title: string,
-    x: number,
-    y: number,
-    w: number,
-    action: () => void,
-    enabled = true
-  ) {
-    body.addChild(gameButton(title, w, 40, action, undefined, enabled)).position.set(x, y)
+  let abandoning = false
+  const overlay = root.addChild(new Container())
+  function redrawDecision() {
+    clear(overlay)
+    holder.interactiveChildren = !abandoning
+    if (abandoning)
+      decision(
+        overlay,
+        backdrop.width,
+        backdrop.height,
+        '弃守城池',
+        '放弃防守后，敌军将直接占领此城。',
+        '确认弃守',
+        () => {
+          abandoning = false
+          redrawDecision()
+        },
+        () => dispatch({ type: 'chooseDefenders', officerIds: [] })
+      )
   }
+  const pageSize = 5
   function render() {
     clear(body)
     if (!succession && !defense) {
       label(body, lost ? '我军全军覆没' : '我军大获全胜', 310, 110, 30)
       label(body, lost ? '我方已失去最后一座城池，本局结束。' : '天下已统一。', 310, 195, 20)
-      button('返回首页', 245, 350, 130, end)
+      confirmButton(body, '返回首页', 245, 350, 130, 44, end)
       return
     }
     const title = succession
       ? '请拥立新君'
       : `敌军来犯 · ${state.cities[defense!.targetCityId]?.name ?? defense!.targetCityId}`
-    label(body, title, 310, 32, 26)
+    label(body, title, 310, 32, 26, 0xffe29c)
     label(
       body,
       succession
@@ -71,12 +82,8 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
       const selected = picked.includes(o.id)
       const row = body.addChild(new Container())
       row.position.set(24, y)
-      row.addChild(
-        new Graphics()
-          .rect(0, 0, 572, 54)
-          .fill(selected && defense ? 0x46685d : 0x194940)
-          .stroke({ color: 0xa58b5f, width: 1 })
-      )
+      const bg = optionBackground(row, 572, 54, selected)
+      optionHover(row, bg, selected)
       portrait(row, o.id, 4, 3, 48)
       const isGov = defense ? gov?.id === o.id : query.governorOf(o.cityId ?? -1)?.id === o.id
       label(
@@ -84,7 +91,8 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
         `${defense ? (selected ? '☑ ' : '□ ') : ''}${o.name}${isGov ? ' · 太守' : ''}`,
         205,
         27,
-        19
+        19,
+        selected ? 0xffe29c : 0xf8f4dd
       )
       const eff = query.effectiveOfficer(o.id)
       label(
@@ -109,7 +117,8 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
     if (!candidates.length)
       label(body, succession ? '已无可立之人，势力将灭亡。' : '城中无可战守军。', 310, 170, 18)
     if (candidates.length > pageSize) {
-      button(
+      textButton(
+        body,
         '上一页',
         24,
         394,
@@ -120,7 +129,8 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
         },
         page > 0
       )
-      button(
+      textButton(
+        body,
         '下一页',
         110,
         394,
@@ -133,12 +143,17 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
       )
     }
     if (defense) {
-      button('弃守', 366, 425, 100, () => dispatch({ type: 'chooseDefenders', officerIds: [] }))
-      button(
+      option(body, '弃守', 366, 425, 100, 44, () => {
+        abandoning = true
+        redrawDecision()
+      })
+      confirmButton(
+        body,
         '出战',
         476,
         425,
         100,
+        44,
         () => dispatch({ type: 'chooseDefenders', officerIds: picked }),
         picked.length > 0
       )
@@ -147,6 +162,7 @@ export function createPause(game: Game, dispatch: (a: Action) => void, end: () =
   function resize(w: number, h: number) {
     backdrop.clear().rect(0, 0, w, h).fill({ color: 0x201809, alpha: 0.6 })
     const scale = Math.max(0.01, Math.min(1, (w - 16) / 620, (h - 12) / 480))
+    redrawDecision()
     holder.scale.set(scale)
     holder.position.set((w - 620 * scale) / 2, (h - 480 * scale) / 2)
   }

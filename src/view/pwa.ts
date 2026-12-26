@@ -1,7 +1,7 @@
 import { Container } from 'pixi.js'
 import { clear } from './widgets/container'
 import { label } from './widgets/text'
-import { option } from './widgets/button'
+import { option, confirmButton } from './widgets/button'
 import { dialog } from './widgets/dialog'
 
 /** Installation never gates the first frame. Only the tab accepting an update reloads. */
@@ -39,10 +39,10 @@ export function watchUpdates(stage: Container, client: Container) {
       0xc6e4d8,
       w - 28
     )
-    option(
+    confirmButton(
       box,
       accepted ? '正在更新…' : '更新并重新开始',
-      w / 2 - 176,
+      w / 2 - 35,
       116,
       211,
       45,
@@ -52,9 +52,10 @@ export function watchUpdates(stage: Container, client: Container) {
         waiting.postMessage({ type: 'SKIP_WAITING' })
         draw()
       },
-      true
+      !accepted,
+      'danger'
     )
-    option(box, '稍后', w / 2 + 48, 116, 128, 45, () => {
+    option(box, '稍后', w / 2 - 176, 116, 128, 45, () => {
       if (!accepted) {
         waiting = null
         draw()

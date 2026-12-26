@@ -3,7 +3,7 @@ import { BATTLE_ART } from '../assets/registry'
 import { label } from '../widgets/text'
 import { paper, shade } from '../widgets/paper'
 import { portrait } from '../widgets/portrait'
-import { option } from '../widgets/button'
+import { confirmButton } from '../widgets/button'
 
 export function campaignCard(
   parent: Container,
@@ -32,7 +32,7 @@ export function campaignCard(
     })
   }
   label(card, subtitle, w / 2, artHeight + 65, 16, 0xc6e4d8, w - 26)
-  if (retry) option(card, '重试', w / 2 - 50, artHeight + 84, 100, 38, retry, true)
+  if (retry) confirmButton(card, '重试', w / 2 - 50, artHeight + 84, 100, 44, retry)
   return card
 }
 export function battleGate(

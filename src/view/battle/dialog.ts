@@ -10,8 +10,8 @@ import {
 } from '../../core'
 import { BATTLE_STATUS_LABEL, WEATHER_LABEL, TERRAIN_LABEL, TROOP_LABEL } from '../labels'
 import { battleLines } from './battle-presentation'
-import { dialog, dialogHeader } from '../widgets/dialog'
-import { battleButton, option } from '../widgets/button'
+import { decision, dialog, dialogHeader } from '../widgets/dialog'
+import { textButton, confirmButton, option } from '../widgets/button'
 import { portrait } from '../widgets/portrait'
 import { scrollArea } from '../widgets/scroll-area'
 import { addMini, miniSizeFor, MINI_PLAYER, MINI_ENEMY } from './mini-map'
@@ -91,13 +91,26 @@ export function drawBattleDialog({
     screenHeight = height
   overlay.eventMode = 'static'
   overlay.hitArea = new Rectangle(0, 0, screenWidth, screenHeight)
+  if (modal === 'endDay' || modal === 'retreat') {
+    const retreat = modal === 'retreat'
+    decision(
+      overlay,
+      screenWidth,
+      screenHeight,
+      retreat ? '全军撤退' : '结束当日',
+      retreat ? '撤退将判定此战失败，是否收兵？' : '尚有 ' + ready + ' 名武将可以行动，结束当日？',
+      retreat ? '确认撤退' : '结束当日',
+      close,
+      () => execute({ type: retreat ? 'retreat' : 'endDay' }),
+      retreat
+    )
+    return
+  }
   const preferred = {
     roster: [660, 490],
     detail: [576, 320],
     weather: [520, 268],
     settings: [466, 268],
-    retreat: [416, 228],
-    endDay: [416, 228],
     result: [548, 276],
   } as const
   const [preferredWidth, preferredHeight] = preferred[modal]
@@ -109,8 +122,7 @@ export function drawBattleDialog({
     screenHeight,
     panelWidth,
     panelHeight,
-    modal === 'result' ? undefined : close,
-    0.2
+    modal === 'result' ? undefined : close
   )
   if (menuCloud && modal !== 'result') {
     const cloud = panel.addChild(new Sprite(menuCloud))
@@ -119,43 +131,14 @@ export function drawBattleDialog({
     cloud.alpha = 0.6
     cloud.eventMode = 'none'
   }
-  if (modal !== 'result') dialogHeader(panel, panelWidth, close, 'battle')
-  if (modal === 'endDay' || modal === 'retreat') {
-    const heading = text(
-      panel,
-      modal === 'retreat' ? '全军撤退' : '结束当日',
-      76,
-      50,
-      26,
-      modal === 'retreat' ? 0xffb69d : 0xffe29c
-    )
-    heading.anchor.set(0, 0.5)
-    heading.style.fontWeight = 'bold'
-    text(
-      panel,
-      modal === 'retreat'
-        ? '撤退将判定此战失败，是否收兵？'
-        : `尚有 ${ready} 名武将可以行动，结束当日？`,
-      36,
-      105,
-      compact ? 15 : 18
-    )
-    const buttonY = panelHeight - 81
-    const retreat = modal === 'retreat'
-    const buttonWidth = retreat
-      ? Math.min(220, panelWidth - 60)
-      : Math.min(154, (panelWidth - 76) / 2)
-    if (!retreat) battleButton(panel, '继续行动', 30, buttonY, buttonWidth, close, 'plain')
-    battleButton(
-      panel,
-      retreat ? '确认撤退' : '结束当日',
-      retreat ? (panelWidth - buttonWidth) / 2 : panelWidth - 30 - buttonWidth,
-      buttonY,
-      buttonWidth,
-      () => execute({ type: retreat ? 'retreat' : 'endDay' }),
-      'primary'
-    )
-  } else if (modal === 'result') {
+  const titles = {
+    roster: '两军战况',
+    detail: '军情卷宗',
+    weather: '天气详情',
+    settings: '军令与演出',
+  }
+  if (modal !== 'result') dialogHeader(panel, panelWidth, close, titles[modal], compact)
+  if (modal === 'result') {
     const report = battleLines(game)
     if (report) {
       const center = panelWidth / 2
@@ -189,7 +172,7 @@ export function drawBattleDialog({
       })
       const y = panelHeight - 62
       if (pages > 1) {
-        battleButton(
+        textButton(
           panel,
           '上一页',
           22,
@@ -198,9 +181,9 @@ export function drawBattleDialog({
           () => {
             onPage(Math.max(0, page - 1))
           },
-          'plain'
+          page > 0
         )
-        battleButton(
+        textButton(
           panel,
           '下一页',
           panelWidth - 132,
@@ -209,30 +192,21 @@ export function drawBattleDialog({
           () => {
             onPage(Math.min(pages - 1, page + 1))
           },
-          'plain'
+          page + 1 < pages
         )
       }
-      battleButton(
-        panel,
-        '继续',
-        center - 76,
-        y,
-        152,
-        () => {
-          onResume()
-        },
-        'primary'
-      )
+      confirmButton(panel, '继续', center - 76, y, 152, 44, () => {
+        onResume()
+      })
     }
   } else if (modal === 'roster') {
-    text(panel, '两军战况', 76, 33, 26, 0xffe29c)
     const objective = text(
       panel,
       `${battle.mode === 'attack' ? '入城或击溃敌主将' : '守城或击溃敌主将'} · ${MAX_DAYS}日限 · 断粮败`,
-      204,
-      26,
-      15,
-      0x91c6b2
+      68,
+      54,
+      14,
+      0xc6e4d8
     )
     objective.style.wordWrap = false
     addMini(panel, panelHeight, map, battle, world, zoom, screenWidth, screenHeight)
@@ -322,7 +296,6 @@ export function drawBattleDialog({
       terrain = map.tiles[unit.pos.y * map.width + unit.pos.x]!
     const side = compact ? 108 : 124
     const contentX = side + 40
-    text(panel, '军情卷宗', 76, 33, 26, 0xffe29c)
     portrait(panel, o.id, 28, 102, side)
     text(panel, o.name, contentX, 86, 25, 0x88cdb2)
     text(
@@ -357,7 +330,6 @@ export function drawBattleDialog({
       0xc6e4d8
     )
   } else if (modal === 'weather') {
-    text(panel, '天气详情', 76, 33, 26, 0xffe29c)
     const defs = Object.values(SKILL_DEFS),
       names = (items: typeof defs) =>
         items.length
@@ -388,24 +360,9 @@ export function drawBattleDialog({
     )
     text(panel, '天气每天开始时变化，也可通过天变改变。', 36, 207, compact ? 12 : 14)
   } else if (modal === 'settings') {
-    text(panel, '军令与演出', 76, 33, 26, 0xffe29c)
-    const settingRow = (name: string, y: number, action: () => void) => {
-      const row = new Container()
-      panel.addChild(row)
-      row.position.set(24, y)
-      text(row, name, (panelWidth - 48) / 2, 22, 18).anchor.set(0.5)
-      row.eventMode = 'static'
-      row.cursor = 'pointer'
-      row.hitArea = new Rectangle(0, 0, panelWidth - 48, 44)
-      row.on('pointertap', action)
-    }
-    const retreat = text(panel, '全军撤退', 64, panelHeight - 34, 18)
-    retreat.eventMode = 'static'
-    retreat.cursor = 'pointer'
-    retreat.hitArea = new Rectangle(-16, -12, 112, 44)
-    retreat.on('pointertap', () => {
-      onRetreat()
-    })
+    const settingRow = (name: string, y: number, action: () => void) =>
+      option(panel, name, 24, y, panelWidth - 48, 44, action)
+    option(panel, '全军撤退', 24, panelHeight - 56, 120, 44, onRetreat)
     settingRow(`移动速度：${fast ? '快速' : '正常'}`, 64, () => {
       onSpeed()
     })

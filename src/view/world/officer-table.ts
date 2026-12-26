@@ -1,3 +1,4 @@
+import { buttonFeedback, optionBackground, optionHover } from '../widgets/button'
 import { scrollArea } from '../widgets/scroll-area'
 import { Container, Graphics, Rectangle } from 'pixi.js'
 import type { Game, Officer } from '../../core'
@@ -116,7 +117,7 @@ export function drawOfficerTable(
       row.addChild(
         new Graphics()
           .rect(0, 0, width, rowHeight)
-          .fill({ color: 0xacf4db, alpha: 0.18 })
+          .fill({ color: 0xddcc86, alpha: 0.22 })
           .rect(0, 0, 3, rowHeight)
           .fill(0xffe29c)
       )
@@ -128,6 +129,7 @@ export function drawOfficerTable(
           .stroke({ width: 1, color: 0xbbdfd1, alpha: 0.29 })
       )
     if (props.mode !== 'readonly') {
+      if (!selected) optionHover(row, optionBackground(row, width - 9, rowHeight - 1))
       row.eventMode = 'static'
       row.cursor = 'pointer'
       row.hitArea = new Rectangle(0, 0, width - 9, rowHeight - 1)
@@ -206,7 +208,8 @@ export function drawOfficerTable(
             .lineTo((buttonWidth + 28) / 2, 30)
             .stroke({ width: 1, color: 0xffe29c })
         )
-      label(button, lead ? '主将' : '改任', buttonWidth / 2, 22, 14, 0xffe29c)
+      const title = label(button, lead ? '主将' : '改任', buttonWidth / 2, 22, 14, 0xffe29c)
+      buttonFeedback(button, title)
       button.on('pointertap', () => {
         if (area.canTap() && !lead) props.onLead(o.id)
       })

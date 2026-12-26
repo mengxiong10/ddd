@@ -12,12 +12,11 @@ export function drawMessage(
   message: FeedbackMessage,
   advance: () => void
 ) {
-  shade(notices, width, height, advance, message.campaignCity ? 0.45 : 0.01)
+  shade(notices, width, height, advance, message.campaignCity ? 0.45 : 0.16)
   if (message.campaignCity) {
-    campaignCard(notices, width, height, message.campaignCity, message.text).on(
-      'pointertap',
-      advance
-    )
+    const card = campaignCard(notices, width, height, message.campaignCity, message.text)
+    card.on('pointertap', advance)
+    continuation(card, card.width - 19, card.height - 21)
     return
   }
   const w = message.speaker ? Math.min(width - 24, 650) : Math.min(width - 36, 610)
@@ -30,7 +29,7 @@ export function drawMessage(
     text.anchor.set(0, 0)
     text.style.wordWrap = true
     text.style.breakWords = true
-    text.style.wordWrapWidth = w - portraitSize - 28
+    text.style.wordWrapWidth = w - portraitSize - 34
     text.style.lineHeight = fontSize * 1.6
     const h = padding * 2 + nameSize + 6 + text.height
     const card = paper(notices, (width - w) / 2, height - h - 14, w, h)
@@ -49,15 +48,21 @@ export function drawMessage(
     }
     card.addChild(text)
     text.position.set(portraitSize, padding + nameSize + 6)
+    continuation(card, w - 14, h - 12)
   } else {
-    const h = 96
+    const h = 82
     const card = paper(notices, (width - w) / 2, height - h - 24, w, h)
     card.on('pointertap', advance)
     const text = label(card, message.text, w / 2, h / 2, 18)
     text.style.wordWrap = true
     text.style.breakWords = true
-    text.style.wordWrapWidth = w - 44
+    text.style.wordWrapWidth = w - 64
+    continuation(card, w - 16, h - 14)
     text.style.align = 'center'
     if (text.height > h - 12) text.scale.set((h - 12) / text.height)
   }
+}
+
+function continuation(card: Container, x: number, y: number) {
+  card.addChild(new Graphics().poly([x - 5, y - 3, x + 5, y - 3, x, y + 3]).fill(0xffe29c))
 }

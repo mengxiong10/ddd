@@ -1,12 +1,15 @@
-import { Container, Graphics, Rectangle } from 'pixi.js'
+import { Container, Graphics } from 'pixi.js'
 import { amountField } from '../widgets/amount'
-import { confirmButton } from '../widgets/button'
+import { confirmButton, option } from '../widgets/button'
 import { clear } from '../widgets/container'
 import { label } from '../widgets/text'
 import { drawOfficerTable } from './officer-table'
 import type { FormContext } from './form'
 
-export function drawCampaign({ game, body, cityId, draft, w, h, submit }: FormContext) {
+export function drawCampaign(
+  { game, body, cityId, draft, w, h, submit }: FormContext,
+  roster: { offset: number }
+) {
   const state = game.getSnapshot()
   const city = state.cities[cityId]!
   const query = game.query
@@ -14,7 +17,6 @@ export function drawCampaign({ game, body, cityId, draft, w, h, submit }: FormCo
   const top = 54,
     bottom = h - 12
   let picked = [...(draft.officerIds ?? [])]
-  let rosterOffset = 0
   let amount =
     draft.provisions ??
     (draft.awaiting === 'provisions' ? query.campaignPlan(cityId, picked).recommended : 0)
@@ -45,30 +47,39 @@ export function drawCampaign({ game, body, cityId, draft, w, h, submit }: FormCo
       { title: '全部', food: city.food },
     ]
     const choiceWidth = (w - 40) / choices.length
-    choices.forEach((choice, i) => {
-      const node = body.addChild(new Container())
-      node.position.set(20 + i * choiceWidth, 155)
-      node.eventMode = 'static'
-      node.cursor = 'pointer'
-      node.hitArea = new Rectangle(0, 0, choiceWidth, 40)
-      label(node, choice.title, choiceWidth / 2, 20, 18)
-      node.on('pointertap', () => {
-        amount = choice.food
-        provisions()
+    const presets = body.addChild(new Container())
+    function drawPresets() {
+      clear(presets)
+      choices.forEach((choice, i) => {
+        option(
+          presets,
+          choice.title,
+          20 + i * choiceWidth,
+          155,
+          choiceWidth,
+          44,
+          () => {
+            amount = choice.food
+            provisions()
+          },
+          choice.food === amount
+        )
       })
-    })
+    }
+    drawPresets()
     const confirmWidth = Math.min(176, (w - 52) * 0.36)
     const confirm = confirmButton(
       body,
       `确定粮草（${amount}）`,
       w - 20 - confirmWidth,
-      h - 54,
+      h - 56,
       confirmWidth,
-      42,
+      44,
       () => submit({ slot: 'provisions', provisions: amount })
     )
     const field = amountField(w - 52 - confirmWidth, 1, city.food, amount, (n) => {
       amount = n
+      drawPresets()
       confirm.update(`确定粮草（${amount}）`)
       refresh()
     })
@@ -81,9 +92,9 @@ export function drawCampaign({ game, body, cityId, draft, w, h, submit }: FormCo
     const footer = 76
     drawOfficerTable(body, game, 20, top, w - 40, bottom - top - footer, {
       mode: 'multi',
-      scrollOffset: rosterOffset,
+      scrollOffset: roster.offset,
       onScroll: (offset) => {
-        rosterOffset = offset
+        roster.offset = offset
       },
       officers: query.officersInCity(cityId, { onlyAvailable: true }),
       selectedIds: picked,
@@ -129,7 +140,7 @@ export function drawCampaign({ game, body, cityId, draft, w, h, submit }: FormCo
       20,
       bottom - 44,
       w - 40,
-      42,
+      44,
       () => submit({ slot: 'campaign-members', officerIds: picked }),
       enabled
     )

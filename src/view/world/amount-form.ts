@@ -40,7 +40,7 @@ export function drawAmount(
         )
         .position.set(72, top + i * rowHeight)
     })
-    confirmButton(body, '输送', w / 2 - 90, bottom - 40, 180, 40, () => {
+    confirmButton(body, '输送', w / 2 - 90, bottom - 44, 180, 44, () => {
       const action = draftToAction({ ...draft, ...transport })
       if (action) fire(action)
     })
@@ -72,7 +72,7 @@ export function drawAmount(
         24,
         top,
         100,
-        40,
+        44,
         () => {
           mode = 'buy'
           render()
@@ -85,7 +85,7 @@ export function drawAmount(
         132,
         top,
         100,
-        40,
+        44,
         () => {
           mode = 'sell'
           render()
@@ -103,7 +103,7 @@ export function drawAmount(
       text(draft.command === 'recruit' ? '征兵人数' : '分配兵力', top + 12)
       top += 28
     }
-    const submitY = Math.max(top + 52, bottom - 42)
+    const submitY = Math.max(top + 52, bottom - 44)
     const submitLabel = () =>
       `${trading ? (mode === 'buy' ? '确定买入' : '确定卖出') : draft.command === 'recruit' ? '确定征兵' : '确定分配'}（${amount}）`
     const submitButton = confirmButton(
@@ -112,7 +112,7 @@ export function drawAmount(
       w / 2 - 135,
       submitY,
       270,
-      40,
+      44,
       () => {
         if (trading && amount < 1) return
         submit(trading ? { slot: 'trade-args', mode, amount } : { slot: 'amount', amount })

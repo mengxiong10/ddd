@@ -2,7 +2,8 @@ import { selectableReason } from './battle-presentation'
 import { Container, Graphics, Rectangle } from 'pixi.js'
 import type { BattleState, BattleUnit, Game } from '../../core'
 import { WEATHER_LABEL, TROOP_LABEL } from '../labels'
-import { battleSurface } from '../widgets/button'
+import { battleSurface, buttonFeedback } from '../widgets/button'
+import { paper } from '../widgets/paper'
 import { icon } from '../widgets/icon'
 import { portrait } from '../widgets/portrait'
 import { battleText } from './text'
@@ -135,7 +136,7 @@ export function drawHud({
       0xffe29c
     )
     label.anchor.set(0.5)
-    if (!busy) hotspot(hud, x, top, toolWidth, toolHeight, action)
+    if (!busy) buttonFeedback(hotspot(hud, x, top, toolWidth, toolHeight, action)!, label)
   })
   const ready = Object.values(battle.units).filter(
     (u) => u.side === 'player' && selectableReason(game, battle, u.officerId).ok
@@ -143,17 +144,17 @@ export function drawHud({
   const endWidth = busy ? 108 : ready ? (compact ? 186 : 250) : compact ? 130 : 180,
     endHeight = compact ? 46 : 62,
     endX = width - endWidth - (compact ? 8 : 20)
-  battleSurface(hud, 'primary', endX, bottom - endHeight, endWidth, endHeight)
+  battleSurface(hud, busy ? 'tool' : 'advance', endX, bottom - endHeight, endWidth, endHeight)
   const endLabel = text(
     hud,
     busy ? '跳过' : `${ready ? ready + '将待命  ' : ''}结束当日`,
     endX + endWidth / 2,
     bottom - endHeight / 2,
     compact ? 19 : 24,
-    0x40301c
+    0xffe29c
   )
   endLabel.anchor.set(0.5)
-  hotspot(hud, endX, bottom - endHeight, endWidth, endHeight, onEndDay)
+  buttonFeedback(hotspot(hud, endX, bottom - endHeight, endWidth, endHeight, onEndDay)!, endLabel)
   if (unit) {
     const side = compact ? 92 : 150,
       barHeight = compact ? 60 : 88,
@@ -188,8 +189,11 @@ export function drawHud({
       hotspot(hud, 0, bottom - barHeight, barWidth - 24, barHeight, () => confirm('detail'))
   }
   if (notice) {
-    const n = text(hud, notice, 16, height - 80, 18, 0x99452f)
-    n.style.stroke = { color: 0xf3e5c1, width: 4 }
+    const w = Math.min(360, width - 32)
+    const tip = paper(hud, (width - w) / 2, bottom - 48, w, 40)
+    tip.eventMode = 'none'
+    const n = text(tip, notice, w / 2, 20, 16, 0xfff4d9)
+    n.anchor.set(0.5)
   }
   if (showMoveHint) {
     const hintWidth = compact ? 222 : 300

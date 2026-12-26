@@ -32,7 +32,8 @@ export function drawForm(
   cityId: number,
   draft: Collect,
   onDraft: (d: CommandDraft) => void,
-  fire: (a: Action) => void
+  fire: (a: Action) => void,
+  campaignRoster: { offset: number }
 ): void {
   const body = panel.addChild(new Container())
   const state = game.getSnapshot(),
@@ -49,7 +50,7 @@ export function drawForm(
     label(body, s, w / 2, y, size, 0xc6e4d8, w - 44)
   const context = { body, game, cityId, draft, w, h, submit, fire }
   if (draft.awaiting === 'provisions' || draft.awaiting === 'campaign-members') {
-    drawCampaign(context)
+    drawCampaign(context, campaignRoster)
     return
   }
   let top = 54
@@ -96,7 +97,7 @@ export function drawForm(
         if (area.canTap() && action) fire(action)
       })
       if (!check?.ok) {
-        setEnabled(choice, false, 0.45)
+        setEnabled(choice, false)
       }
       label(
         area.content,
@@ -114,7 +115,7 @@ export function drawForm(
           (w - 48) / 2,
           i * 80 + 57,
           13,
-          0xffe29c,
+          0xffb69d,
           w - 70
         )
     })

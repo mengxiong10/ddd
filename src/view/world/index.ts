@@ -1,10 +1,10 @@
-import { dialog, dialogHeader } from '../widgets/dialog'
+import { decision, dialog, dialogHeader } from '../widgets/dialog'
 import { Container, Graphics, Rectangle } from 'pixi.js'
 import type { Game, Action, DispatchResult } from '../../core'
 import { cityChanges } from '../feedback/situation'
 import { createWorldMap } from './map'
 import { clear } from '../widgets/container'
-import { confirmButton, option, buttonFrame } from '../widgets/button'
+import { confirmButton, option, buttonFrame, buttonFeedback } from '../widgets/button'
 import { label } from '../widgets/text'
 import { portrait } from '../widgets/portrait'
 import { paper } from '../widgets/paper'
@@ -42,6 +42,8 @@ export function createWorld(
     group: CommandGroup = 'develop'
   let panel: 'cities' | 'reports' | 'month' | 'details' | null = null,
     scouted: number | null = null
+  let ending = false
+  const campaignRoster = { offset: 0 }
   let draft: CommandDraft = { kind: 'idle' }
   let lastFlags = game.getSnapshot()
   let stopMarch: (() => void) | undefined
@@ -58,19 +60,27 @@ export function createWorld(
   const map = createWorldMap(game, select, () => {
     if (!isAwaitingTargetCity(draft) && (panel || draft.kind !== 'idle')) cancel()
   })
-  root.addChild(map.root, hud)
+  const overlay = new Container()
+  root.addChild(map.root, hud, overlay)
   function cancel() {
     panel = null
+    ending = false
     scouted = null
     draft = { kind: 'idle' }
     selected = null
     draw()
   }
   function change(next: CommandDraft) {
+    if (draft.kind !== 'collect' || draft.command !== 'campaign') campaignRoster.offset = 0
     draft = next
     draw()
   }
   function back() {
+    if (ending) {
+      ending = false
+      draw()
+      return
+    }
     if (panel || scouted !== null) {
       panel = null
       scouted = null
@@ -102,11 +112,13 @@ export function createWorld(
   }
   function worldDialog(title: string, w: number, h: number, close: () => void = back) {
     const box = dialog(hud, width, height, w, h, close)
-    dialogHeader(box, w, close, 'world', title, height < 550)
+    dialogHeader(box, w, close, title, height < 550)
     return box
   }
   function draw() {
     clear(hud)
+    clear(overlay)
+    hud.interactiveChildren = !ending
     const s = game.getSnapshot(),
       query = game.query,
       viewport = { width, height }
@@ -157,7 +169,9 @@ export function createWorld(
       date.position.set(title.x - dateWidth / 2, compact ? 90 : 117)
       const lord = hud.addChild(new Container())
       lord.position.set(14, height - 130)
-      lord.addChild(new Graphics().rect(36, 44, 144, 60).fill({ color: 0xffefcb, alpha: 0.42 }))
+      const nameplate = lord.addChild(
+        new Graphics().rect(36, 44, 144, 60).fill({ color: 0xffefcb, alpha: 0.42 })
+      )
       portrait(lord, s.playerLordId, 0, 0, 110)
       label(lord, '主公', 119, 53, 11, 0x8a3928)
       label(lord, s.officers[s.playerLordId]?.name ?? '', 130, 75, 21, 0x342c20)
@@ -165,6 +179,7 @@ export function createWorld(
       lord.eventMode = 'static'
       lord.cursor = 'pointer'
       lord.hitArea = new Rectangle(0, 0, 180, 110)
+      buttonFeedback(lord, nameplate)
       lord.on('pointertap', () => {
         panel = 'cities'
         draw()
@@ -177,6 +192,7 @@ export function createWorld(
       advance.eventMode = 'static'
       advance.cursor = canAdvance ? 'pointer' : 'default'
       advance.hitArea = new Rectangle(-51, -24, 99, 49)
+      if (canAdvance) buttonFeedback(advance)
       advance.on('pointertap', () => {
         if (canAdvance) {
           cancel()
@@ -190,6 +206,7 @@ export function createWorld(
       toggle.eventMode = 'static'
       toggle.cursor = 'pointer'
       toggle.hitArea = new Rectangle(-20, -24, 43, 49)
+      buttonFeedback(toggle)
       toggle.on('pointertap', () => {
         panel = panel === 'month' ? null : 'month'
         selected = null
@@ -198,22 +215,38 @@ export function createWorld(
       })
       if (panel === 'month') {
         const menu = paper(hud, width - 163, height - 222, 148, 148)
-        option(menu, '军报', 8, 8, 132, 42, openReports)
+        option(menu, '军报', 8, 8, 132, 44, openReports)
         if (canSaveGame(s)) {
-          option(menu, '保存游戏', 8, 53, 132, 42, () => {
+          option(menu, '保存游戏', 8, 53, 132, 44, () => {
             cancel()
             save()
           })
-          option(menu, '结束游戏', 8, 98, 132, 42, end)
+          option(menu, '结束游戏', 8, 98, 132, 44, () => {
+            ending = true
+            draw()
+          })
         }
       } else if (reports[0] !== seen && draft.kind === 'idle')
-        option(hud, '军报', width - 244, height - 66, 68, 42, openReports, true)
+        option(hud, '军报', width - 244, height - 66, 68, 44, openReports)
+    }
+    if (ending) {
+      decision(
+        overlay,
+        width,
+        height,
+        '结束游戏',
+        '返回首页后，未保存的进度将丢失。',
+        '确认结束',
+        back,
+        end
+      )
+      return
     }
     const w = Math.min(width - 24, 760),
       h = Math.min(height - 24, 640)
     if (panel === 'cities') {
       const box = worldDialog('巡视城池', w, h)
-      option(box, '全图', w - 96, 10, 80, 35, () => {
+      option(box, '全图', w - 96, 10, 80, 44, () => {
         map.overview()
         cancel()
       })
@@ -295,8 +328,8 @@ export function createWorld(
             0xf8f4dd,
             tw - 285
           )
-          option(tip, '上一步', tw - 210, 10, 94, 42, back)
-          option(tip, '取消', tw - 108, 10, 94, 42, cancel)
+          option(tip, '上一步', tw - 210, 10, 94, 44, back)
+          option(tip, '取消', tw - 108, 10, 94, 44, cancel)
         }
         return
       }
@@ -305,8 +338,25 @@ export function createWorld(
       )
       const size = cityPanelLayout(viewport, wide),
         fh = Math.min(h, wide ? 640 : draft.awaiting === 'provisions' ? 260 : 354)
-      const form = worldDialog(city.name + ' · ' + name, size.width, fh)
-      drawForm(form, size.width, fh, game, selected, draft, change, fire)
+      if (draft.awaiting === 'provisions') {
+        const rosterWidth = cityPanelLayout(viewport, true).width
+        const roster = worldDialog(city.name + ' · ' + name, rosterWidth, h)
+        drawForm(
+          roster,
+          rosterWidth,
+          h,
+          game,
+          selected,
+          { ...draft, awaiting: 'campaign-members' },
+          change,
+          fire,
+          campaignRoster
+        )
+        roster.interactiveChildren = false
+      }
+      const title = draft.awaiting === 'provisions' ? '随军粮草' : name
+      const form = worldDialog(city.name + ' · ' + title, size.width, fh)
+      drawForm(form, size.width, fh, game, selected, draft, change, fire, campaignRoster)
       return
     }
     if (draft.kind !== 'pick-command') return
@@ -359,13 +409,14 @@ export function createWorld(
       height: row * 5,
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 2,
+      columnGap: 2,
+      rowGap: 0,
       alignContent: 'flex-start',
     }
     for (const cmd of COMMAND_GROUPS[group]) {
-      option(commands, COMMAND_LABEL[cmd], 0, 0, commandWidth - 2, row - 2, () =>
+      option(commands, COMMAND_LABEL[cmd], 0, 0, commandWidth - 2, row, () =>
         change(startCommand(cmd))
-      ).layout = { width: commandWidth - 2, height: row - 2 }
+      ).layout = { width: commandWidth - 2, height: row }
     }
     ;(Object.keys(COMMAND_GROUPS) as CommandGroup[]).forEach((g, i) => {
       const choose = () => {
@@ -374,14 +425,14 @@ export function createWorld(
           draw()
         }
       }
-      option(menu, COMMAND_GROUP_LABEL[g], 16, 54 + i * row, 162, row - 2, choose, group === g).on(
+      option(menu, COMMAND_GROUP_LABEL[g], 16, 54 + i * row, 162, row, choose, group === g).on(
         'pointerenter',
         (e) => {
           if (e.pointerType === 'mouse') choose()
         }
       )
     })
-    option(menu, '城池详情', 16, 54 + 4 * row, 162, row - 2, () => {
+    option(menu, '城池详情', 16, 54 + 4 * row, 162, row, () => {
       panel = 'details'
       draw()
     })

@@ -321,7 +321,7 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
       overlay.hitArea = null
       return
     }
-    drawBattleDialog({
+    const dialogs = {
       overlay,
       modal,
       menuCloud,
@@ -352,19 +352,19 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
           onResume()
         }
       },
-      onPage: (page) => {
+      onPage: (page: number) => {
         reportPage = page
         paint()
       },
-      onSide: (side) => {
+      onSide: (side: typeof rosterSide) => {
         rosterSide = side
         rosterOffset = 0
         paint()
       },
-      onScroll: (offset) => {
+      onScroll: (offset: number) => {
         rosterOffset = offset
       },
-      onOfficer: (id) => {
+      onOfficer: (id: number) => {
         selected = id
         modalBack = 'roster'
         confirm('detail')
@@ -383,7 +383,13 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
         saveSettings()
         paint()
       },
-    })
+    }
+    if (modalBack) {
+      const previous = overlay.addChild(new Container())
+      drawBattleDialog({ ...dialogs, overlay: previous, modal: modalBack })
+      previous.interactiveChildren = false
+    }
+    drawBattleDialog(dialogs)
   }
   world.eventMode = 'static'
   world.hitArea = new Rectangle(0, 0, map.width * TILE, map.height * TILE)

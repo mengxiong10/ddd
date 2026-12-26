@@ -86,23 +86,27 @@ export function drawMenu({
       top + headerHeight + 8,
       Math.min(bottom - menuHeight - (compact ? 68 : 100), anchor.y - 55)
     )
-  hud.addChild(
-    new Graphics()
-      .rect(mx, my, menuWidth, menuHeight)
-      .fill({ color: 0x103733, alpha: 0.97 })
-      .stroke({ color: 0xdfc689, width: 1, alpha: 0.4 })
-  )
+  paper(hud, mx, my, menuWidth, menuHeight)
   choices.forEach(([label, name, action], i) => {
     const y = my + 7 + i * rowHeight
     const row = hud.addChild(new Container())
     row.position.set(mx + 7, y)
-    const bg = optionBackground(row, menuWidth - 14, rowHeight)
+    const active = name === 'skill' && draft.kind === 'cast-pick-skill'
+    const bg = optionBackground(row, menuWidth - 14, rowHeight, active)
+    if (active) row.addChild(new Graphics().rect(0, 6, 3, rowHeight - 12).fill(0xffe29c))
     icon(hud, name, mx + 36, y + (rowHeight - 18) / 2, 18)
-    const t = text(hud, label, mx + 65, y + rowHeight / 2, compact ? 17 : 20, 0xfff4d9)
+    const t = text(
+      hud,
+      label,
+      mx + 65,
+      y + rowHeight / 2,
+      compact ? 17 : 20,
+      active ? 0xffe29c : 0xfff4d9
+    )
     t.anchor.set(0, 0.5)
     const hit = hotspot(hud, mx + 7, y, menuWidth - 14, rowHeight, action)
     if (hit) {
-      optionHover(hit, bg)
+      optionHover(hit, bg, active)
       hit.on('pointerover', (event) => {
         if (event.pointerType !== 'mouse') return
         if (name === 'skill' && draft.kind === 'unit') {

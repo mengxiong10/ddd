@@ -1,5 +1,4 @@
 import { drawText, fitWidth, label } from './text'
-import { Button } from '@pixi/ui'
 import {
   Assets,
   Container,
@@ -76,14 +75,13 @@ export function gameButton(
   width: number,
   height: number,
   onPress: () => void,
-  cover?: 'start' | 'restore',
-  enabled = true
+  cover: 'start' | 'restore'
 ) {
   const root = new Container()
   const face = root.addChild(buttonFrame(width, height, cover === 'restore'))
-  const title = drawText(root, label, width / 2, height / 2, {
-    fontFamily: cover ? 'Calligraphy, Shanhe, serif' : 'Shanhe, serif',
-    fontSize: Math.min(cover ? 30 : 20, height * 0.49),
+  const title = drawText(face, label, width / 2, height / 2, {
+    fontFamily: 'Calligraphy, Shanhe, serif',
+    fontSize: Math.min(30, height * 0.49),
     fontWeight: '600',
     letterSpacing: 1.5,
     fill: 0xf7e8c2,
@@ -92,25 +90,8 @@ export function gameButton(
   title.anchor.set(0.5)
   title.eventMode = 'none'
   fitWidth(title, width - 18)
-  const controller = new Button(root)
   bindButton(root, width, height, onPress)
-  controller.onHover.connect(() => (face.alpha = 0.86))
-  controller.onOut.connect(() => (face.alpha = 1))
-  // PixiUI's desktop click misses touch on hybrid screens.
-  root.on('pointerdown', () => {
-    face.y = 1
-    title.y = height / 2 + 1
-  })
-  const release = () => {
-    face.y = 0
-    title.y = height / 2
-  }
-  root.on('pointerup', release).on('pointerupoutside', release).on('pointercancel', release)
-  root.once('destroyed', () => {
-    controller.onHover.disconnectAll()
-    controller.onOut.disconnectAll()
-  })
-  setEnabled(root, enabled)
+  buttonFeedback(root, face)
   return root
 }
 function bindButton(node: Container, width: number, height: number, press: () => void) {
@@ -120,7 +101,28 @@ function bindButton(node: Container, width: number, height: number, press: () =>
   node.on('pointertap', press)
 }
 
-export function setEnabled(node: Container, enabled: boolean, disabledAlpha = 0.4) {
+export function buttonFeedback(node: Container, face: Container = node) {
+  const y = face.y
+  const release = () => {
+    face.y = y
+  }
+  node
+    .on('pointerover', () => {
+      face.alpha = 0.86
+    })
+    .on('pointerout', () => {
+      face.alpha = 1
+      release()
+    })
+    .on('pointerdown', () => {
+      face.y = y + 1
+    })
+    .on('pointerup', release)
+    .on('pointerupoutside', release)
+    .on('pointercancel', release)
+}
+
+export function setEnabled(node: Container, enabled: boolean, disabledAlpha = 0.55) {
   node.alpha = enabled ? 1 : disabledAlpha
   node.eventMode = enabled ? 'static' : 'none'
 }
@@ -135,9 +137,18 @@ export function optionBackground(parent: Container, w: number, h: number, active
   return bg
 }
 export function optionHover(node: Container, bg: Graphics, active = false) {
+  const reset = () => {
+    bg.alpha = active ? 0.22 : 0.055
+  }
   node
     .on('pointerover', () => (bg.alpha = active ? 0.3 : 0.15))
-    .on('pointerout', () => (bg.alpha = active ? 0.22 : 0.055))
+    .on('pointerout', reset)
+    .on('pointerdown', () => {
+      bg.alpha = 0.38
+    })
+    .on('pointerup', reset)
+    .on('pointercancel', reset)
+    .on('pointerupoutside', reset)
 }
 export function option(
   parent: Container,
@@ -153,6 +164,7 @@ export function option(
   node.position.set(x, y)
   const bg = optionBackground(node, w, h, active)
   label(node, text, w / 2, h / 2, Math.min(18, h * 0.51), active ? 0xffe29c : 0xf8f4dd, w - 10)
+  if (active) node.addChild(new Graphics().rect(0, 6, 3, h - 12).fill(0xffe29c))
   optionHover(node, bg, active)
   bindButton(node, w, h, press)
   return node
@@ -176,20 +188,32 @@ export function confirmButton(
   w: number,
   h: number,
   press: () => void,
-  enabled = true
+  enabled = true,
+  style: 'primary' | 'danger' = 'primary'
 ) {
   const node = parent.addChild(new Container())
   node.position.set(x, y)
-  const gradient = optionGradient
-  node.addChild(new Graphics().poly([6, 2, w, 0, w - 7, h - 2, 0, h]).fill(gradient))
-  const title = label(node, text, w / 2, h / 2, 18, 0x13312c, w - 20)
+  const face = node.addChild(new Container())
+  face.addChild(
+    new Graphics().rect(0, 0, w, h).fill(style === 'danger' ? frameGradients[0]! : optionGradient)
+  )
+  const title = label(
+    face,
+    text,
+    w / 2,
+    h / 2,
+    18,
+    style === 'danger' ? 0xfff4d9 : 0x13312c,
+    w - 20
+  )
   bindButton(node, w, h, press)
-  setEnabled(node, enabled, 0.45)
+  buttonFeedback(node, face)
+  setEnabled(node, enabled)
   return {
     update(text: string, enabled = true) {
       title.text = text
       fitWidth(title, w - 20)
-      setEnabled(node, enabled, 0.45)
+      setEnabled(node, enabled)
     },
   }
 }
@@ -200,7 +224,7 @@ const battleSurfaces = new Map<string, GraphicsContext>()
 
 export function battleSurface(
   parent: Container,
-  kind: 'fade' | 'tool' | 'primary',
+  kind: 'fade' | 'tool' | 'advance',
   x: number,
   y: number,
   w: number,
@@ -213,7 +237,7 @@ export function battleSurface(
         ? ['#092927f7', '#103733ef', '#10373300']
         : kind === 'tool'
           ? ['#0c2929ed', '#0a2f2d', '#143b33ed']
-          : ['#b48342', '#ffe4a0', '#c4904b']
+          : ['#a45336', '#8b3828', '#59271f']
     const gradient = new FillGradient({
       type: 'linear',
       start: { x: 0, y: 0 },
@@ -234,28 +258,21 @@ export function battleSurface(
   surface.scale.set(w / 100, h / 100)
 }
 
-export function battleButton(
+export function textButton(
   parent: Container,
   text: string,
   x: number,
   y: number,
   width: number,
   action: () => void,
-  style: 'plain' | 'primary'
+  enabled = true
 ) {
   const node = parent.addChild(new Container())
   node.position.set(x, y)
-  const height = 44
-  if (style === 'primary') battleSurface(node, 'primary', 0, 0, width, height)
-  const title = drawText(node, text, width / 2, height / 2, {
-    fontFamily: 'Shanhe, Noto Serif SC, serif',
-    fontSize: 17,
-    fill: style === 'primary' ? 0x262619 : 0xffe29c,
-    padding: 4,
-  })
-
-  title.anchor.set(0.5)
-  bindButton(node, width, height, action)
+  const title = label(node, text, width / 2, 22, 17, 0xffe29c, width - 8)
+  bindButton(node, width, 44, action)
+  buttonFeedback(node, title)
+  setEnabled(node, enabled)
   return node
 }
 
@@ -279,7 +296,8 @@ export function loadButton(
   const node = parent.addChild(new Container())
   node.position.set(x, y)
   const gradient = loadGradient
-  node.addChild(
+  const face = node.addChild(new Container())
+  face.addChild(
     new Graphics()
       .rect(0, 0, 86, 44)
       .fill(gradient)
@@ -287,7 +305,8 @@ export function loadButton(
       .rect(2, 2, 82, 40)
       .stroke({ color: 0xbdab70, width: 1 })
   )
-  label(node, '读取', 43, 22, 16, 0xf4e5bf)
+  label(face, '读取', 43, 22, 16, 0xf4e5bf)
   bindButton(node, 86, 44, press)
+  buttonFeedback(node, face)
   setEnabled(node, enabled)
 }

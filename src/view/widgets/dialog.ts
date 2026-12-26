@@ -1,6 +1,7 @@
 import { Container, FillGradient, Graphics, Rectangle } from 'pixi.js'
 import { paper, shade } from './paper'
 import { label } from './text'
+import { buttonFeedback, confirmButton, option } from './button'
 
 export function dialog(
   parent: Container,
@@ -19,27 +20,17 @@ export function dialogHeader(
   box: Container,
   w: number,
   close: () => void,
-  style: 'world' | 'battle',
-  title = '',
+  title: string,
   compact = false
 ) {
-  const battle = style === 'battle'
   const back = box.addChild(new Container())
-  back.position.set(battle ? 26 : 16, battle ? 28 : 8)
+  back.position.set(16, 8)
   back.eventMode = 'static'
   back.cursor = 'pointer'
   back.hitArea = new Rectangle(0, 0, 44, 44)
-  label(back, '‹', 22, 22, battle ? 32 : 25, battle ? 0xffe29c : 0xf8f4dd)
+  const arrow = label(back, '‹', 22, 22, 30, 0xffe29c)
+  buttonFeedback(back, arrow)
   back.on('pointertap', close)
-  if (battle) {
-    box.addChild(
-      new Graphics()
-        .moveTo(28, 73)
-        .lineTo(w - 28, 73)
-        .stroke({ color: 0xdfc689, width: 1, alpha: 0.65 })
-    )
-    return
-  }
   dialogTitle(box, title, 68, 30, w - 44, compact ? 19 : 30)
 }
 
@@ -86,7 +77,7 @@ export function closeButton(
   node.eventMode = 'static'
   node.cursor = 'pointer'
   node.hitArea = new Rectangle(-22, -22, 44, 44)
-  node.addChild(
+  const cross = node.addChild(
     new Graphics()
       .moveTo(-4, -4)
       .lineTo(4, 4)
@@ -94,5 +85,25 @@ export function closeButton(
       .lineTo(-4, 4)
       .stroke({ color, width: 1.2 })
   )
+  buttonFeedback(node, cross)
   node.on('pointertap', close)
+}
+
+export function decision(
+  parent: Container,
+  width: number,
+  height: number,
+  title: string,
+  detail: string,
+  action: string,
+  cancel: () => void,
+  accept: () => void,
+  danger = true
+) {
+  const w = Math.min(width - 24, 440)
+  const box = dialog(parent, width, height, w, 208, cancel)
+  label(box, title, w / 2, 38, 24, danger ? 0xffb69d : 0xffe29c)
+  label(box, detail, w / 2, 92, 17, 0xf8f4dd, w - 36)
+  option(box, '取消', w / 2 - 166, 138, 152, 44, cancel)
+  confirmButton(box, action, w / 2 + 14, 138, 152, 44, accept, true, danger ? 'danger' : 'primary')
 }

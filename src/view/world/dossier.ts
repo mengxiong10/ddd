@@ -6,7 +6,7 @@ import { STATUS_LABEL, itemEffectText } from '../labels'
 import { drawOfficerTable } from './officer-table'
 import { clear } from '../widgets/container'
 import { label } from '../widgets/text'
-import { option } from '../widgets/button'
+import { option, buttonFeedback } from '../widgets/button'
 
 export function rows(
   parent: Container,
@@ -89,7 +89,7 @@ export function dossier(panel: Container, w: number, h: number, game: Game, id: 
         node.addChild(
           new Graphics()
             .rect(0, 0, tabWidth - 4, 44)
-            .fill({ color: 0xacf4db, alpha: 0.15 })
+            .fill({ color: 0xddcc86, alpha: 0.22 })
             .rect(0, 42, tabWidth - 4, 2)
             .fill(0xffe29c)
         )
@@ -103,6 +103,7 @@ export function dossier(panel: Container, w: number, h: number, game: Game, id: 
       )
       if (counts[i] !== null)
         label(node, String(counts[i]), title.x + title.width / 2 + 10, 17, 11, 0xc6e4d8)
+      buttonFeedback(node, title)
       node.on('pointertap', () => show(i))
     })
     if (tab === 0) {

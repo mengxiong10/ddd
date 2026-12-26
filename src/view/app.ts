@@ -9,8 +9,8 @@ import type { FeedbackMessage } from './feedback/messages'
 import { clear } from './widgets/container'
 import { label } from './widgets/text'
 import { dialog } from './widgets/dialog'
-import { shade } from './widgets/paper'
-import { option } from './widgets/button'
+import { paper, shade } from './widgets/paper'
+import { option, confirmButton } from './widgets/button'
 import { createBattle } from './battle'
 import { preloadBattleArt } from './battle/terrain'
 import { drawMessage } from './feedback/message'
@@ -111,6 +111,7 @@ export function createClient(stage: Container, renderer: Renderer) {
   let unsubscribe: (() => void) | undefined
   let disposed = false
   function setModal(next: Screen | null) {
+    if (!messages.length) clear(notices)
     modal?.destroy()
     modal = next
     if (next) {
@@ -139,19 +140,10 @@ export function createClient(stage: Container, renderer: Renderer) {
         layer.interactiveChildren = true
       }
       option(card, '返回', 45, 88, 138, 44, close)
-      option(
-        card,
-        '重试',
-        207,
-        88,
-        138,
-        44,
-        () => {
-          close()
-          void start(next)
-        },
-        true
-      )
+      confirmButton(card, '重试', 207, 88, 138, 44, () => {
+        close()
+        void start(next)
+      })
       return
     }
     if (disposed || layer.destroyed) return
@@ -189,7 +181,17 @@ export function createClient(stage: Container, renderer: Renderer) {
     }
   }
   function dispatch(action: Action) {
+    if (!messages.length) clear(notices)
     const { result, messages: batch } = dispatchWithReports(game!, action)
+    if (!result.ok && batch.length) {
+      window.clearTimeout(timer)
+      stage.addChild(notices)
+      const tip = paper(notices, (width - 360) / 2, height - 65, 360, 44)
+      tip.eventMode = 'none'
+      label(tip, batch[0]!.text, 180, 22, 16, 0xffb69d, 330)
+      timer = window.setTimeout(() => clear(notices), batch[0]!.duration)
+      return result
+    }
     messages.push(...batch)
     if (batch.length) showMessage()
     return result

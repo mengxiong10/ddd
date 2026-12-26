@@ -6,7 +6,7 @@ import { portrait } from './widgets/portrait'
 import { drawText, fitWidth } from './widgets/text'
 import { clear } from './widgets/container'
 import { confirmButton, loadButton, option, setEnabled } from './widgets/button'
-import { closeButton, dialogTitle } from './widgets/dialog'
+import { closeButton, dialogHeader, decision } from './widgets/dialog'
 import { paper } from './widgets/paper'
 
 const errors: Record<SaveError, string> = {
@@ -38,6 +38,7 @@ export function createSaveDialog(
   const shade = new Graphics()
   root.addChild(shade)
   const panel = root.addChild(new Container())
+  const overlay = root.addChild(new Container())
   let scroll: Texture | undefined
   if (mode === 'load') {
     void Assets.load<Texture>(SHANHE_ART.scroll)
@@ -55,21 +56,20 @@ export function createSaveDialog(
   let height = 440
   function draw() {
     clear(panel)
+    clear(overlay)
+    panel.interactiveChildren = !confirm
     const compact = height <= 500
     const world = mode === 'save'
     const w = compact ? 600 : 680
     const rowHeight = compact ? 64 : 96
     const gap = compact ? 7 : 12
     const top = compact ? 62 : 91
-    const h = confirm
-      ? compact
-        ? 238
-        : 282
-      : top +
-        entries.length * rowHeight +
-        (entries.length - 1) * gap +
-        (compact ? 47 : 65) +
-        (message ? 24 : 0)
+    const h =
+      top +
+      entries.length * rowHeight +
+      (entries.length - 1) * gap +
+      (compact ? 47 : 65) +
+      (message ? 24 : 0)
     const scale = Math.max(0.01, Math.min(1, (width - 20) / w, (height - 16) / h))
     panel.scale.set(scale)
     panel.position.set((width - w * scale) / 2, (height - h * scale) / 2)
@@ -111,35 +111,29 @@ export function createSaveDialog(
       node.anchor.set(center ? 0.5 : 0, 0.5)
       return node
     }
-    const title = confirm ? '覆盖存档' : world ? '保存游戏' : '恢复游戏'
-    if (world) dialogTitle(content, title, 18, compact ? 28 : 36, w - 60, compact ? 22 : 28)
+    if (world) dialogHeader(content, w, onClose, '保存游戏', compact)
     else {
-      const heading = text(title, w / 2, compact ? 35 : 49, compact ? 22 : 28, ink, true)
+      const heading = text('恢复游戏', w / 2, compact ? 35 : 49, compact ? 22 : 28, ink, true)
       heading.style.letterSpacing = (heading.style.fontSize as number) * 0.18
       heading.style.fontWeight = '600'
+      closeButton(content, w - 32, compact ? 32 : 38, onClose, ink)
     }
-    closeButton(content, w - 32, compact ? 32 : 38, onClose, ink)
     if (confirm) {
-      text(`是否覆盖${names[confirm.slot]}？`, w / 2, h - 156, 18, ink, true)
-      text(
-        confirm.status === 'saved'
-          ? `${confirm.lordName} · ${confirm.year}年 ${confirm.month}月`
-          : '此位置已有无法读取的存档。',
-        w / 2,
-        h - 120,
-        18,
-        ink,
-        true
+      const entry = confirm
+      const detail =
+        entry.status === 'saved'
+          ? entry.lordName + ' · ' + entry.year + '年 ' + entry.month + '月'
+          : '无法读取'
+      decision(
+        overlay,
+        width,
+        height,
+        '覆盖' + names[entry.slot],
+        detail + ' · 原存档将被当前进度替换。',
+        '确认覆盖',
+        cancel,
+        () => write(entry)
       )
-      text('原存档将被当前进度替换。', w / 2, h - 88, 14, muted, true)
-      option(content, '取消', w / 2 - 132, h - 54, 120, 44, () => {
-        confirm = null
-        draw()
-      })
-      confirmButton(content, '确认覆盖', w / 2 + 12, h - 54, 120, 44, () => {
-        if (confirm) write(confirm)
-      })
-      return
     }
     const inset = compact ? 28 : 34
     const portraitSize = compact ? 52 : 76
@@ -225,6 +219,10 @@ export function createSaveDialog(
         w - 80
       )
   }
+  function cancel() {
+    confirm = null
+    draw()
+  }
   function write(entry: SaveEntry) {
     if (!game) return
     const result = saveGame(entry.slot, game, entry.token)
@@ -260,17 +258,23 @@ export function createSaveDialog(
   function resize(w: number, h: number) {
     width = w
     height = h
-    shade.clear().rect(0, 0, width, height).fill({ color: 0x201e16, alpha: 0.65 })
+    shade
+      .clear()
+      .rect(0, 0, width, height)
+      .fill({ color: 0x201e16, alpha: mode === 'load' ? 0.65 : 0.36 })
     shade.eventMode = 'static'
 
     draw()
   }
-  const key = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && root.interactiveChildren) onClose()
+  function back() {
+    if (!root.interactiveChildren) return
+    if (confirm) cancel()
+    else onClose()
   }
-  shade.on('pointertap', () => {
-    if (root.interactiveChildren) onClose()
-  })
+  const key = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') back()
+  }
+  shade.on('pointertap', back)
   window.addEventListener('keydown', key)
   window.addEventListener('storage', refresh)
   resize(width, height)
