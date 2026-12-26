@@ -16,14 +16,14 @@ export function watchUpdates(stage: Container, client: Container) {
     clear(layer)
     const version = label(
       layer,
-      'v' + __APP_VERSION__ + ' · ' + __APP_COMMIT__,
+      'v' + __APP_VERSION__ + (import.meta.env.DEV ? ' · ' + __APP_COMMIT__ : ''),
       width - 10,
       height - 9,
       10,
-      0x624a33
+      0xf2e1ba
     )
     version.anchor.x = 1
-    version.alpha = 0.7
+    version.alpha = import.meta.env.DEV ? 0.85 : 0.55
     version.eventMode = 'none'
     client.interactiveChildren = !waiting
     if (!waiting) return

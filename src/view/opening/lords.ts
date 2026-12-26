@@ -85,7 +85,7 @@ export function drawLords(
           : Math.max(22, Math.min(32, width * 0.023)),
       selected ? 0xffedca : 0x30251b
     )
-    label(
+    const stats = label(
       list,
       `${l.cityCount}城 · ${l.officerCount}将`,
       name.x + name.width + 5,
@@ -95,6 +95,17 @@ export function drawLords(
       false,
       false
     )
+    const badgeW = 30,
+      badgeH = 16,
+      badgeX = x + w - (compact ? 30 : 34) - badgeW,
+      badgeY = y + (rowH - badgeH) / 2
+    const available = badgeX - 5 - stats.x
+    if (stats.width > available) stats.scale.set(available / stats.width)
+    const badgeColors = { 简单: 0x477446, 适中: 0x52758a, 艰难: 0xa26d2d, 极难: 0x993f32 }
+    list.addChild(
+      new Graphics().roundRect(badgeX, badgeY, badgeW, badgeH, 4).fill(badgeColors[l.difficulty])
+    )
+    label(list, l.difficulty, badgeX + badgeW / 2, badgeY + 2, 10, 0xfff4d9, true, false)
     const iconX = x + w - (compact ? 16 : 18)
     const iconY = y + rowH / 2
     const icon = new Graphics()

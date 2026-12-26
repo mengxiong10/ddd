@@ -1,6 +1,7 @@
 import { Container, Graphics, Ticker } from 'pixi.js'
 import type { BattleState, BattleMap } from '../../core'
 import { TILE } from './terrain'
+import { FACTION_PLAYER, FACTION_ENEMY } from '../faction-colors'
 const terrainColors = {
   plain: 0xe3d9aa,
   grass: 0xb7bb86,
@@ -12,8 +13,8 @@ const terrainColors = {
   city: 0x665f48,
 }
 export const miniSizeFor = (panelHeight: number) => Math.min(204, Math.max(110, panelHeight * 0.42))
-export const MINI_PLAYER = 0x568db9
-export const MINI_ENEMY = 0xb54b35
+export const MINI_PLAYER = FACTION_PLAYER
+export const MINI_ENEMY = FACTION_ENEMY
 export function addMini(
   parent: Container,
   panelHeight: number,

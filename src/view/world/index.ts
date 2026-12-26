@@ -1,5 +1,5 @@
 import { decision, dialog, dialogHeader } from '../widgets/dialog'
-import { Container, Graphics, Rectangle } from 'pixi.js'
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js'
 import type { Game, Action, DispatchResult } from '../../core'
 import { cityChanges } from '../feedback/situation'
 import { createWorldMap } from './map'
@@ -26,6 +26,8 @@ import {
 import { canSaveGame, reportsFor } from '../../saves'
 import { dossier, rows } from './dossier'
 import { drawForm } from './form'
+import { SHANHE_ART } from '../assets/registry'
+import frames from '../assets/city-frames.json'
 
 export function createWorld(
   game: Game,
@@ -35,9 +37,25 @@ export function createWorld(
 ) {
   const root = new Container(),
     hud = new Container()
+  let legendTextures: Record<string, Texture> | null = null
+  void Assets.load<Texture>(SHANHE_ART.cityAtlas)
+    .then((atlas) => {
+      if (root.destroyed) return
+      legendTextures = Object.fromEntries(
+        Object.entries(frames).map(([kind, frame]) => [
+          kind,
+          new Texture({
+            source: atlas.source,
+            frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
+          }),
+        ])
+      )
+      if (width && height) draw()
+    })
+    .catch(console.error)
   let width = 0,
     height = 0,
-    selected: number | null = null,
+    selected: number | null = game.query.playerCities()[0]?.id ?? null,
     anchor = { x: 0, y: 0 },
     group: CommandGroup = 'develop'
   let panel: 'cities' | 'reports' | 'month' | 'details' | null = null,
@@ -65,7 +83,10 @@ export function createWorld(
   }
   let seen = reportsFor(game)[0]
   const map = createWorldMap(game, select, () => {
-    if (!isAwaitingTargetCity(draft) && (panel || draft.kind !== 'idle')) cancel()
+    if (!isAwaitingTargetCity(draft) && (panel || draft.kind !== 'idle')) {
+      if (!panel && draft.kind === 'pick-command') change({ kind: 'idle' })
+      else cancel()
+    }
   })
   const overlay = new Container()
   root.addChild(map.root, hud, overlay)
@@ -182,7 +203,25 @@ export function createWorld(
       const dateWidth = addDatePart('月', unitSize, monthEnd + 2)
       date.position.set(title.x - dateWidth / 2, compact ? 90 : 117)
       const lord = hud.addChild(new Container())
-      lord.position.set(14, height - 130)
+      lord.position.set(14, height - 144)
+      const legend = hud.addChild(new Container())
+      legend.position.set(24, height - 32)
+      ;(
+        [
+          ['我方', 'player'],
+          ['敌方', 'enemy'],
+          ['空城', 'empty'],
+        ] as const
+      ).forEach(([text, kind], i) => {
+        const x = i * 52
+        if (legendTextures) {
+          const image = legend.addChild(new Sprite(legendTextures[kind]))
+          image.width = 22
+          image.height = 16.5
+          image.position.set(x, 0)
+        }
+        label(legend, text, x + 34, 8, 10, 0x342c20)
+      })
       const nameplate = lord.addChild(
         new Graphics().rect(36, 44, 144, 60).fill({ color: 0xffefcb, alpha: 0.42 })
       )
@@ -389,8 +428,8 @@ export function createWorld(
     }
     if (draft.kind !== 'pick-command') return
     const box = cityMenuLayout(anchor, viewport, mine)
-    const row = Math.min(height < 550 ? 44 : 50, (box.maxHeight - 64) / 5)
-    const menu = paper(hud, box.x, box.y, box.width, mine ? row * 5 + 64 : 132)
+    const row = box.row
+    const menu = paper(hud, box.x, box.y, box.width, box.height)
     label(menu, city.name, mine ? 54 : box.width / 2, 28, 24).style.fontFamily = 'Calligraphy'
     if (mine) {
       label(
@@ -490,6 +529,7 @@ export function createWorld(
       stopMarch?.()
       map.destroy()
       root.destroy({ children: true })
+      if (legendTextures) Object.values(legendTextures).forEach((texture) => texture.destroy(false))
     },
   }
 }

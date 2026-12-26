@@ -1,12 +1,12 @@
 {
   "player": {
-    "x": 2,
+    "x": 326,
     "y": 2,
     "width": 320,
     "height": 240
   },
   "enemy": {
-    "x": 326,
+    "x": 2,
     "y": 2,
     "width": 320,
     "height": 240

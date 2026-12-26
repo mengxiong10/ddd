@@ -5,6 +5,12 @@ import { selectableReason } from './battle-presentation'
 import { BATTLE_STATUS_LABEL } from '../labels'
 import { TILE } from './terrain'
 import { battleText } from './text'
+import {
+  FACTION_PLAYER,
+  FACTION_ENEMY,
+  FACTION_PLAYER_DARK,
+  FACTION_ENEMY_DARK,
+} from '../faction-colors'
 
 const unitFrames = { infantry: 0, cavalry: 1, archer: 2, navy: 3, mystic: 4, elite: 5 }
 export function drawBoard({
@@ -121,7 +127,7 @@ export function drawBoard({
       node.cursor = 'pointer'
     node.hitArea = new Rectangle(-34, -43, 68, 100)
     node.position.set((pos.x + 0.5) * TILE, (pos.y + 0.5) * TILE)
-    const color = u.side === 'player' ? 0x668391 : 0xa15f48
+    const color = u.side === 'player' ? FACTION_PLAYER : FACTION_ENEMY
     if (map.tiles[pos.y * map.width + pos.x] === 'river')
       node.addChild(
         new Graphics()
@@ -170,7 +176,10 @@ export function drawBoard({
     name.anchor.set(0.5)
     name.scale.set(Math.min(1.7, Math.max(1, 1 / zoom)))
     name.style.fontWeight = '600'
-    name.style.stroke = { color: u.side === 'player' ? 0x183749 : 0x822e22, width: 4 }
+    name.style.stroke = {
+      color: u.side === 'player' ? FACTION_PLAYER_DARK : FACTION_ENEMY_DARK,
+      width: 4,
+    }
     const count = text(node, String(u.troops), 0, 57, 12, 0x51422d)
     count.anchor.set(0.5)
     count.scale.set(Math.min(1.8, Math.max(1, 1 / zoom)))

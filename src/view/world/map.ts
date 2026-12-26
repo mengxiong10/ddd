@@ -14,6 +14,12 @@ import {
   lordSurname,
 } from './shanhe-map-view'
 import { clampMapZoom, mapCoverScale } from '../map-zoom'
+import {
+  FACTION_PLAYER,
+  FACTION_ENEMY,
+  FACTION_PLAYER_DARK,
+  FACTION_ENEMY_DARK,
+} from '../faction-colors'
 
 const sameIds = (a: readonly number[] | null, b: readonly number[] | null) =>
   a === b || (a !== null && b !== null && a.length === b.length && a.every((id, i) => id === b[i]))
@@ -145,8 +151,8 @@ export function createWorldMap(
         own = city.lordId === state.playerLordId,
         empty = city.lordId === null
       const kind = empty ? 'empty' : own ? 'player' : 'enemy'
-      const color = own ? 0x245d53 : empty ? 0x596b60 : 0x99452f
-      const labelColor = own ? 0x244e45 : empty ? 0x3b5148 : 0x6a3828
+      const color = own ? FACTION_PLAYER : empty ? 0x596b60 : FACTION_ENEMY
+      const labelColor = own ? FACTION_PLAYER_DARK : empty ? 0x3b5148 : FACTION_ENEMY_DARK
       const surname =
         city.lordId === null ? '' : lordSurname(state.officers[city.lordId]?.name ?? '')
       const key = `${city.name}|${city.x}|${city.y}|${kind}|${surname}|${city.status}|${!!textures}|${compact}`
@@ -412,7 +418,7 @@ export function createWorldMap(
             .lineTo(0, -45)
             .stroke({ color: 0x423321, width: 2 })
             .poly([0, -45, left ? 24 : -24, -42, 0, -30])
-            .fill(0x174e43)
+            .fill(FACTION_PLAYER)
         )
         stop = animate(
           1680,
@@ -447,7 +453,7 @@ export function createWorldMap(
         const ring = effectsLayer.addChild(
           new Graphics()
             .ellipse(0, 12, 44 * CITY_SCALE, 24 * CITY_SCALE)
-            .stroke({ width: 5 * CITY_SCALE, color: own ? 0x245d53 : 0x99452f })
+            .stroke({ width: 5 * CITY_SCALE, color: own ? FACTION_PLAYER : FACTION_ENEMY })
         )
         ring.position.copyFrom(item.node.position)
         let caption: Container | null = null
@@ -469,7 +475,7 @@ export function createWorldMap(
                 title.width + 18,
                 title.height + 10
               )
-              .fill(own ? 0x245d53 : 0x893926),
+              .fill(own ? FACTION_PLAYER : FACTION_ENEMY),
             title
           )
           caption.position.set(

@@ -31,6 +31,7 @@ interface ScenarioLordSummary {
   readonly cityCount: number
   /** 已登场且归属该势力的武将人数，包含君主本人。 */
   readonly officerCount: number
+  readonly difficulty: '简单' | '适中' | '艰难' | '极难'
   /** 君主静态武力（只读摘要，零规则，选君主卡片展示用）。 */
   readonly force: number
   /** 君主静态智力（只读摘要）。 */
@@ -152,20 +153,64 @@ export function lordsForScenario(scenarioId: ScenarioId): readonly ScenarioLordS
   for (const city of data.cities) {
     if (city.lordId !== null) cityCounts.set(city.lordId, (cityCounts.get(city.lordId) ?? 0) + 1)
   }
+  // 开局参考以城池和武将数量为主；资源、兵力、武将素质和邻敌压力只作有限修正。
+  const strengths = new Map<OfficerId, number>()
+  for (const id of cityCounts.keys()) {
+    const cities = data.cities.filter((city) => city.lordId === id)
+    const officers = data.officers.filter(
+      (officer) => officer.lordId === id && officer.cityId !== null
+    )
+    strengths.set(
+      id,
+      cities.reduce(
+        (sum, city) =>
+          sum +
+          1 +
+          city.gold / 500 +
+          city.food / 1500 +
+          (city.agriculture + city.commerce) / 10000 +
+          city.reserveTroops / 3000,
+        0
+      ) +
+        officers.reduce(
+          (sum, officer) =>
+            sum + 0.3 + (officer.force + officer.intelligence) / 600 + officer.troops / 3000,
+          0
+        )
+    )
+  }
+  const cityById = byId(data.cities)
   return [...cityCounts.entries()]
-    .map(([id, cityCount]) => {
+    .map(([id, cityCount]): ScenarioLordSummary => {
       const officer = data.officers.find(
         (candidate) => candidate.id === id && candidate.lordId === id
       )
       if (!officer) throw new Error(`scenario ${scenarioId} has invalid lord: ${id}`)
+      const neighbors = new Set<OfficerId>()
+      for (const [a, b] of ADJACENCY_EDGES) {
+        const first = cityById.get(a)?.lordId
+        const second = cityById.get(b)?.lordId
+        if (first === id && second != null && second !== id) neighbors.add(second)
+        if (second === id && first != null && first !== id) neighbors.add(first)
+      }
+      const officerCount = data.officers.filter(
+        (candidate) => candidate.lordId === id && candidate.cityId !== null
+      ).length
+      const ownStrength = strengths.get(id)!
+      const strongestNeighbor = Math.max(0, ...[...neighbors].map((n) => strengths.get(n) ?? 0))
+      const base = cityCount * 2 + officerCount * 0.6
+      const resourcesBonus = Math.min(2, (ownStrength / base) * 0.35)
+      const pressure =
+        (1.5 * strongestNeighbor) / (ownStrength + strongestNeighbor) +
+        Math.min(0.5, Math.max(0, neighbors.size - 1) * 0.15)
+      const score = base + resourcesBonus - pressure
       return {
         id,
         name: officer.name,
         cityId: officer.cityId,
         cityCount,
-        officerCount: data.officers.filter(
-          (candidate) => candidate.lordId === id && candidate.cityId !== null
-        ).length,
+        difficulty: score >= 14 ? '简单' : score >= 7 ? '适中' : score >= 4.5 ? '艰难' : '极难',
+        officerCount,
         force: officer.force,
         intelligence: officer.intelligence,
       }

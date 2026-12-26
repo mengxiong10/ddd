@@ -122,6 +122,21 @@ describe('original scenario data', () => {
 })
 
 describe('scenario runtime', () => {
+  it('weighs cities and officers more than adjacent powerful lords in difficulty', () => {
+    const lords = lordsForScenario('period-3')
+    expect(lords.find((lord) => lord.name === '刘备')).toMatchObject({
+      cityCount: 1,
+      officerCount: 14,
+      difficulty: '适中',
+    })
+    expect(lords.find((lord) => lord.name === '刘度')).toMatchObject({
+      cityCount: 1,
+      officerCount: 4,
+      difficulty: '极难',
+    })
+    expect(lords.find((lord) => lord.name === '曹操')?.difficulty).toBe('简单')
+  })
+
   it('lists the four scenarios and every current lord', () => {
     expect(SCENARIOS.map((scenario) => scenario.name)).toEqual([
       '董卓弄权',

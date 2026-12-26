@@ -4,6 +4,13 @@ import { SCENARIOS, lordsForScenario, type ScenarioId } from '../../data/scenari
 import { territory } from './territory'
 import { OPENING_ART } from '../assets/registry'
 
+const scenarioDescriptions: Record<ScenarioId, string> = {
+  'period-1': '群雄并起，天下未定',
+  'period-2': '中原逐鹿，强敌环伺',
+  'period-3': '曹军南下，孙刘抗衡',
+  'period-4': '三国相持，天下待定',
+}
+
 const selectionEdge = new FillGradient({
   type: 'linear',
   start: { x: 0, y: 0 },
@@ -54,17 +61,38 @@ export function drawScenarios(
         selected ? 0x963e2a : 0x33251c,
         true
       )
+      label(
+        card,
+        scenarioDescriptions[s.id],
+        x + w / 2,
+        y + h * 0.15,
+        Math.min(11, w * 0.06),
+        0x705434,
+        true,
+        false
+      )
       picture(
         card,
         OPENING_ART.periods[s.id],
         x + w * 0.08,
-        y + h * 0.18,
+        y + h * 0.22,
         w * 0.84,
-        h * 0.42,
+        h * 0.38,
         'cover',
         true
       )
-      territory(card, s.id, x + w * 0.08, y + h * 0.6, w * 0.84, h * 0.33)
+      territory(card, s.id, x + w * 0.08, y + h * 0.6, w * 0.84, h * 0.29)
+      if (selected)
+        label(
+          card,
+          '再点进入 ›',
+          x + w / 2,
+          y + h * 0.89,
+          Math.min(11, w * 0.06),
+          0x963e2a,
+          true,
+          false
+        )
     } else {
       label(
         card,
@@ -84,13 +112,23 @@ export function drawScenarios(
         selected ? 0x963e2a : 0x33251c,
         true
       )
+      label(
+        card,
+        scenarioDescriptions[s.id],
+        x + w / 2,
+        y + h * 0.21,
+        Math.min(13, w * 0.05),
+        0x705434,
+        true,
+        false
+      )
       picture(
         card,
         OPENING_ART.periods[s.id],
         x + w * 0.08,
-        y + h * 0.22,
+        y + h * 0.25,
         w * 0.84,
-        h * 0.39,
+        h * 0.36,
         'cover',
         true
       )

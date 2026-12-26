@@ -80,22 +80,15 @@ export function drawCover(
     flock.scale.set(Math.max(0.55, width / 1200))
     root.addChild(flock)
   }
-  if (!matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) {
-    root.addChild(
-      new Graphics().rect(width - 222, 16, 186, 24).fill({ color: 0x251a10, alpha: 0.65 })
-    )
-    label(root, '从浏览器菜单安装到桌面', width - 129, 20, 12, 0xffefd2, true, false)
-  }
   const bw = Math.min(330, Math.max(210, width * 0.25)),
     bh = Math.max(54, Math.min(76, height * 0.08))
   const bx = width - bw - width * 0.055,
     by = height - bh * 2 - Math.max(33, height * 0.06)
-  label(root, '一卷山河 · 万里征途', bx + bw / 2, by - 31, 14, 0xf2e1ba, true)
-  button('开局征途  ›', bx, by, bw, bh, () => {
+  button('开启征途  ›', bx, by, bw, bh, () => {
     onStart()
   })
   button(
-    '恢复游戏  ›',
+    '继续征途  ›',
     bx,
     by + bh + 8,
     bw,
