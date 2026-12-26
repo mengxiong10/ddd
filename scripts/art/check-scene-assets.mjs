@@ -18,7 +18,6 @@ const sizes = {
 }
 for (let id = 1; id <= 4; id++) {
   sizes[`opening/period-${id}.webp`] = [512, 683]
-  sizes[`opening/territory-${id}.webp`] = [512, 341]
 }
 for (const kind of ['plain', 'grass', 'city', 'camp', 'village'])
   sizes[`battle/${kind}.webp`] = [128, 128]

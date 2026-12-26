@@ -69,7 +69,6 @@ export function createOpening(
     OPENING_ART.scroll,
     OPENING_ART.lordMap,
     ...Object.values(OPENING_ART.periods),
-    ...Object.values(OPENING_ART.territories),
     ...portraitUrls,
   ]
   // Each asset completes independently, so one missing portrait cannot suppress the rest.

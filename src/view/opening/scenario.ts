@@ -1,6 +1,7 @@
 import { type OpeningLayout, label, hit, createPicture } from './art'
 import { Container, Graphics } from 'pixi.js'
 import { SCENARIOS, lordsForScenario, type ScenarioId } from '../../data/scenarios'
+import { territory } from './territory'
 import { OPENING_ART } from '../assets/registry'
 
 export function drawScenarios(
@@ -43,15 +44,7 @@ export function drawScenarios(
         'cover',
         true
       )
-      picture(
-        card,
-        OPENING_ART.territories[s.id],
-        x + w * 0.08,
-        y + h * 0.6,
-        w * 0.84,
-        h * 0.33,
-        'contain'
-      )
+      territory(card, s.id, x + w * 0.08, y + h * 0.6, w * 0.84, h * 0.33)
     } else {
       label(
         card,
@@ -81,15 +74,7 @@ export function drawScenarios(
         'cover',
         true
       )
-      picture(
-        card,
-        OPENING_ART.territories[s.id],
-        x + w * 0.1,
-        y + h * 0.59,
-        w * 0.8,
-        h * 0.18,
-        'contain'
-      )
+      territory(card, s.id, x + w * 0.1, y + h * 0.59, w * 0.8, h * 0.18)
       label(
         card,
         `${lordsForScenario(s.id).length} 家诸侯 · 逐鹿天下`,

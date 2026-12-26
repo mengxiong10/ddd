@@ -53,12 +53,6 @@ export const OPENING_ART = {
     'period-3': artUrl('opening/period-3.webp'),
     'period-4': artUrl('opening/period-4.webp'),
   },
-  territories: {
-    'period-1': artUrl('opening/territory-1.webp'),
-    'period-2': artUrl('opening/territory-2.webp'),
-    'period-3': artUrl('opening/territory-3.webp'),
-    'period-4': artUrl('opening/territory-4.webp'),
-  },
 } as const
 
 /** 武将立绘/头像；缺图返回 null（调用方回退首字头像）。 */
