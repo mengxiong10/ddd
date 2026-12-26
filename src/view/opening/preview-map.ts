@@ -1,7 +1,7 @@
 import { type OpeningLayout, label, createPicture } from './art'
 import { Graphics } from 'pixi.js'
-import { OPENING_ART } from '../../ui/assets/registry'
-import { WORLD_WIDTH, WORLD_HEIGHT, worldCityPosition } from '../../ui/world/shanhe-map-view'
+import { OPENING_ART } from '../assets/registry'
+import { WORLD_WIDTH, WORLD_HEIGHT, worldCityPosition } from '../world/shanhe-map-view'
 import { scenarioPreview, type SCENARIOS, type lordsForScenario } from '../../data/scenarios'
 
 export function drawPreview(

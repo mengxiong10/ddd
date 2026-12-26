@@ -1,14 +1,9 @@
 import { scrollArea } from '../widgets/scroll-area'
 import { Container } from 'pixi.js'
 import type { Action, Game } from '../../core'
-import {
-  advanceDraft,
-  draftToAction,
-  type CommandDraft,
-  type DraftInput,
-} from '../../ui/world/command-draft'
-import { itemEffectText } from '../../ui/labels'
-import { reasonText } from '../../ui/feedback/messages'
+import { advanceDraft, draftToAction, type CommandDraft, type DraftInput } from './command-draft'
+import { itemEffectText } from '../labels'
+import { reasonText } from '../feedback/messages'
 import { option, setEnabled } from '../widgets/button'
 import { label } from '../widgets/text'
 import { drawOfficers } from './officer-form'

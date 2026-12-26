@@ -1,5 +1,5 @@
-import { COMMAND_GROUPS } from '../../ui/world/command-draft'
-import { STATUS_LABEL } from '../../ui/labels'
+import { COMMAND_GROUPS } from './command-draft'
+import { STATUS_LABEL } from '../labels'
 import { label } from '../widgets/text'
 import { drawOfficerTable } from './officer-table'
 import type { FormContext } from './form'

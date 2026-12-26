@@ -1,5 +1,5 @@
 import { Assets, Container, Sprite, Texture, Rectangle } from 'pixi.js'
-import { officerPortrait, PORTRAIT_TILE } from '../../ui/assets/registry'
+import { officerPortrait, PORTRAIT_TILE } from '../assets/registry'
 
 export function portrait(
   parent: Container,

@@ -49,7 +49,7 @@
 
 ## 表现边界
 
-- 经营地图使用 Phaser，菜单和卷宗使用 React；战斗全部表现由 Phaser 负责。表现状态及演出记录不进入 GameState。
-- 手机不使用 CSS 强制旋转；竖屏覆盖横置提示并保留对局。用户点击文档全屏后尝试方向锁定，失败允许手动横置；React/Phaser 共用实际容器和安全区，Portal 随文档全屏，PWA 为 fullscreen/landscape。
+- 经营与战斗由同一个 PixiJS Application 绘制。表现状态及演出记录不进入 GameState。
+- 竖持时旋转画面和触摸坐标，PWA 使用 fullscreen/landscape。
 
 战术预览只显示敌将原地普攻范围，不推算敌军行动。己方普攻保留完整范围，仅在合法目标上标注按拟定位置计算的预计损兵。税粮预期按当前开发度计算收获额，不扣除其他消耗。

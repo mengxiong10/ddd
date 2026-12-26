@@ -10,7 +10,7 @@ import {
   TilingSprite,
   type Renderer,
 } from 'pixi.js'
-import { BATTLE_ART, SHANHE_ART } from '../../ui/assets/registry'
+import { BATTLE_ART, SHANHE_ART } from '../assets/registry'
 import type { BattleMap, Terrain } from '../../core'
 
 export const TILE = 72

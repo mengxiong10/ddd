@@ -8,8 +8,8 @@ import {
   type BattleUnit,
   type Game,
 } from '../../core'
-import { BATTLE_STATUS_LABEL, WEATHER_LABEL, TERRAIN_LABEL, TROOP_LABEL } from '../../ui/labels'
-import { battleLines } from '../../ui/battle/battle-presentation'
+import { BATTLE_STATUS_LABEL, WEATHER_LABEL, TERRAIN_LABEL, TROOP_LABEL } from '../labels'
+import { battleLines } from './battle-presentation'
 import { dialog, dialogHeader } from '../widgets/dialog'
 import { battleButton, option } from '../widgets/button'
 import { portrait } from '../widgets/portrait'

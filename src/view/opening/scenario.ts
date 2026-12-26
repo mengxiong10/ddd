@@ -1,7 +1,7 @@
 import { type OpeningLayout, label, hit, createPicture } from './art'
 import { Container, Graphics } from 'pixi.js'
 import { SCENARIOS, lordsForScenario, type ScenarioId } from '../../data/scenarios'
-import { OPENING_ART } from '../../ui/assets/registry'
+import { OPENING_ART } from '../assets/registry'
 
 export function drawScenarios(
   { root, width, height, pad, header, compact }: OpeningLayout,

@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js'
-import type { FeedbackMessage } from '../../ui/feedback/messages'
+import type { FeedbackMessage } from './messages'
 import { paper, shade } from '../widgets/paper'
 import { label } from '../widgets/text'
 import { portrait } from '../widgets/portrait'

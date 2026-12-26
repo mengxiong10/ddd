@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js'
 import type { Game, BattleState, BattleAction } from '../../core'
-import { WEATHER_LABEL, TERRAIN_LABEL, TROOP_LABEL } from '../../ui/labels'
-import { reasonText } from '../../ui/feedback/messages'
+import { WEATHER_LABEL, TERRAIN_LABEL, TROOP_LABEL } from '../labels'
+import { reasonText } from '../feedback/messages'
 import {
   actToBattleAction,
   restAction,
@@ -9,8 +9,8 @@ import {
   toCast,
   toPickSkill,
   type ActDraft,
-} from '../../ui/battle/act-draft'
-import { backDraft, skillEffect, skillChoices } from '../../ui/battle/battle-presentation'
+} from './act-draft'
+import { backDraft, skillEffect, skillChoices } from './battle-presentation'
 import { icon } from '../widgets/icon'
 import { optionBackground, optionHover } from '../widgets/button'
 import { paper } from '../widgets/paper'

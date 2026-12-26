@@ -1,7 +1,7 @@
 import { scrollArea } from '../widgets/scroll-area'
 import { Container, Graphics, Rectangle } from 'pixi.js'
 import type { Game, Officer } from '../../core'
-import { TROOP_LABEL } from '../../ui/labels'
+import { TROOP_LABEL } from '../labels'
 import { label } from '../widgets/text'
 import { portrait } from '../widgets/portrait'
 

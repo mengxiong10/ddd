@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { preparePublic, rewriteArtCss } from './prepare-public.ts'
+import { preparePublic } from './prepare-public.ts'
 
 test('发布资源哈希随内容变化，保留源文件并排除编辑素材', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'art-hash-'))
@@ -49,26 +49,4 @@ test('发布资源哈希随内容变化，保留源文件并排除编辑素材',
       assets: {},
     })
   }
-})
-
-test('CSS 图片与字体改用发布路径，缺少资源时明确失败', () => {
-  const assets = {
-    'art/border.svg': 'art/border.012345abcdef.svg',
-    'art/font.woff2': 'art/font.abcdef012345.woff2',
-  }
-  assert.equal(
-    rewriteArtCss(
-      `a{border-image:url('/art/border.svg')}@font-face{src:url(/art/font.woff2)}`,
-      assets
-    ),
-    `a{border-image:url('/art/border.012345abcdef.svg')}@font-face{src:url(/art/font.abcdef012345.woff2)}`
-  )
-  assert.equal(
-    rewriteArtCss('a{background:url(data:image/png;base64,abc)}', assets),
-    'a{background:url(data:image/png;base64,abc)}'
-  )
-  assert.throws(
-    () => rewriteArtCss('a{background:url("/art/missing.webp")}', assets),
-    /Missing published art asset: art\/missing.webp/
-  )
 })

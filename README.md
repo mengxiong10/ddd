@@ -53,7 +53,7 @@ pnpm preview
 
 ## 项目结构与架构
 
-技术栈为 TypeScript、PixiJS 8、PixiJS Layout、PixiUI、Vite 与 Vitest。游戏从封面到战场复用一个 WebGL 画布。开发模式下 `/legacy.html` 可运行保留的 React + Phaser 旧版，新旧版共用本地存档。
+技术栈为 TypeScript、PixiJS 8、PixiJS Layout、PixiUI、Vite 与 Vitest。游戏从封面到战场复用一个 WebGL 画布。
 
 ```text
 src/
@@ -68,7 +68,6 @@ src/
   data/scenarios/       剧本装配与初始状态
     generated/          直接维护的剧本 JSON 数据
   view/                 PixiJS 入口、控件、开局、经营、战斗与客户端反馈
-  ui/                   旧版界面、可复用的无框架逻辑和资源索引
   saves.ts              浏览器本地存档读写
 public/art/             美术素材、头像与图集
 scripts/                素材维护及版本发布脚本

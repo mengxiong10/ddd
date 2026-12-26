@@ -1,15 +1,15 @@
 import { dialog, dialogHeader } from '../widgets/dialog'
 import { Container, Graphics, Rectangle } from 'pixi.js'
 import type { Game, Action, DispatchResult } from '../../core'
-import { cityChanges } from '../../ui/feedback/situation'
+import { cityChanges } from '../feedback/situation'
 import { createWorldMap } from './map'
 import { clear } from '../widgets/container'
 import { confirmButton, option, buttonFrame } from '../widgets/button'
 import { label } from '../widgets/text'
 import { portrait } from '../widgets/portrait'
 import { paper } from '../widgets/paper'
-import { cityMenuLayout, cityPanelLayout } from '../../ui/world/city-menu-layout'
-import { COMMAND_GROUP_LABEL, STATUS_LABEL } from '../../ui/labels'
+import { cityMenuLayout, cityPanelLayout } from './city-menu-layout'
+import { COMMAND_GROUP_LABEL, STATUS_LABEL } from '../labels'
 import {
   COMMAND_GROUPS,
   COMMAND_LABEL,
@@ -21,7 +21,7 @@ import {
   startCommand,
   stepBack,
   validTargetCityIds,
-} from '../../ui/world/command-draft'
+} from './command-draft'
 
 import { canSaveGame, reportsFor } from '../../saves'
 import { dossier, rows } from './dossier'

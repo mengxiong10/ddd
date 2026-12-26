@@ -1,5 +1,5 @@
 import { Assets, Container, Sprite, type Texture } from 'pixi.js'
-import { BATTLE_ART } from '../../ui/assets/registry'
+import { BATTLE_ART } from '../assets/registry'
 import { label } from '../widgets/text'
 import { paper, shade } from '../widgets/paper'
 import { portrait } from '../widgets/portrait'

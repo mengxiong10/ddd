@@ -12,9 +12,9 @@ from fontTools.varLib.instancer import instantiateVariableFont
 root = Path(__file__).resolve().parents[2]
 text = ''.join(
     path.read_text()
-    for folder in ('src/ui', 'src/data')
+    for folder in ('src/view', 'src/data')
     for path in (root / folder).rglob('*')
-    if path.suffix in ('.ts', '.tsx', '.json')
+    if path.suffix in ('.ts', '.json')
 )
 chars = set(re.findall(r'[\u3400-\u9fff]', text)) | set(chr(n) for n in range(32, 127)) | set('·—…／％，。！？：；（）「」【】、＋－×÷→←›‹')
 font = instantiateVariableFont(TTFont(sys.argv[1]), {'wght': 600}, inplace=True)

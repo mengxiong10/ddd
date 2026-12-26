@@ -31,8 +31,6 @@ for (const file of [
   'opening/calligraphy.woff2',
   'opening/OFL.txt',
   'shanhe/button-frame.svg',
-  'shanhe/panel-frame.svg',
-  'shanhe/command-frame.svg',
   'shanhe/menu-cloud.svg',
   'shanhe/ui-serif.woff2',
   'shanhe/ui-serif-OFL.txt',
@@ -40,7 +38,7 @@ for (const file of [
   'battle/mountain-tileset-10.json',
 ])
   await access(`public/art/${file}`)
-const frames = JSON.parse(await readFile('src/ui/assets/city-frames.json', 'utf8'))
+const frames = JSON.parse(await readFile('src/view/assets/city-frames.json', 'utf8'))
 const occupied = []
 for (const kind of ['player', 'enemy', 'empty']) {
   const f = frames[kind]

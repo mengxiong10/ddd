@@ -2,18 +2,18 @@ import { cityAt, curve, sampleRoads, type Point } from './map-geometry'
 import { bindMapGestures } from './map-gestures'
 import { Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js'
 import type { Game } from '../../core'
-import { STATUS_LABEL } from '../../ui/labels'
-import { BATTLE_ART, SHANHE_ART } from '../../ui/assets/registry'
-import type { cityChanges } from '../../ui/feedback/situation'
-import frames from '../../ui/assets/city-frames.json'
+import { STATUS_LABEL } from '../labels'
+import { BATTLE_ART, SHANHE_ART } from '../assets/registry'
+import type { cityChanges } from '../feedback/situation'
+import frames from '../assets/city-frames.json'
 import {
   CITY_SCALE,
   WORLD_WIDTH as W,
   WORLD_HEIGHT as H,
   worldCityPosition as position,
   lordSurname,
-} from '../../ui/world/shanhe-map-view'
-import { clampMapZoom, mapCoverScale } from '../../ui/map-zoom'
+} from './shanhe-map-view'
+import { clampMapZoom, mapCoverScale } from '../map-zoom'
 
 const sameIds = (a: readonly number[] | null, b: readonly number[] | null) =>
   a === b || (a !== null && b !== null && a.length === b.length && a.every((id, i) => id === b[i]))

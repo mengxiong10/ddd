@@ -1,8 +1,8 @@
 import { Container, Graphics, Rectangle, Sprite, type Texture } from 'pixi.js'
 import type { BattleState, BattleMap, Game } from '../../core'
-import type { ActDraft } from '../../ui/battle/act-draft'
-import { selectableReason } from '../../ui/battle/battle-presentation'
-import { BATTLE_STATUS_LABEL } from '../../ui/labels'
+import type { ActDraft } from './act-draft'
+import { selectableReason } from './battle-presentation'
+import { BATTLE_STATUS_LABEL } from '../labels'
 import { TILE } from './terrain'
 import { battleText } from './text'
 

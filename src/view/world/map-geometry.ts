@@ -1,9 +1,5 @@
 import type { ReadonlyGameState } from '../../core'
-import {
-  CITY_SCALE,
-  roadsForMap,
-  worldCityPosition as position,
-} from '../../ui/world/shanhe-map-view'
+import { CITY_SCALE, roadsForMap, worldCityPosition as position } from './shanhe-map-view'
 export type Point = { x: number; y: number }
 type Road = ReturnType<typeof roadsForMap>[number]
 export const curve = (r: Road, t: number): Point => {

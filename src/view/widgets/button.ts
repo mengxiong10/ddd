@@ -11,7 +11,7 @@ import {
   GraphicsPath,
   Texture,
 } from 'pixi.js'
-import { SHANHE_ART } from '../../ui/assets/registry'
+import { SHANHE_ART } from '../assets/registry'
 
 const frameGradients = [
   [0xa45336, 0x8b3828, 0x59271f],

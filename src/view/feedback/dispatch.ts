@@ -1,10 +1,10 @@
 import type { Action, Game } from '../../core'
-import { STATUS_LABEL } from '../../ui/labels'
+import { STATUS_LABEL } from '../labels'
 import { appendReports } from '../../saves'
-import { situationReports } from '../../ui/feedback/situation'
-import { battleLines } from '../../ui/battle/battle-presentation'
-import { feedbackMessages, orderResult } from '../../ui/feedback/messages'
-import { feedbackItems } from '../../ui/feedback/queue'
+import { situationReports } from './situation'
+import { battleLines } from '../battle/battle-presentation'
+import { feedbackMessages, orderResult } from './messages'
+import { feedbackItems } from './queue'
 
 const important = new Set([
   'campaign-started',

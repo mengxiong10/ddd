@@ -2,15 +2,6 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { basename, extname, resolve } from 'node:path'
 
-/** CSS 保留源码路径，由 Vite 接着处理部署 base。 */
-export function rewriteArtCss(css: string, assets: Readonly<Record<string, string>>): string {
-  return css.replace(/url\(\s*(['"]?)\/(art\/[^'"\s)]+)\1\s*\)/g, (_, quote, path: string) => {
-    const hashed = assets[path]
-    if (!hashed) throw new Error(`Missing published art asset: ${path}`)
-    return `url(${quote}/${hashed}${quote})`
-  })
-}
-
 /** 排除编辑素材并生成内容哈希路径；只复制文件，不编码图片。 */
 export async function preparePublic(
   mode: 'build' | 'dev' | 'test',

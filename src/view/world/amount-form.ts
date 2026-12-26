@@ -1,5 +1,5 @@
 import { Container } from 'pixi.js'
-import { draftToAction } from '../../ui/world/command-draft'
+import { draftToAction } from './command-draft'
 import { amountField } from '../widgets/amount'
 import { clear } from '../widgets/container'
 import { confirmButton, option } from '../widgets/button'

@@ -1,6 +1,6 @@
 import { Container, Graphics, Text, Ticker } from 'pixi.js'
 import { SKILL_DEFS, type BattleState, type Position } from '../../core'
-import { BATTLE_STATUS_LABEL } from '../../ui/labels'
+import { BATTLE_STATUS_LABEL } from '../labels'
 import { TILE } from './terrain'
 import { battleText } from './text'
 

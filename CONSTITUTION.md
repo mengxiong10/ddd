@@ -21,9 +21,9 @@
 
 对局 SDK 是 UI 操作游戏规则的唯一公共边界。
 
-新版界面、地图、交互、演出与 PWA 提示都由同一个 PixiJS Application 绘制。手机竖持时从封面起直接旋转横屏，无竖屏布局和提示。仅允许不可见的原生输入元素接收键盘输入。旧版 React 和 Phaser 保留供开发对照。迁移范围见[计划](docs/pixi-migration.md)和[进度](docs/pixi-progress.md)。
+界面、地图、交互、演出与 PWA 提示都由同一个 PixiJS Application 绘制。手机竖持时从封面起直接旋转横屏，无竖屏布局和提示。仅允许不可见的原生输入元素接收键盘输入。
 
-- **游戏核心 `src/core/`**：纯 TypeScript，**禁止 import React / Zustand / 任何 UI**。
+- **游戏核心 `src/core/`**：纯 TypeScript，**禁止 import 任何 UI**。
   - core 只推进已初始化的 `GameState`；不持有、枚举或加载具体剧本数据。
   - 不可变状态推进：`apply(state, action) -> newState`，纯函数、确定性、可单测。
   - 所有规则归此层：经营产出、兵力增长、战斗结算、AI 决策、胜负判定。
@@ -33,7 +33,7 @@
 - **渲染层 `src/view/`**：Pixi 场景与控件；只依赖 SDK 公共入口，禁止导入 core 内部模块。所有场景共享同一对局实例并订阅变化。**不写游戏规则**。消息、台词、演出和交互状态由客户端管理，结果所需历史身份由 SDK 固定；战斗结束后由客户端显式请求续跑月末。
 - **移除统一 store**：取消 GameStore 和 Zustand，不创建镜像对局状态。剧本装配与存档读写属于外部接入，存档契约见 [手动存档](docs/manual-saves.md)。
 
-依赖方向严格单向：对局推进为 `ui → core 公共 SDK → 内部纯规则`；开局由外部装配调用 `data/scenarios`，将初始化状态交给 SDK。core 不反向依赖任何上层或具体剧本。
+依赖方向严格单向：对局推进为 `view → core 公共 SDK → 内部纯规则`；开局由外部装配调用 `data/scenarios`，将初始化状态交给 SDK。core 不反向依赖任何上层或具体剧本。
 
 ## SDK 公共契约
 
@@ -82,12 +82,7 @@ src/
   data/
     scenarios/           # 运行时剧本目录与初始 GameState 装配（向下依赖 core）
       generated/         # 剧本数据，直接维护
-  view/                  # 新版入口、控件、开局、经营、战斗与反馈
-  ui/                    # 旧版界面与复用的纯 TS、资源索引
-    components/ui/        # shadcn 生成的基础组件
-    ...                  # 业务组件（地图、城池面板、战棋界面等）
-  App.tsx
-  main.tsx
+  view/                  # 入口、控件、开局、经营、战斗与反馈
 ```
 
 - 命名：类型 PascalCase；函数/变量 camelCase；文件 kebab-case 或与导出主体一致。

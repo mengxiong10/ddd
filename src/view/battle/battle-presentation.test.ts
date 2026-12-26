@@ -3,7 +3,7 @@ import { createGame, type GameState, type BattleState, type BattleUnit } from '.
 import { createScenarioState, SCENARIOS, lordsForScenario } from '../../data/scenarios'
 import riverIndex from '../../../public/art/battle/river-tileset-47.json'
 import { backDraft, skillChoices as choices } from './battle-presentation'
-import { riverFrame } from './battle-terrain'
+import { riverFrame } from './terrain'
 
 const skillChoices = (
   state: GameState,
@@ -55,7 +55,7 @@ function encounter() {
   return { game: { ...game, activeBattle: battle }, battle }
 }
 
-describe('Phaser 战斗交互查询', () => {
+describe('战斗交互查询', () => {
   it('目标较远时仍可选择计谋查看范围，施放时继续校验距离', () => {
     const { game, battle } = encounter()
     const distant = {

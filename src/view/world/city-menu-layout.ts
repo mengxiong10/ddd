@@ -1,4 +1,4 @@
-/** 所有坐标均为地图 host 内 CSS 像素；React 与 Phaser 使用同一未旋转容器。 */
+/** 坐标使用地图场景的逻辑像素。 */
 export interface MenuPoint {
   readonly x: number
   readonly y: number

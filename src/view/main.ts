@@ -1,6 +1,6 @@
 import '@pixi/layout'
 import { Application, Container, RendererType } from 'pixi.js'
-import { SHANHE_ART } from '../ui/assets/registry'
+import { SHANHE_ART } from './assets/registry'
 import { mountViewport } from './viewport'
 import { watchUpdates } from './pwa'
 import { createClient } from './app'

@@ -2,19 +2,17 @@ import type { OfficerId } from '../../core'
 import portraitIndex from './officer-atlases.json'
 
 /**
- * 素材注册表（`21-main-flow-ui` 打磨）：UI 取「真实美术」的**唯一入口**，与色块占位解耦。
+ * 素材注册表：UI 取「真实美术」的**唯一入口**，与色块占位解耦。
  *
  * 武将立绘按稳定数字 id 登记；缺图返回 null，由调用方使用统一替代形象。
  * 接入美术时：把 256×256 图片放进 public/art/officers/<id>.webp，
  * 运行 pnpm art:portraits；名单与图集位置自动生成。
  *
- * 一致性：所有图片须遵循 `docs/art-bible.md` 的风格前缀与调色板（与 src/index.css 令牌同源）。
+ * 一致性：所有图片须遵循 `docs/art-bible.md` 的风格前缀与调色板。
  */
 
 export type OfficerPortrait = {
   image: string
-  key: string
-  frame: number
   x: number
   y: number
 }
@@ -38,45 +36,10 @@ export const SHANHE_ART = {
   scroll: artUrl('shanhe/scroll.webp'),
   cityAtlas: artUrl('shanhe/cities.webp'),
   buttonFrame: artUrl('shanhe/button-frame.svg'),
-  panelFrame: artUrl('shanhe/panel-frame.svg'),
-  commandFrame: artUrl('shanhe/command-frame.svg'),
   menuCloud: artUrl('shanhe/menu-cloud.svg'),
   uiSerif: artUrl('shanhe/ui-serif.woff2'),
   calligraphy: artUrl('opening/calligraphy.woff2'),
 } as const
-
-// 页面间复用已解码的静态素材，不持有 Phaser 实例或对局状态。
-const worldImages = new Map<string, HTMLImageElement>()
-const warmingWorldImages = new Map<string, Promise<void>>()
-
-export function decodedWorldImage(url: string): HTMLImageElement | undefined {
-  return worldImages.get(url)
-}
-
-/** 预加载不阻塞开局；失败留给场景正常加载并显示现有错误提示。 */
-export function preloadWorldImages(): void {
-  for (const url of [
-    SHANHE_ART.landscape,
-    SHANHE_ART.cityAtlas,
-    SHANHE_ART.panelFrame,
-    SHANHE_ART.commandFrame,
-    SHANHE_ART.menuCloud,
-  ]) {
-    if (worldImages.has(url) || warmingWorldImages.has(url)) continue
-    const image = new Image()
-    image.src = url
-    const loading = image
-      .decode()
-      .then(() => {
-        worldImages.set(url, image)
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        warmingWorldImages.delete(url)
-      })
-    warmingWorldImages.set(url, loading)
-  }
-}
 
 /** 开局三页的分层美术；文字、控件和势力归属均由 UI 实时绘制。 */
 export const OPENING_ART = {
@@ -105,8 +68,6 @@ export function officerPortrait(id: OfficerId): OfficerPortrait | null {
   const columns = PORTRAIT_ATLAS_SIZE / PORTRAIT_TILE
   return {
     image: artUrl(`officer-atlases/officers-${entry.page}.webp`),
-    key: `officer-atlas-${entry.page}`,
-    frame: entry.frame,
     x: (entry.frame % columns) * PORTRAIT_TILE,
     y: Math.floor(entry.frame / columns) * PORTRAIT_TILE,
   }

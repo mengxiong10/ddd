@@ -1,7 +1,7 @@
 import { Assets, Container, Graphics, NineSliceSprite, type Texture } from 'pixi.js'
 import type { Game } from '../core'
 import { listSaves, loadGame, saveGame, type SaveEntry, type SaveError } from '../saves'
-import { SHANHE_ART } from '../ui/assets/registry'
+import { SHANHE_ART } from './assets/registry'
 import { portrait } from './widgets/portrait'
 import { drawText, fitWidth } from './widgets/text'
 import { clear } from './widgets/container'
@@ -76,7 +76,7 @@ export function createSaveDialog(
     const content = world ? paper(panel, 0, 0, w, h) : panel.addChild(new Container())
     if (!world) {
       if (scroll) {
-        // Match the legacy border-image slices and the mobile border widths.
+        // Keep the corner slices fixed when the scroll is resized.
         const sx = (compact ? 10 : 12) / 45
         const sy = (compact ? 16 : 20) / 55
         const background = content.addChild(

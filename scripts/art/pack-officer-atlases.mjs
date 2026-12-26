@@ -5,7 +5,7 @@ import sharp from 'sharp'
 
 const source = resolve('public/art/officers')
 const output = resolve('public/art/officer-atlases')
-const manifestFile = resolve('src/ui/assets/officer-atlases.json')
+const manifestFile = resolve('src/view/assets/officer-atlases.json')
 const settings = { size: 2048, tile: 256, quality: 82, alphaQuality: 100, effort: 6 }
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 const json = (data) => JSON.stringify(data, null, 2) + '\n'
@@ -109,7 +109,7 @@ if (process.argv.includes('--check')) {
   )
   await rm(output, { recursive: true, force: true })
   await rename(staging, output)
-  await mkdir(resolve('src/ui/assets'), { recursive: true })
+  await mkdir(resolve('src/view/assets'), { recursive: true })
   await writeFile(manifestFile, manifest)
   console.log(
     `Total: ${(sourceBytes / 1024 ** 2).toFixed(2)} → ${(atlasBytes / 1024 ** 2).toFixed(2)} MiB; visible RGB mean error ${(absoluteError / colorSamples).toFixed(2)}/255`

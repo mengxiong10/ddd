@@ -5,7 +5,7 @@
 1. 原始独立头像保存在 `public/art/officers/<武将ID>.webp`。替换头像时覆盖相同文件；新增头像使用与武将数据一致的正整数 ID，允许编号中有空缺，不要重排已有 ID。头像须为 **256×256 WebP**，可带透明通道。
 2. 执行 `pnpm art:portraits`，重新生成图集和索引。
 3. 执行 `pnpm art:portraits:check`，确认源图与产物一致，然后 `pnpm build`。运行中的开发页需要刷新。
-4. 提交修改的独立头像，`src/ui/assets/officer-atlases.json`，以及 `public/art/officer-atlases/` 中的全部变更；新增或删除图集也一并提交。
+4. 提交修改的独立头像，`src/view/assets/officer-atlases.json`，以及 `public/art/officer-atlases/` 中的全部变更；新增或删除图集也一并提交。
 
 生成头像不会创建游戏武将。新增游戏人物还需维护对应剧本数据，并保留既有数字身份。
 
@@ -18,10 +18,10 @@
 输出文件：
 
 - `officers-1.webp` 等：运行时图片。
-- `src/ui/assets/officer-atlases.json`：自动生成的武将 ID → 图集页与帧号，UI 构建时读取。
+- `src/view/assets/officer-atlases.json`：自动生成的武将 ID → 图集页与帧号，UI 构建时读取。
 - `generation.json`：源图、编码参数与产物的指纹，用于检查是否过期，不随生产包发布。
 
-React 通过 `Portrait` 组件裁切图集，Phaser 将图集作为 spritesheet 读取对应帧。页面不再按每个武将请求独立图片，同一图集 URL 可复用缓存。
+PixiJS 通过 `src/view/widgets/portrait.ts` 从共享图集纹理裁切头像。页面不再按每个武将请求独立图片，同一图集 URL 可复用缓存。
 
 ## 构建与发布
 

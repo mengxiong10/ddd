@@ -14,7 +14,7 @@
 - 同一客户端各页面共用一个对局实例；禁止镜像对局状态。剧本装配、存储、消息消费和演出在 SDK 外部。
 - 同一事实只存一处，派生属性通过查询读取；规则查询与实际执行共用规则来源。
 - 保持不可变推进、确定性 RNG、失败原因顺序和反馈历史身份。行为保持型重构不得改变这些行为。
-- 新版 UI 写在 src/view，纯 TypeScript + PixiJS 8、Layout、PixiUI，全游戏单 WebGL Canvas。竖持自动横屏，允许隐藏输入桥接。保留旧版 React + Phaser 供对照。
+- UI 写在 src/view，纯 TypeScript + PixiJS 8、Layout、PixiUI，全游戏单 WebGL Canvas。竖持自动横屏，允许隐藏输入桥接。
 
 ## PixiJS 渲染
 

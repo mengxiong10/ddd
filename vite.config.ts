@@ -1,9 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
-import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
-import { preparePublic, rewriteArtCss } from './scripts/art/prepare-public'
+import { preparePublic } from './scripts/art/prepare-public'
 
 export default defineConfig(async ({ command, mode }) => {
   const base = process.env.PAGES_BASE_PATH || '/'
@@ -22,16 +21,6 @@ export default defineConfig(async ({ command, mode }) => {
       __ART_ASSETS__: JSON.stringify(shippingPublic.assets),
     },
     plugins: [
-      {
-        name: 'published-art-css',
-        apply: 'build',
-        enforce: 'pre',
-        transform(code: string, id: string) {
-          if (!id.split('?')[0].endsWith('.css')) return
-          return { code: rewriteArtCss(code, shippingPublic.assets), map: null }
-        },
-      },
-      command === 'serve' && tailwindcss(),
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
@@ -70,6 +59,10 @@ export default defineConfig(async ({ command, mode }) => {
         },
       }),
     ],
+    // 历史验收页面也包含 HTML，开发时只扫描游戏入口。
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
     server: {
       port: 8888,
     },

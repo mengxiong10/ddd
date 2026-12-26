@@ -1,5 +1,5 @@
 import type { Container, FederatedPointerEvent } from 'pixi.js'
-import { wheelZoomFactor } from '../../ui/map-zoom'
+import { wheelZoomFactor } from '../map-zoom'
 import type { Point } from './map-geometry'
 export function bindMapGestures(
   root: Container,

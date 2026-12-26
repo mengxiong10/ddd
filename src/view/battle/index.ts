@@ -24,11 +24,11 @@ import {
   type Game,
   type Position,
 } from '../../core'
-import { BATTLE_ART, SHANHE_ART } from '../../ui/assets/registry'
-import { reasonText } from '../../ui/feedback/messages'
-import type { ActDraft } from '../../ui/battle/act-draft'
+import { BATTLE_ART, SHANHE_ART } from '../assets/registry'
+import { reasonText } from '../feedback/messages'
+import type { ActDraft } from './act-draft'
 import { resolveTap } from './selection'
-import { clampMapZoom, mapCoverScale } from '../../ui/map-zoom'
+import { clampMapZoom, mapCoverScale } from '../map-zoom'
 import { createTerrainTexture, TILE } from './terrain'
 
 export function createBattle(renderer: Renderer, game: Game, onResume: () => void) {

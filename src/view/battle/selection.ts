@@ -1,6 +1,6 @@
 import type { BattleAction, BattleState, Game, Position } from '../../core'
-import { actToBattleAction, selectUnit, setMove, type ActDraft } from '../../ui/battle/act-draft'
-import { selectableReason } from '../../ui/battle/battle-presentation'
+import { actToBattleAction, selectUnit, setMove, type ActDraft } from './act-draft'
+import { selectableReason } from './battle-presentation'
 
 type TapResult =
   | { kind: 'select'; draft: ActDraft; menu: boolean; selected?: number }
