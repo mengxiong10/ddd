@@ -3,12 +3,12 @@
 仓库只保留压缩后的场景图片，开发使用以下正式路径，生产构建自动添加内容哈希：
 
 - `public/art/shanhe/`：地图、512×768 卷轴、1024×256 三态城池图集和按钮 SVG。
-- `public/art/opening/`：首页、选择页面、时期/势力图片、444×887 立轴，以及书法字体和 OFL 许可。
+- `public/art/opening/`：首页、选择页面、时期图片、444×887 立轴，以及书法字体和 OFL 许可。
 - `public/art/battle/`：地形、兵种图集及河流/山地帧索引。
 
 旧场景源位图、无引用剪影、`scene-optimized/` 过渡目录和旧场景压缩脚本已移除。直接替换正式图片，保留当前名称、尺寸、透明与图集布局；不要对现有压缩图反复重编码，需要制作新图时使用仓库外的原稿。
 
-君主选择底图 `opening/lord-map.webp` 经用户确认缩至 1024×577，WebP quality 82、alphaQuality 80、effort 3，保留透明效果；当前约 258 KiB。城池与文字仍由 Canvas 独立绘制。
+君主选择底图由 src/view/opening/lord-map.ts 使用 SVG 路径和 PixiJS 绘制，沿用 1024×577 坐标。城池与文字由 preview-map.ts 独立绘制。
 
 修改后执行：
 

@@ -7,7 +7,6 @@ const sizes = {
   'shanhe/scroll.webp': [512, 768],
   'shanhe/cities.webp': [1024, 256],
   'opening/cover.webp': [1672, 941],
-  'opening/lord-map.webp': [1024, 577],
   'opening/selection-background.webp': [1672, 941],
   'opening/scroll.webp': [444, 887],
   'battle/forest-tileset.webp': [384, 128],

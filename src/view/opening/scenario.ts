@@ -1,8 +1,28 @@
 import { type OpeningLayout, label, hit, createPicture } from './art'
-import { Container, Graphics } from 'pixi.js'
+import { Container, FillGradient, Graphics, GraphicsContext } from 'pixi.js'
 import { SCENARIOS, lordsForScenario, type ScenarioId } from '../../data/scenarios'
 import { territory } from './territory'
 import { OPENING_ART } from '../assets/registry'
+
+const selectionEdge = new FillGradient({
+  type: 'linear',
+  start: { x: 0, y: 0 },
+  end: { x: 0, y: 1 },
+  colorStops: [
+    { offset: 0, color: 0x582018 },
+    { offset: 0.12, color: 0xb84429 },
+    { offset: 0.32, color: 0x86251a },
+    { offset: 0.48, color: 0xc85130 },
+    { offset: 0.63, color: 0x752117 },
+    { offset: 0.86, color: 0xb43b25 },
+    { offset: 1, color: 0x582018 },
+  ],
+})
+
+const selectionMark = new GraphicsContext()
+  .poly([0, -7, 5, 0, 0, 7, -5, 0])
+  .fill(0xb63221)
+  .stroke({ color: 0xffe1ac, width: 1, join: 'round' })
 
 export function drawScenarios(
   { root, width, height, pad, header, compact }: OpeningLayout,
@@ -101,15 +121,19 @@ export function drawScenarios(
         true
       )
     }
-    if (selected)
-      card.addChild(
-        new Graphics()
-          .rect(x + w * 0.053, y + h * 0.048, w * 0.894, h * 0.904)
-          .stroke({ color: 0xb43f25, width: Math.max(5, Math.min(9, width * 0.0065)) })
-          .rect(x + w * 0.053 + 4, y + h * 0.048 + 4, w * 0.894 - 8, h * 0.904 - 8)
-          .stroke({ color: 0xedce88, width: 1 })
-      )
-    if (selected) animatedCard = card
+    if (selected) {
+      animatedCard = card
+      // 沿卷轴素材两侧的金边中心绘制，给上下轴杆各留出 5% 的高度。
+      const edgeWidth = w * 0.032
+      for (const edge of [0.078, 0.92]) {
+        const rail = new Graphics().rect(-edgeWidth / 2, 0, edgeWidth, h * 0.9).fill(selectionEdge)
+        rail.position.set(x + w * edge, y + h * 0.05)
+        card.addChild(rail)
+        const mark = new Graphics(selectionMark)
+        mark.position.set(rail.x, y + h / 2)
+        card.addChild(mark)
+      }
+    }
     hit(card, x, y, w, h, () => select(s))
   })
   if (!compact)

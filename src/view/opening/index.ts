@@ -67,7 +67,6 @@ export function createOpening(
     OPENING_ART.cover,
     OPENING_ART.background,
     OPENING_ART.scroll,
-    OPENING_ART.lordMap,
     ...Object.values(OPENING_ART.periods),
     ...portraitUrls,
   ]
@@ -249,7 +248,7 @@ export function createOpening(
         fadeTexture,
         selectLord
       )
-      cityEffects = drawPreview(layout, listW, scenario, lord, picture, reduceMotion)
+      cityEffects = drawPreview(layout, listW, scenario, lord, reduceMotion)
     }
   }
   function tick(time: number) {

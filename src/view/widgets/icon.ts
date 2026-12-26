@@ -49,3 +49,38 @@ export function icon(parent: Container, name: Icon, x: number, y: number, size: 
   graphic.scale.set(size / 24)
   return graphic
 }
+
+const tower = new GraphicsPath(
+  'M-9 -2L-5 -4 -5 -7 -8 -7 -4 -9 0 -12 4 -9 8 -7 5 -7 5 -4 9 -2 7 -1 7 6 10 8 -10 8 -7 6 -7 -1Z'
+)
+const gate = new GraphicsPath('M-2 7V4Q0 0 2 4V7Z')
+function cityMarker(color: number) {
+  return new GraphicsContext()
+    .path(tower)
+    .stroke({ color: 0xfff1cf, width: 3, join: 'round' })
+    .path(tower)
+    .fill(color)
+    .path(gate)
+    .fill(0xffe3a6)
+    .moveTo(-4, -2)
+    .lineTo(4, -2)
+    .stroke({ color: 0xffe3a6, width: 1.5, cap: 'round' })
+}
+const cityIcons = {
+  selected: cityMarker(0x9c2e1d),
+  other: cityMarker(0x594a39),
+  highlight: new GraphicsContext().path(tower).fill(0xffcd74),
+}
+
+export function cityIcon(
+  parent: Container,
+  style: keyof typeof cityIcons,
+  x: number,
+  y: number,
+  size: number
+) {
+  const graphic = parent.addChild(new Graphics(cityIcons[style]))
+  graphic.position.set(x, y)
+  graphic.scale.set(size / 20)
+  return graphic
+}

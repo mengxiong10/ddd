@@ -46,7 +46,6 @@ export const OPENING_ART = {
   cover: artUrl('opening/cover.webp'),
   background: artUrl('opening/selection-background.webp'),
   scroll: artUrl('opening/scroll.webp'),
-  lordMap: artUrl('opening/lord-map.webp'),
   periods: {
     'period-1': artUrl('opening/period-1.webp'),
     'period-2': artUrl('opening/period-2.webp'),
