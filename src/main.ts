@@ -1,9 +1,9 @@
 import '@pixi/layout'
 import { Application, Container, RendererType } from 'pixi.js'
-import { SHANHE_ART } from './assets/registry'
-import { mountViewport } from './viewport'
-import { watchUpdates } from './pwa'
-import { createClient } from './app'
+import { SHANHE_ART } from './view/assets/registry'
+import { mountViewport } from './view/viewport'
+import { watchUpdates } from './view/pwa'
+import { createClient } from './view/app'
 
 const app = new Application()
 async function boot() {

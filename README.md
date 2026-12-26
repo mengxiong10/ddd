@@ -67,7 +67,8 @@ src/
     index.ts            SDK 公共入口
   data/scenarios/       剧本装配与初始状态
     generated/          直接维护的剧本 JSON 数据
-  view/                 PixiJS 入口、控件、开局、经营、战斗与客户端反馈
+  main.ts               应用入口
+  view/                 PixiJS 控件、开局、经营、战斗与客户端反馈
   saves.ts              浏览器本地存档读写
 public/art/             美术素材、头像与图集
 scripts/                素材维护及版本发布脚本

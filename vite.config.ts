@@ -20,6 +20,18 @@ export default defineConfig(async ({ command, mode }) => {
       __APP_COMMIT__: JSON.stringify(commit.slice(0, 7)),
       __ART_ASSETS__: JSON.stringify(shippingPublic.assets),
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor', test: /node_modules/ },
+              { name: 'data', test: /src\/data\/.*\.json$/ },
+            ],
+          },
+        },
+      },
+    },
     plugins: [
       VitePWA({
         registerType: 'prompt',
@@ -38,12 +50,11 @@ export default defineConfig(async ({ command, mode }) => {
           background_color: '#eee5ce',
           icons: [
             { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
             {
-              src: 'icons/maskable-512.png',
+              src: 'icons/icon-512.png',
               sizes: '512x512',
               type: 'image/png',
-              purpose: 'maskable',
+              purpose: 'any maskable',
             },
           ],
         },

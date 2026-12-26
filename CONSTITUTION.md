@@ -82,7 +82,8 @@ src/
   data/
     scenarios/           # 运行时剧本目录与初始 GameState 装配（向下依赖 core）
       generated/         # 剧本数据，直接维护
-  view/                  # 入口、控件、开局、经营、战斗与反馈
+  main.ts                # 应用入口
+  view/                  # 控件、开局、经营、战斗与反馈
 ```
 
 - 命名：类型 PascalCase；函数/变量 camelCase；文件 kebab-case 或与导出主体一致。

@@ -135,10 +135,26 @@ export function createWorld(
         .rect(22, 21, 26, 42)
         .fill(0x9a3826)
     )
+    const compact = height < 550
+    const titleY = compact ? 41 : 53
     label(hud, '三\n国', 35, 41, 15, 0xffedc7)
-    label(hud, '山河', 97, 41, 38, 0x342c20).style.fontFamily = 'Calligraphy'
+    const title = label(hud, '山河', compact ? 97 : 117, titleY, compact ? 38 : 58, 0x342c20)
+    title.style.fontFamily = 'Calligraphy'
     if (!awaiting) {
-      label(hud, s.year + ' 年   ·   ' + s.month + ' 月', 95, 80, 16, 0x342c20)
+      const date = hud.addChild(new Container())
+      const numberSize = compact ? 19 : 24
+      const unitSize = compact ? 11 : 14
+      const addDatePart = (value: string, size: number, x: number) => {
+        const part = label(date, value, x, 0, size, 0x342c20)
+        part.style.fontFamily = title.style.fontFamily
+        part.anchor.set(0, 1)
+        return x + part.width
+      }
+      const yearEnd = addDatePart('年', unitSize, addDatePart(String(s.year), numberSize, 0) + 2)
+      date.addChild(new Graphics().circle(yearEnd + 9, -numberSize / 2, 1.5).fill(0xb18b5e))
+      const monthEnd = addDatePart(String(s.month), numberSize, yearEnd + 18)
+      const dateWidth = addDatePart('月', unitSize, monthEnd + 2)
+      date.position.set(title.x - dateWidth / 2, compact ? 90 : 117)
       const lord = hud.addChild(new Container())
       lord.position.set(14, height - 130)
       lord.addChild(new Graphics().rect(36, 44, 144, 60).fill({ color: 0xffefcb, alpha: 0.42 }))
