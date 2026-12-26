@@ -87,8 +87,8 @@ export function createOpening(
     else {
       scenario = next
       lord = lordsForScenario(next.id)[0]
+      scroll = 0
     }
-    scroll = 0
     draw()
   }
   function selectLord(next: ReturnType<typeof lordsForScenario>[number]) {

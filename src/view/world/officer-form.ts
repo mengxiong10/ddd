@@ -6,7 +6,8 @@ import type { FormContext } from './form'
 
 export function drawOfficers(
   { game, body, cityId, draft, w, h, submit }: FormContext,
-  top: number
+  top: number,
+  scroll: { offset: number }
 ) {
   const state = game.getSnapshot()
   const query = game.query
@@ -31,6 +32,10 @@ export function drawOfficers(
   const footerHeight = advice ? 36 : 0
   drawOfficerTable(body, game, 20, top, w - 40, bottom - top - footerHeight, {
     mode: 'single',
+    scrollOffset: scroll.offset,
+    onScroll: (offset) => {
+      scroll.offset = offset
+    },
     officers,
     emptyText: executor
       ? '城中无可用武将。'

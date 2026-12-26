@@ -33,7 +33,8 @@ export function drawForm(
   draft: Collect,
   onDraft: (d: CommandDraft) => void,
   fire: (a: Action) => void,
-  campaignRoster: { offset: number }
+  campaignRoster: { offset: number },
+  scrollOffsets: Record<string, { offset: number }>
 ): void {
   const body = panel.addChild(new Container())
   const state = game.getSnapshot(),
@@ -49,6 +50,7 @@ export function drawForm(
   const text = (s: string, y: number, size = font) =>
     label(body, s, w / 2, y, size, 0xc6e4d8, w - 44)
   const context = { body, game, cityId, draft, w, h, submit, fire }
+  const scroll = (scrollOffsets[draft.awaiting] ??= { offset: 0 })
   if (draft.awaiting === 'provisions' || draft.awaiting === 'campaign-members') {
     drawCampaign(context, campaignRoster)
     return
@@ -77,7 +79,7 @@ export function drawForm(
     draft.awaiting === 'captive' ||
     draft.awaiting === 'target-officer'
   ) {
-    drawOfficers(context, top)
+    drawOfficers(context, top, scroll)
     return
   }
   if (draft.awaiting === 'item') {
@@ -89,7 +91,18 @@ export function drawForm(
       text('无可选道具。', top + 25)
       return
     }
-    const area = scrollArea(body, 18, top, w - 36, bottom - top, items.length * 80)
+    const area = scrollArea(
+      body,
+      18,
+      top,
+      w - 36,
+      bottom - top,
+      items.length * 80,
+      scroll.offset,
+      (offset) => {
+        scroll.offset = offset
+      }
+    )
     items.forEach((item, i) => {
       const action = draftToAction(advanceDraft(draft, { slot: 'item', itemId: item.id }))
       const check = action ? game.canDispatch(action) : null

@@ -14,7 +14,8 @@ export function rows(
   h: number,
   top: number,
   entries: readonly string[],
-  click?: (i: number) => void
+  click?: (i: number) => void,
+  scroll: { offset: number } = { offset: 0 }
 ) {
   if (!entries.length) {
     label(parent, '暂无记录', w / 2, top + 40, 16)
@@ -27,7 +28,11 @@ export function rows(
     top,
     w - 32,
     h - top - 12,
-    sizes.reduce((a, b) => a + b, 0)
+    sizes.reduce((a, b) => a + b, 0),
+    scroll.offset,
+    (offset) => {
+      scroll.offset = offset
+    }
   )
   let y = 0
   entries.forEach((value, index) => {
@@ -40,7 +45,14 @@ export function rows(
     y += size
   })
 }
-export function dossier(panel: Container, w: number, h: number, game: Game, id: number) {
+export function dossier(
+  panel: Container,
+  w: number,
+  h: number,
+  game: Game,
+  id: number,
+  viewState: { tab: number; offsets: Record<number, { offset: number }> }
+) {
   const s = game.getSnapshot(),
     q = game.query,
     c = s.cities[id]!
@@ -74,6 +86,8 @@ export function dossier(panel: Container, w: number, h: number, game: Game, id: 
   const line = (x1: number, y1: number, x2: number, y2: number, color = 0xbbdfd1, alpha = 0.29) =>
     area.addChild(new Graphics().moveTo(x1, y1).lineTo(x2, y2).stroke({ width: 1, color, alpha }))
   function show(tab: number) {
+    viewState.tab = tab
+    const scroll = (viewState.offsets[tab] ??= { offset: 0 })
     clear(area)
     const tabWidth = contentWidth / 4
     const names = ['城务', '武将', '俘虏', '道具']
@@ -184,16 +198,22 @@ export function dossier(panel: Container, w: number, h: number, game: Game, id: 
         w,
         h,
         142,
-        items.map((i) => i.name + '   ' + itemEffectText(i))
+        items.map((i) => i.name + '   ' + itemEffectText(i)),
+        undefined,
+        scroll
       )
     } else {
       const people = tab === 1 ? officers : prisoners
       drawOfficerTable(area, game, margin, 138, contentWidth, h - 150, {
         mode: 'readonly',
+        scrollOffset: scroll.offset,
+        onScroll: (offset) => {
+          scroll.offset = offset
+        },
         officers: people,
         emptyText: tab === 1 ? '城中无驻守武将。' : '城中无俘虏。',
       })
     }
   }
-  show(0)
+  show(viewState.tab)
 }

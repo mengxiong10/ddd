@@ -71,9 +71,9 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
     fast = false,
     watchEnemyMovement = true,
     skillOffset = 0,
-    rosterOffset = 0,
     reportPage = 0
   let rosterSide: 'player' | 'opponent' = 'player'
+  const rosterOffsets = { player: 0, opponent: 0 }
   const figures = new Map<number, Container>()
   let selectionHalo: Graphics | null = null
   const effects = createEffects(
@@ -337,7 +337,7 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
       endReason,
       reportPage,
       rosterSide,
-      rosterOffset,
+      rosterOffset: rosterOffsets[rosterSide],
       fast,
       watchEnemyMovement,
       close: () => {
@@ -358,11 +358,10 @@ export function createBattle(renderer: Renderer, game: Game, onResume: () => voi
       },
       onSide: (side: typeof rosterSide) => {
         rosterSide = side
-        rosterOffset = 0
         paint()
       },
       onScroll: (offset: number) => {
-        rosterOffset = offset
+        rosterOffsets[rosterSide] = offset
       },
       onOfficer: (id: number) => {
         selected = id

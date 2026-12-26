@@ -44,6 +44,13 @@ export function createWorld(
     scouted: number | null = null
   let ending = false
   const campaignRoster = { offset: 0 }
+  let formScroll: Record<string, { offset: number }> = {}
+  let dossierView: { tab: number; offsets: Record<number, { offset: number }> } = {
+    tab: 0,
+    offsets: {},
+  }
+  const citiesScroll = { offset: 0 },
+    reportsScroll = { offset: 0 }
   let draft: CommandDraft = { kind: 'idle' }
   let lastFlags = game.getSnapshot()
   let stopMarch: (() => void) | undefined
@@ -63,6 +70,7 @@ export function createWorld(
   const overlay = new Container()
   root.addChild(map.root, hud, overlay)
   function cancel() {
+    formScroll = {}
     panel = null
     ending = false
     scouted = null
@@ -72,6 +80,8 @@ export function createWorld(
   }
   function change(next: CommandDraft) {
     if (draft.kind !== 'collect' || draft.command !== 'campaign') campaignRoster.offset = 0
+    if (draft.kind !== 'collect' || next.kind !== 'collect' || draft.command !== next.command)
+      formScroll = {}
     draft = next
     draw()
   }
@@ -92,7 +102,10 @@ export function createWorld(
     if (!dispatch(action).ok) return
     if (action.type === 'campaign' && selected !== null)
       stopMarch = map.march(selected, action.targetCityId)
-    if (action.type === 'scout') scouted = action.targetCityId
+    if (action.type === 'scout') {
+      scouted = action.targetCityId
+      dossierView = { tab: 0, offsets: {} }
+    }
     if (draft.kind === 'collect')
       draft = action.type === 'campaign' ? { kind: 'idle' } : startCommand(draft.command)
   }
@@ -134,6 +147,7 @@ export function createWorld(
     const reports = reportsFor(game)
     function openReports() {
       cancel()
+      reportsScroll.offset = 0
       seen = reports[0]
       panel = 'reports'
       draw()
@@ -181,6 +195,7 @@ export function createWorld(
       lord.hitArea = new Rectangle(0, 0, 180, 110)
       buttonFeedback(lord, nameplate)
       lord.on('pointertap', () => {
+        citiesScroll.offset = 0
         panel = 'cities'
         draw()
       })
@@ -265,12 +280,13 @@ export function createWorld(
           const id = cities[i]!.id
           map.focus(id)
           select(id, width / 2, height / 2)
-        }
+        },
+        citiesScroll
       )
       return
     }
     if (panel === 'reports') {
-      rows(worldDialog('军报', w, h), w, h, 56, reports)
+      rows(worldDialog('军报', w, h), w, h, 56, reports, undefined, reportsScroll)
       return
     }
     if (selected === null) return
@@ -279,7 +295,7 @@ export function createWorld(
     if (panel === 'details' || scouted !== null) {
       const id = scouted ?? selected,
         dh = Math.min(h, 460)
-      dossier(worldDialog(s.cities[id]!.name + ' · 城务卷宗', w, dh), w, dh, game, id)
+      dossier(worldDialog(s.cities[id]!.name + ' · 城务卷宗', w, dh), w, dh, game, id, dossierView)
       return
     }
     if (draft.kind === 'collect') {
@@ -350,13 +366,25 @@ export function createWorld(
           { ...draft, awaiting: 'campaign-members' },
           change,
           fire,
-          campaignRoster
+          campaignRoster,
+          formScroll
         )
         roster.interactiveChildren = false
       }
       const title = draft.awaiting === 'provisions' ? '随军粮草' : name
       const form = worldDialog(city.name + ' · ' + title, size.width, fh)
-      drawForm(form, size.width, fh, game, selected, draft, change, fire, campaignRoster)
+      drawForm(
+        form,
+        size.width,
+        fh,
+        game,
+        selected,
+        draft,
+        change,
+        fire,
+        campaignRoster,
+        formScroll
+      )
       return
     }
     if (draft.kind !== 'pick-command') return
@@ -433,6 +461,7 @@ export function createWorld(
       )
     })
     option(menu, '城池详情', 16, 54 + 4 * row, 162, row, () => {
+      dossierView = { tab: 0, offsets: {} }
       panel = 'details'
       draw()
     })
